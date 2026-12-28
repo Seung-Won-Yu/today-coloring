@@ -3,8 +3,8 @@
   const e = React.createElement;
   const { Icon, useToast, useWall } = window.UIComponents;
   const { ConfirmDialog, OwnArtDialog, SettingsDialog } = window.Dialogs;
-  const { AppStorage, OwnArt, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, MakerScreen, findArtwork } = window;
-  const { GalleryScreen, ViewScreen } = window.GalleryScreens;
+  // 색칠, 완성, 만들기, 내 작품 화면은 첫 화면 뒤에 온다(js/utils/late.js). 그래서 여기서 미리 꺼내지 않고 그릴 때 꺼낸다.
+  const { AppStorage, HomeScreen, Late, OwnArt, ProgressRules, findArtwork } = window;
   const { enterAppDisplay } = window.AppDisplay;
 
   const FIRST_TAB = window.CATEGORIES[0];
@@ -88,7 +88,12 @@
     const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
     const todayArt = React.useMemo(() => ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date(), usedIds), [progress, gallery.items]);
-    const go = (next) => navRef.current.go(next);
+    // 그 화면의 파일이 아직이면, 누른 것이 먹혔다는 것부터 알린다.
+    const go = (next) => {
+      const waiting = window.setTimeout(() => flash("여는 중이에요"), 200);
+      const stopWaiting = (then) => () => { window.clearTimeout(waiting); then(); };
+      Late.whenReady(stopWaiting(() => navRef.current.go(next)), stopWaiting(() => flash("불러오지 못했어요. 인터넷 연결을 확인해 주세요")));
+    };
     const ask = (kind, detail) => setDialog({ kind, ...detail });
     const closeDialog = () => setDialog(null);
 
@@ -293,7 +298,7 @@
         onManage: (item) => ask("own", { art: item }),
         onSettings: () => ask("settings")
       }),
-      make: () => e(MakerScreen, {
+      make: () => e(window.MakerScreen, {
         mode: makeMode,
         onMode: setMakeMode,
         file: own.file,
@@ -303,7 +308,7 @@
         onSave: saveOwnArt,
         onFail: () => flash("무늬를 불러오지 못했어요. 인터넷 연결을 확인해 주세요")
       }),
-      color: () => e(ColoringScreen, {
+      color: () => e(window.ColoringScreen, {
         key: art.id,
         art,
         paint,
@@ -316,7 +321,7 @@
         shaded: true,
         artApiRef: painting.artApiRef
       }),
-      done: () => e(CompletionScreen, {
+      done: () => e(window.CompletionScreen, {
         art,
         fills: paint.fills,
         finish: shownFinish,
@@ -333,7 +338,7 @@
         onNew: () => go("home"),
         onBack: () => go("color")
       }),
-      gallery: () => e(GalleryScreen, {
+      gallery: () => e(window.GalleryScreens.GalleryScreen, {
         items: gallery.items,
         resumeArts,
         progress,
@@ -344,7 +349,7 @@
           go("view");
         }
       }),
-      view: () => e(ViewScreen, {
+      view: () => e(window.GalleryScreens.ViewScreen, {
         item: viewed,
         videoState,
         onFinishChange: (next) => gallery.changeFinish(viewed, next),
@@ -381,5 +386,8 @@
   }
 
   // 내 도안을 먼저 읽어야 그 도안에 칠한 기록도 함께 열린다.
-  OwnArt.load().then(() => ReactDOM.createRoot(document.getElementById("root")).render(e(App)));
+  OwnArt.load().then(() => {
+    ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+    requestAnimationFrame(() => window.setTimeout(Late.loadAfterImages, 0));
+  });
 })();

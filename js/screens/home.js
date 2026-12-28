@@ -29,7 +29,7 @@
   }
 
   // 열한 장마다 되풀이하는 자리. 장면을 크게 한 장, 작게 세 장 걸고, 유리 도안 두 장과 나머지를 사이에 둔다.
-  const SCENES = weave(["city", "tale", "rooms", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
+  const SCENES = weave(["city", "specimen", "tale", "poster", "rooms", "arcana", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
   const SCENE_SPOTS = [1, 3, 5, BIG_AT];
   const GLASS = "스테인드글라스";
   const GLASS_SPOTS = [2, 9];
@@ -112,7 +112,7 @@
     const tiles = list.map((art, index) => {
       if (isFront && index === 0) return e(FrontTile, { key: art.id, art, entry: progress[art.id], onPick });
       const size = shown !== OWN && index % BIG_EVERY === (isFront ? BIG_AT : 0) ? "big" : "";
-      const tile = e(Tile, { key: art.id, art, entry: progress[art.id], size, priority: index < 6, onPick });
+      const tile = e(Tile, { key: art.id, art, entry: progress[art.id], size, priority: index < 3, onPick });
       return shown !== OWN ? tile : e("div", { key: art.id, className: "tilebox" }, tile,
         e("button", { type: "button", className: "tilebox__more icon-btn", onClick: () => onManage(art), "aria-label": `${art.title} 이름 바꾸기와 삭제` }, e(Icon, { name: "more", size: 22 })));
     });

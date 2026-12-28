@@ -99,6 +99,11 @@
   height:100%;
 }
 
+/* 저절로 칠해지는 견본. 도안이 오기 전에는 그 그림의 색이 깔려 있어, 기다리라는 글은 띄우지 않는다. */
+.bloom { width:100%; height:100%; }
+.bloom .canvas-art-placeholder { opacity:1; }
+.bloom .canvas-art-placeholder.is-loaded { background:#fff; }
+.bloom .canvas-art-status:not(.canvas-art-status--failed),
 .painted-thumb .canvas-art-status {
   display:none;
 }

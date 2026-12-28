@@ -53,10 +53,10 @@
     React.useEffect(() => {
       let timer = 0;
       let cancelled = false;
-      const colors = window.Toolbox.listSets(art)[0].colors.map((item) => item.c);
-      const guiding = window.ColorGuide.load(art).catch(() => null);
-      Promise.all([window.ArtworkAssets.loadPaintPage(art), guiding]).then(([page, guide]) => {
+      const load = () => Promise.all([window.ArtworkAssets.loadPaintPage(art), window.ColorGuide.load(art).catch(() => null)]);
+      window.Late.arrived.then(load).then(([page, guide]) => {
         if (cancelled) return;
+        const colors = window.Toolbox.listSets(art)[0].colors.map((item) => item.c);
         const groups = guide ? window.ColorGuide.paintAll(page, guide, medium) : window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");
         if (isStill || prefersCalm()) {
           setFills(groups.flat());
@@ -75,7 +75,8 @@
         window.clearTimeout(timer);
       };
     }, [art]);
-    return e(CanvasArt, { art, fills, willPaint: !isStill });
+    // 도안이 오기 전에는 다 칠한 그림의 색으로 자리를 채워 둔다.
+    return e("div", { className: "bloom", style: window.ArtworkView.toneOf(art.id) }, e(CanvasArt, { art, fills, willPaint: !isStill }));
   }
 
   window.Replay = { ReplayPrint, BloomPrint, getReplayTime, getReplayCount, prefersCalm };

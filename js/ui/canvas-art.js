@@ -12,11 +12,40 @@
   // 확대한 선을 다시 그릴 때 쓰는 가장 많은 픽셀 수. 큰 화면에서 메모리를 너무 쓰지 않게 한다.
   const LINES_LIMIT = 4000000;
 
+  // 화면에 rootMargin 만큼 가까워졌는지. 화면마다 안에서 스크롤하므로 그 화면을 기준으로 잰다.
+  // 앱을 막 켰을 때는 보이는 것만 친다. 화면 밖 그림을 함께 받으면 첫 화면이 늦어진다.
+  function useInViewport(rootMargin) {
+    const ref = React.useRef(null);
+    const [visible, setVisible] = React.useState(false);
+    React.useEffect(() => {
+      const node = ref.current;
+      let observer = null;
+      const watch = (margin) => {
+        if (observer) observer.disconnect();
+        observer = new IntersectionObserver((entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          setVisible(true);
+          stop();
+        }, { root: node.closest(".screen"), rootMargin: margin });
+        observer.observe(node);
+      };
+      let isWatching = true;
+      const stop = () => {
+        isWatching = false;
+        observer.disconnect();
+      };
+      watch("0px");
+      window.Late.arrived.then(() => { if (isWatching) watch(rootMargin); });
+      return stop;
+    }, []);
+    return [ref, visible];
+  }
+
   // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
   // 선 도안은 SVG 한 장이라 고를 것이 없다.
   function ArtworkImage({ art, sizes = "200px", priority = false }) {
     return e("img", {
-      className: "artwork-image",
+      className: "artwork-image artwork-image--paper",
       src: art.thumbSrc,
       srcSet: art.isLineArt ? undefined : `${art.thumbSrc} 269w, ${art.thumbLargeSrc} 538w`,
       sizes: art.isLineArt ? undefined : sizes,
@@ -96,6 +125,8 @@
     canvas.getContext("2d").drawImage(lines, view.x * width, view.y * height, view.width * width, view.height * height, 0, 0, canvas.width, canvas.height);
   }
 
+  // 색칠 엔진은 첫 화면보다 늦게 올 수 있다.
+  const loadPage = (art) => window.Late.arrived.then(() => window.ArtworkAssets.loadPaintPage(art));
   const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
 
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
@@ -124,7 +155,7 @@
       if (!isSameArt) setSession(null);
       setFailed(false);
       const shown = isSameArt ? new Promise((resolve) => window.setTimeout(resolve, 30)) : null;
-      Promise.all([window.ArtworkAssets.loadPaintPage(art), shown]).then(([page]) => {
+      Promise.all([loadPage(art), shown]).then(([page]) => {
         if (cancelled) return;
         shownArtRef.current = art;
         if (canvasRef.current) delete canvasRef.current.dataset.drawn;
@@ -214,7 +245,7 @@
     }
 
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
-      !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false" }),
+      !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false", onLoad: (event) => event.target.classList.add("is-loaded") }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
       apiRef && session && session.page.lines && e("canvas", { ref: linesRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
       session && guide && e(GuideLayer, { page: session.page, ...guide }),
@@ -228,25 +259,10 @@
     );
   }
 
-  function useInViewport(rootMargin) {
-    const ref = React.useRef(null);
-    const [visible, setVisible] = React.useState(false);
-    React.useEffect(() => {
-      const observer = new IntersectionObserver((entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        setVisible(true);
-        observer.disconnect();
-      }, { rootMargin });
-      observer.observe(ref.current);
-      return () => observer.disconnect();
-    }, []);
-    return [ref, visible];
-  }
-
   // 칠한 그림을 화면 밖에서 그려 작은 그림으로 만든다. 여러 장이면 한 장씩 차례로 만들어 화면이 멈추지 않게 한다.
   let thumbQueue = Promise.resolve();
   function createPaintedThumb(art, fills, finish) {
-    const result = thumbQueue.then(() => window.ArtworkAssets.loadPaintPage(art)).then((page) => {
+    const result = thumbQueue.then(() => loadPage(art)).then((page) => {
       const session = createSession(page, finish);
       session.applyFills(fills);
       const canvas = document.createElement("canvas");
@@ -279,10 +295,22 @@
 
   // 칠하다 만 모습의 표지. 그 자리에서 칠하면 화면이 멈칫해서 미리 만들어 둔다 (scripts/guides.html).
   // lines: 크게 걸 때 위에 겹치는 도안의 선. 표지는 폭이 480px 이라 크게 걸면 선이 흐려진다.
+  // 그림이 오기 전에는 그 그림의 위, 가운데, 아래 색으로 자리를 채워 둔다.
+  const toneOf = (name) => {
+    const tones = (window.COVER_TONES || {})[name];
+    return tones && { background: `linear-gradient(${tones.match(/.{6}/g).map((hex) => "#" + hex).join()})` };
+  };
+  // 표지는 가까이 왔을 때 받는다. 브라우저의 loading="lazy" 는 새로고침하면 백 장이 넘는 표지를 한꺼번에 받는다.
+  const COVER_MARGIN = "900px";
+  // 한 번 건 표지는 다시 걸 때 기다리지 않는다. 목록으로 돌아올 때 그림이 바로 보인다.
+  const hungCovers = new Set();
   function CoverImage({ name, lines, priority = false }) {
-    const image = (src, className) => e("img", { className, src, alt: "", loading: priority ? "eager" : "lazy", decoding: "async", draggable: "false" });
+    const [ref, isNear] = useInViewport(COVER_MARGIN);
+    const isHung = priority || isNear || hungCovers.has(name);
+    if (isHung) hungCovers.add(name);
+    const image = (src, className, more) => e("img", { className, src: isHung ? src : undefined, alt: "", decoding: "async", draggable: "false", ...more });
     return e(React.Fragment, null,
-      image(`assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, "artwork-image"),
+      image(`assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, "artwork-image", { ref, style: toneOf(name) }),
       lines && image(lines, "artwork-image artwork-image--lines")
     );
   }
@@ -308,5 +336,5 @@
     );
   }
 
-  window.ArtworkView = { ArtworkImage, ArtworkThumb, PaintedThumb, CoverImage, PaintedPrint, CanvasArt };
+  window.ArtworkView = { toneOf, ArtworkImage, ArtworkThumb, PaintedThumb, CoverImage, PaintedPrint, CanvasArt };
 })();

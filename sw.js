@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = 'b2d30dd8';
+const VERSION = '97f69e08';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -14,6 +14,8 @@ const SHELL_FILES = [
   'css/screens/single/base.css',
   'js/app.js',
   'js/data/artworks.js',
+  'js/data/cover-tones.js',
+  'js/data/face-model.js',
   'js/data/lineart.js',
   'js/data/modes.js',
   'js/data/palette.js',
@@ -22,6 +24,7 @@ const SHELL_FILES = [
   'js/screens/gallery.js',
   'js/screens/home.js',
   'js/screens/maker-endless.js',
+  'js/screens/maker-faces.js',
   'js/screens/maker-photo.js',
   'js/screens/maker.js',
   'js/screens/single.js',
@@ -50,13 +53,17 @@ const SHELL_FILES = [
   'js/utils/display.js',
   'js/utils/endless-worker.mjs',
   'js/utils/endless.mjs',
+  'js/utils/face-finder.js',
   'js/utils/faces.js',
+  'js/utils/features.js',
   'js/utils/feel.js',
   'js/utils/finish.js',
   'js/utils/glass-cuts.js',
   'js/utils/host.js',
   'js/utils/ink.js',
+  'js/utils/late.js',
   'js/utils/materials.js',
+  'js/utils/mouth.js',
   'js/utils/navigation.js',
   'js/utils/own-art.js',
   'js/utils/paint-page.js',

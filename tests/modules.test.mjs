@@ -32,7 +32,10 @@ test("다른 파일에서 부르는 이름이 모두 있다", () => {
 
 test("내보내는 파일이 부르는 파일보다 먼저 불린다", () => {
   ["index.html", "single.html"].forEach((page) => {
-    const order = Array.from(read(page).matchAll(/<script src="([^"?]+)/g), (match) => match[1]);
+    // <template id="next-files"> 안의 파일은 첫 화면의 파일이 모두 불린 뒤에 온다.
+    const next = read(page).match(/<template id="next-files">[\s\S]*?<\/template>/)?.[0] ?? "";
+    const list = (html) => Array.from(html.matchAll(/<script src="([^"?]+)/g), (match) => match[1]);
+    const order = [...list(read(page).replace(next, "")), ...list(next)];
     // 파일을 읽는 순간 꺼내 쓰는 것만 순서가 중요하다. 함수 안에서 부르는 것은 나중 일이다.
     const early = sources.flatMap(({ file, code }) => Array.from(code.matchAll(/^  const \{[^{}]*\} = window\.([A-Z]\w+);/gm), ([, name]) => ({ file, from: modules.get(name)?.file })));
     const wrong = early.filter(({ file, from }) => from && order.includes(file) && order.includes(from) && order.indexOf(from) > order.indexOf(file));
