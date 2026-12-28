@@ -175,7 +175,25 @@ window.LINE_ARTWORKS = [
   {"id":"calm-05","title":"낮잠 자는 고양이","category":"동물과 자연","difficulty":"easy","set":"sunset","version":"1","isShelved":true},
   {"id":"calm-06","title":"노을 속 돛단배","category":"풍경 여행","difficulty":"easy","set":"sunset","version":"1","isShelved":true},
   {"id":"calm-07","title":"튤립 세 송이","category":"꽃과 식물","difficulty":"easy","set":"blossom","version":"1","isShelved":true},
-  {"id":"calm-08","title":"밤바다의 고래","category":"동물과 자연","difficulty":"easy","set":"night","version":"1","isShelved":true}
+  {"id":"calm-08","title":"밤바다의 고래","category":"동물과 자연","difficulty":"easy","set":"night","version":"1","isShelved":true},
+  {"id":"poster-01","title":"출항","category":"풍경 여행","difficulty":"normal","set":"sea","version":"1"},
+  {"id":"poster-02","title":"밤을 가르는 급행","category":"풍경 여행","difficulty":"normal","set":"night","version":"1"},
+  {"id":"poster-03","title":"탐조등의 밤","category":"풍경 여행","difficulty":"hard","set":"forest","version":"1"},
+  {"id":"poster-04","title":"부채를 편 공작","category":"동물과 자연","difficulty":"hard","set":"tropic","version":"1"},
+  {"id":"poster-05","title":"설산 케이블카","category":"풍경 여행","difficulty":"normal","set":"sunset","version":"1"},
+  {"id":"poster-06","title":"무대 위의 재즈","category":"일상 소품","difficulty":"hard","set":"candy","version":"1"},
+  {"id":"arcana-01","title":"눈을 뜬 해","category":"환상 이야기","difficulty":"hard","set":"autumn","version":"1"},
+  {"id":"arcana-02","title":"달을 받친 가재","category":"환상 이야기","difficulty":"hard","set":"night","version":"1"},
+  {"id":"arcana-03","title":"두 물병과 별","category":"환상 이야기","difficulty":"normal","set":"candy","version":"1"},
+  {"id":"arcana-04","title":"행운의 수레바퀴","category":"환상 이야기","difficulty":"hard","set":"dancheong","version":"1"},
+  {"id":"arcana-05","title":"은둔자의 등불","category":"환상 이야기","difficulty":"normal","set":"sunset","version":"1"},
+  {"id":"arcana-06","title":"손바닥의 눈","category":"환상 이야기","difficulty":"hard","set":"tropic","version":"1"},
+  {"id":"specimen-01","title":"달밤의 긴꼬리산누에나방","category":"동물과 자연","difficulty":"hard","set":"night","version":"1"},
+  {"id":"specimen-02","title":"보석 딱정벌레 아홉","category":"동물과 자연","difficulty":"hard","set":"dancheong","version":"1"},
+  {"id":"specimen-03","title":"앵무조개의 방","category":"동물과 자연","difficulty":"hard","set":"sea","version":"1"},
+  {"id":"specimen-04","title":"노을 연못의 잠자리","category":"동물과 자연","difficulty":"hard","set":"sunset","version":"1"},
+  {"id":"specimen-05","title":"벌새와 시계꽃","category":"꽃과 식물","difficulty":"normal","set":"tropic","version":"1"},
+  {"id":"specimen-06","title":"깃털 도감","category":"동물과 자연","difficulty":"normal","set":"autumn","version":"1"}
 ];
 // 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.
 window.RETIRED_LINE_ARTWORKS = [
@@ -188,10 +206,13 @@ window.RETIRED_LINE_ARTWORKS = [
 ];
 window.ART_BOOKS = [
   {"id":"city","title":"도시와 건축","arts":["city-05","city-08","city-03","city-02","city-09","city-06","city-10","city-07","city-04","city-01"]},
+  {"id":"poster","title":"포스터 한 장","arts":["poster-04","poster-01","poster-06","poster-03","poster-02","poster-05"]},
   {"id":"rooms","title":"방과 가게","arts":["rooms-02","rooms-04","rooms-01","rooms-05","rooms-06","rooms-03"]},
   {"id":"tale","title":"환상 이야기","arts":["tale-04","tale-03","tale-01","tale-06","tale-05","tale-02"]},
+  {"id":"specimen","title":"세밀한 표본","arts":["specimen-04","specimen-01","specimen-02","specimen-05","specimen-03","specimen-06"]},
   {"id":"wild","title":"살아 있는 것","arts":["wild-01","wild-06","wild-03","wild-04","wild-02","wild-05"]},
   {"id":"quiet","title":"빛과 그림자","arts":["quiet-08","quiet-06","quiet-04","quiet-01","quiet-05","quiet-07","quiet-03","quiet-02"]},
+  {"id":"arcana","title":"별과 카드","arts":["arcana-02","arcana-06","arcana-01","arcana-05","arcana-04","arcana-03"]},
   {"id":"glass","title":"스테인드글라스","arts":["glass-01","glass-07","glass-14","glass-03","glass-12","glass-29","glass-02","glass-28","glass-11","glass-21","glass-04","glass-30","glass-13","glass-10","glass-27","glass-08","glass-31","glass-16","glass-05"]},
   {"id":"portrait","title":"동물 초상","arts":["portrait-02","portrait-03","portrait-05","portrait-04","portrait-01"]},
   {"id":"garden","title":"펜화 정원","arts":["garden-04","garden-02","garden-03","garden-06","garden-05","garden-01"]},

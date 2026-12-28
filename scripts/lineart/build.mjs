@@ -17,10 +17,13 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 // 앞쪽에 거는 도안과 그 순서. "오늘의 그림"도 여기서 고른다.
 const BOOKS = [
   { id: "city", title: "도시와 건축", order: [5, 8, 3, 2, 9, 6, 10, 7, 4, 1] },
+  { id: "poster", title: "포스터 한 장", order: [4, 1, 6, 3, 2, 5] },
   { id: "rooms", title: "방과 가게", order: [2, 4, 1, 5, 6, 3] },
   { id: "tale", title: "환상 이야기", order: [4, 3, 1, 6, 5, 2] },
+  { id: "specimen", title: "세밀한 표본", order: [4, 1, 2, 5, 3, 6] },
   { id: "wild", title: "살아 있는 것", order: [1, 6, 3, 4, 2, 5] },
   { id: "quiet", title: "빛과 그림자", order: [8, 6, 4, 1, 5, 7, 3, 2] },
+  { id: "arcana", title: "별과 카드", order: [2, 6, 1, 5, 4, 3] },
   { id: "glass", title: "스테인드글라스", order: [1, 7, 14, 3, 12, 29, 2, 28, 11, 21, 4, 30, 13, 10, 27, 8, 31, 16, 5] },
   { id: "portrait", title: "동물 초상", order: [2, 3, 5, 4, 1] },
   { id: "garden", title: "펜화 정원", order: [4, 2, 3, 6, 5, 1] },

@@ -11,6 +11,9 @@ import { garden } from "./garden.mjs";
 import { folk } from "./folk.mjs";
 import { portraits } from "./portrait.mjs";
 import { calm } from "./calm.mjs";
+import { posters } from "./poster.mjs";
+import { arcana } from "./arcana.mjs";
+import { specimens } from "./specimen/index.mjs";
 
 const SERIES = [
   ["mandala", "만다라", mandalas],
@@ -27,7 +30,10 @@ const SERIES = [
   ["folk", "전통과 공예", folk],
   ["portrait", "동물과 자연", portraits],
   // 분류가 여럿이라 도안마다 적는다.
-  ["calm", null, calm]
+  ["calm", null, calm],
+  ["poster", "풍경 여행", posters],
+  ["arcana", "환상 이야기", arcana],
+  ["specimen", "동물과 자연", specimens]
 ];
 
 // 벽에서 내린 도안. 칠하던 사람에게는 그대로 열리고, 목록에만 나오지 않는다.
