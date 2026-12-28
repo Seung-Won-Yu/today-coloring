@@ -312,7 +312,7 @@
 
   // ── 기록 옮기기 (backup.js) ──
 
-  const FILL_NUMBERS = ["x", "y", "v", "w", "o", "f", "k", "r"];
+  const FILL_NUMBERS = ["x", "y", "v", "w", "o", "f", "k"];
   const FILL_MEDIUMS = [...MEDIUM_OPTIONS, "blend", "erase"];
   const isRecordId = (id) => typeof id === "string" && /^[\w-]{1,60}$/.test(id);
 
@@ -328,6 +328,7 @@
       FILL_NUMBERS.forEach((name) => { if (Number.isFinite(fill[name])) next[name] = fill[name]; });
       if (FILL_MEDIUMS.includes(fill.m)) next.m = fill.m;
       if (fill.s !== undefined) next.s = fill.s;
+      if (fill.r !== undefined) next.r = [...fill.r];
       if (fill.to !== undefined) Object.assign(next, { to: normalizeColor(fill.to), g: fill.g });
       return next;
     });
@@ -357,24 +358,50 @@
     };
   }
 
-  // 지금 기록에 더한다. 같은 도안은 더 나중에 칠한 쪽을, 같은 작품은 지금 있는 쪽을 남긴다.
-  function mergeRecords({ progress, gallery }) {
-    const raw = { ...readProgress() };
-    const timeOf = (saved) => isRecord(saved) && Number.isFinite(saved.updatedAt) ? saved.updatedAt : 0;
-    const newer = Object.keys(isRecord(progress) ? progress : {})
-      .filter((artId) => isRecordId(artId) && (!raw[artId] || timeOf(progress[artId]) > timeOf(raw[artId])))
-      .map((artId) => [artId, carryEntry(progress[artId])])
-      .filter(([, entry]) => entry.fills.length > 0);
-    newer.forEach(([artId, entry]) => { raw[artId] = entry; });
-    const savedProgress = newer.length === 0 || writeProgress(raw);
+  // 같은 도안을 따로 칠한 그림은 완성작 자리에 담는다. 같은 파일을 다시 불러와도 늘지 않게, 이름을 내용에서 짓는다.
+  function toKeptItem(artId, { fills, updatedAt, artworkVersion }) {
+    return { id: `p-${artId}-${getFillsSignature(fills)}`, artId, fills, date: updatedAt || Date.now(), artworkVersion };
+  }
 
-    const known = new Set(readGallery().map((item) => item && item.id));
+  // 지금 기록에 더한다. 지금 열 수 있는 그림은 지우지 않는다.
+  // 같은 도안은 한쪽이 다른 쪽을 이어 칠한 것이면 더 나아간 쪽만 남긴다. 따로 칠한 것이면 칠하던 자리는 그대로 두고 파일의 그림을 완성작 자리에 담는다.
+  // 돌려주는 값: { added: 새로 들어온 그림의 수, parted: 그 가운데 완성작 자리에 담은 칠하던 그림의 수, saved }
+  function mergeRecords({ progress, gallery }) {
+    const { isContinuation } = window.ProgressRules;
+    const raw = { ...readProgress() };
+    const parted = [];
+    let moved = 0;
+    Object.keys(isRecord(progress) ? progress : {}).filter(isRecordId).forEach((artId) => {
+      const entry = carryEntry(progress[artId]);
+      if (entry.fills.length === 0) return;
+      if (raw[artId]) {
+        const mine = carryEntry(raw[artId]);
+        const [opensMine, opensEntry] = [mine, entry].map((saved) => saved.fills.length > 0 && canOpen({ ...saved, artId }));
+        const isAhead = entry.fills.length > mine.fills.length && isContinuation(mine.fills, entry.fills);
+        if (opensMine === opensEntry ? !isAhead : opensMine) {
+          if (opensMine && opensEntry && !isContinuation(entry.fills, mine.fills)) parted.push(toKeptItem(artId, entry));
+          return;
+        }
+      }
+      raw[artId] = entry;
+      moved++;
+    });
+    const savedProgress = moved === 0 || writeProgress(raw);
+
+    const now = readGallery();
+    const known = new Set(now.map((item) => item && item.id));
     const items = (Array.isArray(gallery) ? gallery : [])
       .filter((item) => isRecord(item) && isRecordId(item.id) && isRecordId(item.artId) && !known.has(item.id))
       .map(carryItem)
       .filter((item) => item.fills.length > 0);
-    const savedGallery = items.length === 0 || updateGallery((list) => [...list, ...items]).saved;
-    return { saved: savedProgress && savedGallery, added: (savedProgress ? newer.length : 0) + (savedGallery ? items.length : 0) };
+    const kept = [...now, ...items].filter((item) => isRecord(item) && Array.isArray(item.fills));
+    const added = parted.filter(({ artId, fills }) => !kept.some((item) => item.artId === artId && isContinuation(fills, item.fills)));
+    const savedGallery = items.length + added.length === 0 || updateGallery((list) => [...list, ...items, ...added]).saved;
+    return {
+      saved: savedProgress && savedGallery,
+      added: (savedProgress ? moved : 0) + (savedGallery ? items.length + added.length : 0),
+      parted: savedGallery ? added.length : 0
+    };
   }
 
   // 브라우저가 자리를 비울 때 이 앱의 기록을 먼저 지우지 않도록 부탁한다. 물어보는 창이 뜨는 브라우저도 있어 켤 때마다 한 번만 부탁한다.

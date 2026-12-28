@@ -151,6 +151,7 @@
   function SettingsBackup({ count, onSave, onRestore }) {
     const inputRef = React.useRef(null);
     const { canInstall, install, isForgetful } = window.AppDisplay;
+    const [isOffered, setOffered] = React.useState(canInstall);
     const takeFile = ({ target }) => {
       const [file] = target.files;
       target.value = "";
@@ -165,7 +166,8 @@
         disabled: count === 0
       }),
       e(SettingsRecord, { label: "파일에서 불러오기", help: "내보낸 파일의 그림을 더해요. 지금 있는 그림은 지워지지 않아요.", onClick: () => inputRef.current.click() }),
-      canInstall() && e(SettingsRecord, { label: "앱으로 설치", help: "인터넷이 없어도 바로 열 수 있어요.", onClick: install }),
+      // 설치 창은 한 번 받은 알림으로 한 번만 열 수 있다.
+      isOffered && e(SettingsRecord, { label: "앱으로 설치", help: "인터넷이 없어도 바로 열 수 있어요.", onClick: () => { setOffered(false); install(); } }),
       isForgetful() && e("p", { className: "settings-record" }, e("strong", null, "홈 화면에 추가"), e("span", null, "사파리는 일주일 동안 열지 않으면 그림을 지울 수 있어요. 공유 단추에서 ‘홈 화면에 추가’를 고르면 오래 남아요. 지금 그림은 파일로 내보낸 뒤 그 앱에서 불러오세요."))
     );
   }

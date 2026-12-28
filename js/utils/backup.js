@@ -1,5 +1,5 @@
 // 칠한 그림과 내 도안을 파일 하나로 내보내고 다시 불러온다. 다른 기기나 브라우저로 옮길 때, 브라우저가 기록을 지웠을 때 쓴다.
-// 불러오기는 더하기만 한다. 지금 있는 그림을 지우지 않고, 같은 도안은 더 나중에 칠한 쪽을 남긴다.
+// 불러오기는 더하기만 한다. 지금 있는 그림은 지우지 않는다(storage.js 의 mergeRecords).
 (function() {
   const APP = "today-coloring";
   const FORMAT = 1;
@@ -35,19 +35,22 @@
     };
   }
 
+  // 돌려주는 값: { file, isWhole: 내 도안까지 담았는지 }. 내 도안을 읽지 못해도 칠한 기록은 내보낸다.
   async function createFile(now = new Date()) {
-    const text = pack({ ...window.AppStorage.exportRecords(), arts: await window.OwnArt.exportAll() }, now.toISOString());
+    const arts = await window.OwnArt.exportAll().catch(() => null);
+    const text = pack({ ...window.AppStorage.exportRecords(), arts: arts || [] }, now.toISOString());
     const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
-    return new File([text], `오늘의 색칠 ${day}.json`, { type: "application/json" });
+    return { file: new File([text], `오늘의 색칠 ${day}.json`, { type: "application/json" }), isWhole: arts !== null };
   }
 
-  // 도안이 먼저다. 도안이 없으면 그 도안에 칠한 기록을 열 수 없다.
-  // 돌려주는 값: { added: 새로 들어온 그림과 도안의 수, saved: 자리가 모자라지 않았는지 }
+  // 도안이 먼저다. 도안이 없으면 그 도안에 칠한 기록을 열 수 없다. 도안을 다 넣지 못해도 칠한 기록은 옮긴다.
+  // 읽을 수 없는 파일이면 던진다.
+  // 돌려주는 값: { added: 새로 들어온 그림과 도안의 수, parted: 지금 칠하던 그림과 겹쳐 완성작 자리에 담은 수, saved: 자리가 모자라지 않았는지 }
   async function restore(file) {
     const { arts, ...records } = unpack(await file.text());
-    const addedArts = await window.OwnArt.importAll(arts);
-    const { added, saved } = window.AppStorage.mergeRecords(records);
-    return { added: added + addedArts, saved };
+    const own = await window.OwnArt.importAll(arts);
+    const { added, parted, saved } = window.AppStorage.mergeRecords(records);
+    return { added: added + own.added, parted, saved: saved && own.saved };
   }
 
   window.Backup = { pack, unpack, createFile, restore };

@@ -171,13 +171,25 @@
     };
   }
 
-  // 이 기기에 없는 도안만 더하고, 더한 수를 돌려준다.
+  // 이 기기에 없는 도안만 더한다. 자리가 모자라면 넣은 데까지만 보여 준다.
+  // 돌려주는 값: { added: 더한 수, saved: 모두 넣었는지 }
   async function importAll(list) {
-    const kept = new Set((await exportAll()).map(({ id }) => id));
-    const records = list.map(carryRecord).filter((record) => record && !kept.has(record.id));
-    for (const record of records) await run("readwrite", (store) => store.put(record));
-    if (records.length > 0) publish([...records.map(toArtwork), ...window.OWN_ARTWORKS].sort((a, b) => Number(b.id.slice(4)) - Number(a.id.slice(4))));
-    return records.length;
+    const records = list.map(carryRecord).filter(Boolean);
+    const added = [];
+    let saved = true;
+    try {
+      const kept = new Set(records.length > 0 ? (await exportAll()).map(({ id }) => id) : []);
+      for (const record of records) {
+        if (kept.has(record.id)) continue;
+        await run("readwrite", (store) => store.put(record));
+        kept.add(record.id);
+        added.push(record);
+      }
+    } catch (_) {
+      saved = false;
+    }
+    if (added.length > 0) publish([...added.map(toArtwork), ...window.OWN_ARTWORKS].sort((a, b) => Number(b.id.slice(4)) - Number(a.id.slice(4))));
+    return { added: added.length, saved };
   }
 
   window.OwnArt = { CATEGORY, load, subscribe, add, rename, remove, clear, exportAll, importAll };

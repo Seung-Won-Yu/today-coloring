@@ -185,7 +185,7 @@ test('다른 기기에서 만든 도안을 더하고, 이미 있는 도안과 �
   // 앱은 vm 안의 ArrayBuffer 만 자기 것으로 안다.
   const carried = (await from.OwnArt.exportAll()).map((record) => ({ ...record, line: vm.runInContext(`new ArrayBuffer(${record.line.byteLength})`, app) }));
   const broken = [{ id: '../x', line: carried[0].line }, { id: 'own-9', title: '선이 없다', line: 'abc' }];
-  assert.equal(await app.OwnArt.importAll([...carried, ...broken]), 1);
+  assert.deepEqual(plain(await app.OwnArt.importAll([...carried, ...broken])), { added: 1, saved: true });
   assert.deepEqual(records.map(({ id, title }) => [id, title]), [['own-1', '이름을 바꾼 집'], ['own-3', '바다']]);
   assert.deepEqual(plain(app.OWN_ARTWORKS.map(({ title, isEndless, difficulty }) => [title, isEndless, difficulty])), [['바다', true, 'easy'], ['이름을 바꾼 집', false, 'hard']]);
 });

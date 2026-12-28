@@ -24,6 +24,16 @@
     }, e(Icon, { name: icon, size: 23 }), name)));
   }
 
+  // 색칠, 완성, 만들기, 내 작품의 파일이 아직이면 온 뒤에 한다. 오래 걸리면 누른 것이 먹혔다는 것부터 알린다.
+  function whenLoaded(flash, run, onFail = () => {}) {
+    const waiting = window.setTimeout(() => flash("여는 중이에요"), 200);
+    const stopWaiting = (then) => () => { window.clearTimeout(waiting); then(); };
+    Late.whenReady(stopWaiting(run), stopWaiting(() => {
+      flash("불러오지 못했어요. 인터넷 연결을 확인해 주세요");
+      onFail();
+    }));
+  }
+
   function useSettings() {
     const [settings, setSettings] = React.useState(AppStorage.loadSettings);
     // 한 번의 손짓에서 여러 값이 잇달아 바뀌기도 하므로 화면이 다시 그려지기 전의 값도 이어받는다.
@@ -84,16 +94,11 @@
     // 완성 화면의 그림을 이미 담아 두었으면 그 작품
     const kept = screen === "done" && art ? gallery.findKept(art.id, paint.fills) : null;
     const shownFinish = screen === "view" ? viewed && viewed.finish : kept ? kept.finish : draftLook && draftLook.finish;
-    const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, screen + window.Finish.keyOf(shownFinish));
+    const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, [screen, window.Finish.keyOf(shownFinish), shownFinish && shownFinish.light].join());
     const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
     const todayArt = React.useMemo(() => ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date(), usedIds), [progress, gallery.items]);
-    // 그 화면의 파일이 아직이면, 누른 것이 먹혔다는 것부터 알린다.
-    const go = (next) => {
-      const waiting = window.setTimeout(() => flash("여는 중이에요"), 200);
-      const stopWaiting = (then) => () => { window.clearTimeout(waiting); then(); };
-      Late.whenReady(stopWaiting(() => navRef.current.go(next)), stopWaiting(() => flash("불러오지 못했어요. 인터넷 연결을 확인해 주세요")));
-    };
+    const go = (next) => whenLoaded(flash, () => navRef.current.go(next));
     const ask = (kind, detail) => setDialog({ kind, ...detail });
     const closeDialog = () => setDialog(null);
 
@@ -125,23 +130,31 @@
       const carry = window.Carry.createCarry(() => appRef.current);
       // 색칠, 완성, 작품 보기에는 그림이 한 장 걸려 있다. 그리로 가거나 거기서 떠날 때 그 그림을 이어 준다.
       const findPicture = (name) => ["color", "done"].includes(name) ? latestRef.current.painting.getArtId() : name === "view" ? latestRef.current.gallery.getViewedArtId() : null;
+      const show = (next) => {
+        leaveColoring();
+        dropBlank(next);
+        const { screen: from, settings: { paintFeedback } } = latestRef.current;
+        carry.move({
+          from,
+          to: next,
+          picture: findPicture(next) || findPicture(from),
+          isCalm: !paintFeedback || window.Replay.prefersCalm(),
+          update: () => {
+            setDialog(null);
+            setScreen(next);
+          }
+        });
+      };
+      let moves = 0;
       const nav = window.ScreenHistory.createScreenHistory({
         root: ROOT_SCREEN,
         canShow: (next) => !canShow[next] || canShow[next](),
+        // 새로 고친 직후 뒤로 가면 그 화면의 파일이 아직일 수 있다. 기다리는 사이에 또 옮겼으면 그만두고, 끝내 못 받으면 첫 화면으로 돌아간다.
         onChange: (next) => {
-          leaveColoring();
-          dropBlank(next);
-          const { screen: from, settings: { paintFeedback } } = latestRef.current;
-          carry.move({
-            from,
-            to: next,
-            picture: findPicture(next) || findPicture(from),
-            isCalm: !paintFeedback || window.Replay.prefersCalm(),
-            update: () => {
-              setDialog(null);
-              setScreen(next);
-            }
-          });
+          const move = ++moves;
+          const ifCurrent = (then) => () => { if (move === moves) then(); };
+          if (next === ROOT_SCREEN) show(next);
+          else whenLoaded(flash, ifCurrent(() => show(next)), ifCurrent(() => nav.go(ROOT_SCREEN)));
         }
       });
       navRef.current = nav;
@@ -259,26 +272,33 @@
 
     // ── 파일로 옮기기 ──
 
-    const saveBackup = async () => {
+    const saveBackup = () => whenLoaded(flash, async () => {
       try {
-        const file = await window.Backup.createFile();
-        if (await window.SaveImage.shareFile(file) === null) {
-          window.SaveImage.downloadFile(file);
-          flash("파일로 저장했어요");
-        }
+        const { file, isWhole } = await window.Backup.createFile();
+        const isDownloaded = await window.SaveImage.shareFile(file) === null;
+        if (isDownloaded) window.SaveImage.downloadFile(file);
+        if (!isWhole) flash("내 도안은 읽지 못해 빼고 담았어요");
+        else if (isDownloaded) flash("파일로 저장했어요");
       } catch (_) {
         flash("파일을 만들지 못했어요");
       }
+    });
+    const sayRestored = ({ added, parted, saved }) => {
+      if (!saved) return "저장 공간이 부족해 다 불러오지 못했어요";
+      if (parted > 0) return `그림 ${added}장을 불러왔어요. 칠하던 도안과 겹친 ${parted}장은 내 작품에 있어요`;
+      return added > 0 ? `그림 ${added}장을 불러왔어요` : "새로 더할 그림이 없어요";
     };
-    const restoreBackup = async (file) => {
+    const restoreBackup = (file) => {
       closeDialog();
-      try {
-        const { added, saved } = await window.Backup.restore(file);
-        reloadRecords();
-        flash(!saved ? "저장 공간이 부족해 다 불러오지 못했어요" : added > 0 ? `그림 ${added}장을 불러왔어요` : "새로 더할 그림이 없어요");
-      } catch (_) {
-        flash("오늘의 색칠에서 내보낸 파일이 아니에요");
-      }
+      whenLoaded(flash, async () => {
+        try {
+          const restored = await window.Backup.restore(file);
+          reloadRecords();
+          flash(sayRestored(restored));
+        } catch (_) {
+          flash("오늘의 색칠에서 내보낸 파일이 아니에요");
+        }
+      });
     };
 
     // ── 기록 지우기 ──

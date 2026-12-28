@@ -44,6 +44,7 @@
 
   const canInstall = () => Boolean(offer);
   function install() {
+    if (!offer) return;
     offer.prompt();
     offer = null;
   }
