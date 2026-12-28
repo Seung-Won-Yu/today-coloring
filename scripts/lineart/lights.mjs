@@ -19,7 +19,7 @@ function send(array) {
 if (id === "--list") console.log(Object.keys(LIGHTS).join("\n"));
 else {
   const scene = SCENES.find((item) => item.id === id);
-  const { view = {}, probe = () => null } = time === "day" ? {} : LIGHTS[id][time];
+  const { view = {}, probe = () => null } = LIGHTS[id][time] || {};
   const stage = createStage({ ...scene.view, ...view, probe, width, height });
   scene.draw(stage);
   const { rays, keys } = stage.shoot();

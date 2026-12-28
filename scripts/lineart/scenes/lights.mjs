@@ -1,5 +1,6 @@
 // 장면 도안의 다른 시간. 완성한 그림에 노을과 밤의 빛을 입힐 때 쓴다 (scripts/lights.py 가 빛 지도로 굽는다).
 // 한 시간이 { view, probe }: view 는 무대의 빛만 바꾸고, probe 는 하늘·창·전등처럼 스스로 빛나거나 어두워지는 자리를 정한다.
+// 낮(day)은 견주는 바탕이라 대개 적지 않는다.
 // 물건의 자리와 모양은 바꾸지 않는다. 도안의 칸과 어긋난다.
 const WARM = [2.4, 1.15, 0.32];
 const LAMP = [2.6, 1.6, 0.7];
@@ -40,10 +41,9 @@ const towerPane = (chance) => ({ mat, id, part }) => {
   return at < chance ? { glow: at < chance * 0.2 ? [0.9, 1.5, 1.9] : [2.1, 1.15, 0.42] } : null;
 };
 
-// 수영장의 야자 잎 하나는 도안에서 하늘 칸에 묻혔다. 하늘과 같은 빛을 준다.
-const hiddenFrond = ([high, low]) => ({ part }) => part === 16 ? { light: mix(high, low, 0.41), mono: 0.85 } : null;
-
-// 호수의 물결 빛도 도안에는 남지 않았다. 둘레의 물과 같은 빛을 준다.
+// 너무 가늘어 도안에 남지 않은 조각은 둘레와 같은 빛을 준다. 그러지 않으면 빈자리에 빛줄기만 뜬다. 낮에도 함께 맞춘다.
+// 수영장: 왼쪽 야자의 오른쪽 잎 끝은 하늘에, 호수: 물결에 비친 빛은 물에 묻혔다.
+const hiddenFrond = (hit, light, mono) => hit.part === 16 || hit.part === 15 && hit.point[0] > -1.85 ? { light, mono } : null;
 const hiddenGlint = (light) => (hit) => isColor("#DCE6F2")(hit) ? { light } : null;
 
 export const LIGHTS = {
@@ -92,16 +92,18 @@ export const LIGHTS = {
     night: { view: { ambient: ["#4256C4", 0.15], sun: null, lamps: [lamp([-1.0, 1.35, 0.75], 1.7, 0.8)] } }
   },
   "quiet-05": {
-    dusk: { view: evening([-0.8, 0.34, 0.7]), probe: either(sky(DUSK, { horizon: 0.42 }), hiddenFrond(DUSK), (hit) => isColor("#4F8FA8")(hit) || hit.id === "g" ? { glow: [1.3, 0.62, 0.24] } : null) },
-    night: { view: moonlit([-0.4, 1, 0.5], { ambient: ["#4256C4", 0.18], power: 0.14, lamps: [lamp([0.7, 1.4, -1.6], 1.35, 1.5), lamp([-1.4, 1.0, 1.0], 0.5, 1.6, "#6FE6F0"), lamp([2.6, 0.8, 1.2], 0.5, 1.6, "#6FE6F0"), lamp([0.6, 0.6, 6.8], 0.4, 1.6, "#6FE6F0")] }), probe: either(sky(NIGHT, { horizon: 0.42 }), hiddenFrond(NIGHT), (hit) => isColor("#4F8FA8")(hit) || hit.id === "g" ? { glow: WARM } : isColor("#3FB4C4")(hit) ? { light: [0.42, 0.95, 1.1], glow: [0.12, 0.42, 0.5] } : null) }
+    day: { probe: (hit) => hiddenFrond(hit, [1, 1, 1], 0) },
+    dusk: { view: evening([-0.8, 0.34, 0.7]), probe: either(sky(DUSK, { horizon: 0.42 }), (hit) => hiddenFrond(hit, mix(...DUSK, 0.41), 0.85), (hit) => isColor("#4F8FA8")(hit) || hit.id === "g" ? { glow: [1.3, 0.62, 0.24] } : null) },
+    night: { view: moonlit([-0.4, 1, 0.5], { ambient: ["#4256C4", 0.18], power: 0.14, lamps: [lamp([0.7, 1.4, -1.6], 1.35, 1.5), lamp([-1.4, 1.0, 1.0], 0.5, 1.6, "#6FE6F0"), lamp([2.6, 0.8, 1.2], 0.5, 1.6, "#6FE6F0"), lamp([0.6, 0.6, 6.8], 0.4, 1.6, "#6FE6F0")] }), probe: either(sky(NIGHT, { horizon: 0.42 }), (hit) => hiddenFrond(hit, mix(...NIGHT, 0.41), 0.85), (hit) => isColor("#4F8FA8")(hit) || hit.id === "g" ? { glow: WARM } : isColor("#3FB4C4")(hit) ? { light: [0.42, 0.95, 1.1], glow: [0.12, 0.42, 0.5] } : null) }
   },
   "quiet-06": {
     dusk: { view: evening([-0.8, 0.4, 0.6], { reach: 10, center: [0, 2, 0] }), probe: either(sky(DUSK, { horizon: 0.24 }), (hit) => isColor("#2F8FB2")(hit) ? { light: [1.25, 0.62, 0.52], mono: 0.35 } : null) },
     night: { view: moonlit([-0.4, 1, 0.4], { reach: 10, center: [0, 2, 0], power: 0.16, lamps: [lamp([-0.75, 3.1, 2.5], 1.2, 0.95), lamp([0.7, 2.9, 1.3], 0.8, 0.8), lamp([-1.0, 2.2, -1.9], 0.8, 0.9)] }), probe: either(sky(NIGHT, { horizon: 0.24 }), (hit) => isColor("#2F6FB0", "#3F82C2")(hit) && hit.mat.steps ? { glow: WARM } : null) }
   },
   "quiet-07": {
-    dusk: { view: evening([-0.95, 0.22, 0.35], { reach: 26, center: [0, 2, -6], power: 1.25, ambient: ["#7F78CC", 0.44] }), probe: either(({ sky: id, y }) => id === undefined ? null : { light: mix(DUSK[0], DUSK[1], 1 - Math.abs(y - 0.553) / 0.4), mono: 0.8 }, hiddenGlint([0.78, 0.54, 0.6])) },
-    night: { view: moonlit([-0.6, 0.8, 0.42], { reach: 26, center: [0, 2, -6], power: 0.62, ambient: ["#4256C4", 0.17] }), probe: either(({ sky: id, y }) => id === undefined ? null : { light: mix(NIGHT[0], NIGHT[1], 1 - Math.abs(y - 0.553) / 0.45), mono: 0.85 }, hiddenGlint([0.2, 0.23, 0.4])) }
+    day: { probe: hiddenGlint([0.51, 0.45, 0.5]) },
+    dusk: { view: evening([-0.95, 0.22, 0.35], { reach: 26, center: [0, 2, -6], power: 1.25, ambient: ["#7F78CC", 0.44] }), probe: either(({ sky: id, y }) => id === undefined ? null : { light: mix(DUSK[0], DUSK[1], 1 - Math.abs(y - 0.553) / 0.4), mono: 0.8 }, hiddenGlint([0.52, 0.2, 0.21])) },
+    night: { view: moonlit([-0.6, 0.8, 0.42], { reach: 26, center: [0, 2, -6], power: 0.62, ambient: ["#4256C4", 0.17] }), probe: either(({ sky: id, y }) => id === undefined ? null : { light: mix(NIGHT[0], NIGHT[1], 1 - Math.abs(y - 0.553) / 0.45), mono: 0.85 }, hiddenGlint([0.08, 0.13, 0.3])) }
   },
   "quiet-08": {
     dusk: { view: evening([-0.95, 0.34, 0.75], { reach: 5, ambient: ["#8A6FB8", 0.42], power: 0.98 }), probe: outside(["sky", "low", "sun", "h1", "h2"], [1.35, 0.68, 0.42], 0.3) },
