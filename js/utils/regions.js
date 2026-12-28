@@ -23,8 +23,6 @@
   // 색이 같은 두 면 사이라도 이만큼 뛰면 윤곽이다.
   const SHAPE_STEP = 0.07;
   const WALL = 0.16;
-  // 입의 테두리는 살빛과 아무리 달라도 이만큼만 또렷하게 친다. 굵게 두르면 립스틱을 칠한 듯하다.
-  const SOFT_STEP = 0.095;
   // 경계의 또렷함 = 경계에서 뛰는 색 × step + 두 면의 평균 색 차이 × gap
   const WEAK = { step: 0.8, gap: 0.3 };
   // 이보다 짙은 색이 하나도 없는 선 그림은 색을 정해 두지 않은 도안으로 본다.
@@ -703,7 +701,7 @@
     const { Faces } = root;
     const { ink, isDrawn, source, tone, near, flat, color } = readPhoto(rgba, width, height, w, h);
     const least = Math.round(minSize * VIVID_SIZE);
-    const face = isDrawn ? { parts: new Int32Array(w * h), colors: [], lines: null, spots: [], touches: [], soft: new Set() } : Faces.readFaces({ rgba, width, height }, { color, near, flat, tone }, w, h, { least, wanted });
+    const face = isDrawn ? { parts: new Int32Array(w * h), colors: [], lines: null, spots: [], touches: [] } : Faces.readFaces({ rgba, width, height }, { color, near, flat, tone }, w, h, { least, wanted });
     const weave = face.spots.length > 0 ? findWeave(source, w, h, face.spots) : null;
     if (weave) [near, flat, color].forEach((planes) => calmWeave(planes, weave, w, h));
     const cells = mapCells(width, height, w, h);
@@ -744,10 +742,7 @@
     const joined = isDrawn ? { ...regions, colors } : joinAlike(regions, colors, stepOf, w, h);
     const borders = readBorders(joined.labels, joined.count, stepOf, w, h);
     const partAt = readParts(joined, face.parts);
-    const clearness = (one, other) => {
-      const { step } = borders.get(Math.min(one, other) * joined.count + Math.max(one, other)) || { step: 0 };
-      return face.soft.has(partAt[one]) || face.soft.has(partAt[other]) ? Math.min(step, SOFT_STEP) : step;
-    };
+    const clearness = (one, other) => (borders.get(Math.min(one, other) * joined.count + Math.max(one, other)) || { step: 0 }).step;
     const whole = new Set(partAt.flatMap((part, label) => part ? [label] : []));
     return { ...joined, planes: color, clearness, whole, ink, isDrawn, isPlain: isDrawn && colors.every(([, a, b]) => Math.hypot(a, b) < PLAIN), faces: face.spots, touches: face.touches };
   }

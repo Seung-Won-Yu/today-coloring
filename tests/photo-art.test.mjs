@@ -160,6 +160,6 @@ test('입은 벌린 만큼 벌어지고, 다문 입에는 이가 없다', () => 
     return skin;
   };
   const [open, shut] = [true, false].map((isOpen) => Mouth.fit(order, readMouth(isOpen), () => skin));
-  assert.ok(open.gape && open.isTeeth, JSON.stringify(open.shape));
-  assert.equal(shut.gape, null);
+  assert.ok(open.isOpen && open.isTeeth, JSON.stringify(open.shape));
+  assert.ok(!shut.isOpen && !shut.isTeeth, JSON.stringify(shut.shape));
 });

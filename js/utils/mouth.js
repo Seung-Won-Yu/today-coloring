@@ -1,4 +1,5 @@
-// 입을 매끈한 곡선 틀로 그린다. 화소를 그대로 따라가면 이와 입술 사이의 그늘 때문에 톱니처럼 거칠어진다.
+// 사진에서 입의 자리와 모양을 읽어 매끈한 곡선 틀로 돌려준다. 그리는 것은 features.js 의 drawMouth 다.
+// 화소를 그대로 따라가면 이와 입술 사이의 그늘 때문에 톱니처럼 거칠어진다.
 // 틀은 양 끝이 모이는 곡선 네 개다: 윗입술의 위와 아래, 아랫입술의 위와 아래. 살빛과 견주어 입술답고 입속다운 데에 가장 잘 맞는 틀을 고른다.
 // 길이는 두 눈 사이의 거리를 1로 친다. 화면(DOM)을 모르는 순수 계산이다.
 (function(root) {
@@ -62,7 +63,7 @@
       sums[0][at + 1] = sums[0][at] + lip;
       sums[1][at + 1] = sums[1][at] + inside;
     });
-    return { center, sums, teethAt: (u, v) => { const cell = cells[Math.round(columnOf(center, u)) * rows + Math.round(rowOf(center, v))]; return cell ? cell.pale * clamp((cell.light + 0.2) / 0.12) : 0; } };
+    return { center, sums, darkAt: (u, v) => { const cell = cells[Math.round(columnOf(center, u)) * rows + Math.round(rowOf(center, v))]; return cell ? clamp((-cell.light - 0.1) / 0.12) : 0; } };
   }
   const columnOf = (center, u) => Math.min(PATCH.columns - 1, Math.max(0, ((u - center.x) / PATCH.u + 1) / 2 * (PATCH.columns - 1)));
   const rowOf = (center, v) => Math.min(PATCH.rows - 1, Math.max(0, (v - center.y + PATCH.up) / (PATCH.up + PATCH.down) * (PATCH.rows - 1)));
@@ -82,7 +83,7 @@
 
   // points  짚은 입의 점 10개 (u, v): 왼쪽 끝부터 시계 방향으로 바깥 8개, 안쪽 위와 아래
   // readLab(u, v)  그 자리의 색 [L, a, b], 그림 밖이면 null    skinAt(u, v)  그 자리의 살빛
-  // 돌려주는 것: { lips 입술의 테두리, gape 입속의 테두리 또는 null, line 다문 입의 선 또는 null, isTeeth }
+  // 돌려주는 것: { shape 맞춘 틀, isOpen 벌어진 입인지, isTeeth 벌어진 속이 이인지(어두운 입속이 아니라) }
   function fit(points, readLab, skinAt) {
     const start = guess(points);
     const patch = readPatch(readLab, skinAt, start);
@@ -101,13 +102,14 @@
       }
       if (value > most) [best, most] = [current, value];
     }
-    const at = (from, to, count = 28) => Array.from({ length: count + 1 }, (_, i) => from + (to - from) * i / count);
-    const curve = (index, list) => list.map((s) => [best.x + s * best.wide, heights(best, s)[index]]);
     const isOpen = best.gap > OPEN;
-    const gape = isOpen ? [...curve(1, at(-1, 1)), ...curve(2, at(1, -1)).slice(1, -1)] : null;
-    let teeth = 0;
-    if (isOpen) at(-0.7, 0.7, 14).forEach((s) => { const [, top, low] = heights(best, s); for (let k = 1; k < 5; k++) teeth += patch.teethAt(best.x + s * best.wide, top + (low - top) * k / 5) / 60; });
-    return { lips: [...curve(0, at(-1, 1)), ...curve(3, at(1, -1)).slice(1, -1)], gape, line: curve(1, at(-1, 1)), isTeeth: teeth > 0.38, shape: best };
+    let dark = 0;
+    for (let i = 0; isOpen && i <= 14; i++) {
+      const s = i / 10 - 0.7;
+      const [, top, low] = heights(best, s);
+      for (let k = 1; k < 5; k++) dark += patch.darkAt(best.x + s * best.wide, top + (low - top) * k / 5) / 60;
+    }
+    return { shape: best, isOpen, isTeeth: isOpen && dark < 0.5 };
   }
 
   root.Mouth = { fit };

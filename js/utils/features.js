@@ -1,10 +1,13 @@
-// 눈, 눈썹, 코, 안경을 삽화처럼 매끈한 펜 선으로 그린다.
+// 눈, 눈썹, 코, 입, 안경을 삽화처럼 매끈한 펜 선으로 그린다.
 // 사진의 화소를 따라 그은 눈코입을 단순한 얼굴 면에 얹으면 가면처럼 섬뜩해진다. 그래서 자리와 표정만 사진에서 읽고 모양은 새로 그린다.
 // 길이는 두 눈 사이의 거리를 1로 친다. (u, v) 는 두 눈의 가운데가 원점이다. 화면(DOM)을 모르는 순수 계산이다.
 (function(root) {
   // 눈동자 자리에서 어두운 띠가 이보다 얇으면 웃느라 감은 눈(shut)이나 자는 눈(asleep), 두꺼우면 활짝 뜬 눈
   const LID = { shut: 0.082, asleep: 0.05, wide: 0.17 };
-  const EYE = { grow: 1.14, half: [0.22, 0.31], iris: 0.52, tall: [0.14, 0.225], ring: 9 };
+  // ring  눈동자를 테와 동공으로 나눠 그릴 반지름(px), white  흰자 한쪽을 칸으로 칠할 수 있는 넓이(px²)
+  const EYE = { grow: 1.16, half: [0.23, 0.32], iris: 0.55, tall: [0.185, 0.27], ring: 9, white: 230 };
+  // 웃는 입의 가장 얕은 벌림, 휨
+  const MOUTH = { gap: [0.13, 0.5], bend: 0.05 };
   const BROW = { pale: 0.014, dark: 0.042 };
   // 안경테로 볼 만큼 고리가 이어진 비율(한 알과 두 알의 합), 테로 볼 밝기의 차이
   const FRAME = { share: 0.44, both: 1, step: 0.05, weight: 0.013 };
@@ -12,7 +15,9 @@
   const LEAST = 0.95;
   // pen.js 의 세기와 같은 자릿수로 맞춘다.
   const SLOPE = 0.06;
+  // 흰자와 이, 어두운 입속
   const WHITE = [0.975, 0, 0.004];
+  const THROAT = [0.42, 0.09, 0.03];
 
   const clamp = (value) => value < 0 ? 0 : value > 1 ? 1 : value;
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -68,9 +73,8 @@
     return runs[4];
   }
 
-  // 눈 하나. out 은 눈꼬리, inner 는 눈머리. 돌려주는 것: 색을 칠할 자리들 [{ outline, color }]
-  function drawEye(pad, { out, inner, pupil }, lid, isSmiling, irisColor) {
-    const { size } = pad;
+  // 눈 하나의 모양. out 은 눈꼬리, inner 는 눈머리
+  function shapeEye(size, { out, inner, pupil }, lid, isSmiling) {
     const center = mix(out, inner, 0.5);
     const reach = Math.hypot(out[0] - inner[0], out[1] - inner[1]) / 2;
     const half = Math.min(EYE.half[1], Math.max(EYE.half[0], reach * EYE.grow));
@@ -80,18 +84,27 @@
     const shift = Math.max(-0.035, Math.min(0.035, lid.at * 0.6));
     const at = (s, t) => [center[0] + ax * s * half - ay * down * t, center[1] + shift + ay * s * half + ax * down * t];
     const local = (u, v) => { const [du, dv] = [u - center[0], v - center[1] - shift]; return [(du * ax + dv * ay) / half, (-du * ay + dv * ax) * down]; };
-    if (lid.tall < (isSmiling ? LID.shut : LID.asleep)) {
+    if (lid.tall < (isSmiling ? LID.shut : LID.asleep)) return { at };
+    const tall = lerp(...EYE.tall, clamp((lid.tall - LID.shut) / (LID.wide - LID.shut)));
+    const upper = (s) => -tall * 0.62 * Math.max(0, 1 - Math.abs(s + 0.1 * (1 - s * s)) ** 2.4) ** 0.68;
+    const lower = (s) => tall * 0.38 * Math.max(0, 1 - Math.abs(s - 0.1 * (1 - s * s)) ** 2.5) ** 0.7;
+    const radius = half * EYE.iris;
+    const [ps] = local(...pupil);
+    const iris = [Math.max(-0.3, Math.min(0.3, ps)), tall * -0.06];
+    // 눈동자 양옆에 남는 흰자 가운데 좁은 쪽의 넓이
+    const sides = [0, 0];
+    for (let s = -0.97; s < 1; s += 0.04) sides[s < iris[0] ? 0 : 1] += Math.max(0, lower(s) - upper(s) - 2 * Math.sqrt(Math.max(0, radius ** 2 - ((s - iris[0]) * half) ** 2)) - 3 / size) * 0.04 * half * size * size;
+    return { at, local, half, tall, upper, lower, radius, iris, white: Math.min(...sides) };
+  }
+
+  // isRinged, isWhite 는 두 눈이 같아야 한다. 돌려주는 것: 색을 칠할 자리들 [{ outline, color }]
+  function drawEye(pad, { at, local, half, tall, upper, lower, radius, iris }, { isSmiling, isRinged, isWhite }, irisColor) {
+    const { size } = pad;
+    if (!radius) {
       const bend = isSmiling ? -0.085 : 0.06;
       pad.stroke(steps(18, (t) => { const s = t * 2 - 1; return at(s * 1.02, bend * (1 - s * s) - bend * 0.35); }), (t) => lerp(0.007, 0.024, Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12))));
       return [];
     }
-    const tall = lerp(...EYE.tall, clamp((lid.tall - LID.shut) / (LID.wide - LID.shut)));
-    const upper = (s) => -tall * 0.62 * Math.max(0, 1 - Math.abs(s + 0.12 * (1 - s * s)) ** 2.1) ** 0.8;
-    const lower = (s) => tall * 0.38 * Math.max(0, 1 - Math.abs(s - 0.14 * (1 - s * s)) ** 2.3) ** 0.85;
-    const radius = half * EYE.iris;
-    const [ps] = local(...pupil);
-    const iris = [Math.max(-0.3, Math.min(0.3, ps)), tall * -0.06];
-    const isRinged = radius * size > EYE.ring;
     const inLids = (s, t) => Math.min(t - upper(s), lower(s) - t);
     const fromIris = (s, t) => Math.hypot((s - iris[0]) * half, t - iris[1]);
     const area = [at(-1.2, -tall), at(1.2, -tall), at(1.2, tall), at(-1.2, tall)];
@@ -111,7 +124,7 @@
     pad.stroke(steps(16, (t) => { const s = t * 2 - 1; return at(s, lower(s)); }), (t) => lerp(0.005, 0.009, t));
     const lids = [...steps(20, (t) => at(t * 2 - 1, upper(t * 2 - 1))), ...steps(20, (t) => at(1 - t * 2, lower(1 - t * 2)))];
     const round = steps(24, (t) => { const [s, y] = [iris[0] + Math.cos(t * Math.PI * 2) * radius / half, iris[1] + Math.sin(t * Math.PI * 2) * radius]; return at(s, Math.max(upper(s), Math.min(lower(s), y))); });
-    return [{ outline: lids, color: WHITE }, ...isRinged ? [{ outline: round, color: irisColor(at(...iris), radius) }] : []];
+    return [...isWhite ? [{ outline: lids, color: WHITE }] : [], ...isRinged ? [{ outline: round, color: irisColor(at(...iris), radius) }] : []];
   }
 
   function drawBrow(pad, points, skinAt) {
@@ -134,6 +147,20 @@
       if ((wing[0] - middle) * side < wide * 0.3) return;
       pad.stroke(through([wing[0] - side * 0.035, base - 0.085], [wing[0] + side * 0.012, base - 0.045], [wing[0] - side * 0.02, base - 0.005], 8), (t) => 0.004 + 0.007 * Math.sin(Math.PI * t));
     });
+  }
+
+  // 입. 입술 테두리를 두르면 가면처럼 보인다. 입선과 벌어진 속, 아랫입술 밑의 짧은 그늘만 그린다.
+  function drawMouth(pad, { shape: { x, y, wide, tilt, bend, gap, lower }, isOpen, isTeeth }) {
+    const [depth, hang] = [isOpen ? Math.max(MOUTH.bend, bend) : bend, isOpen ? Math.min(MOUTH.gap[1], Math.max(MOUTH.gap[0], gap * 1.06)) : 0];
+    const top = (s) => depth * (1 - s * s) - (Math.abs(s) > 0.94 ? (Math.abs(s) - 0.94) * 0.16 : 0);
+    const low = (s) => top(s) + hang * Math.max(0, 1 - Math.abs(s) ** 2.3) ** 0.72;
+    const at = (s, v) => [x + s * wide, y + tilt * s + v];
+    const ends = isOpen ? 1.08 : 1;
+    pad.stroke(steps(28, (t) => { const s = lerp(-ends, ends, t); return at(s, top(s) + (isOpen ? 0 : 0.014 * Math.exp(-((s / 0.16) ** 2)))); }), (t) => isOpen ? lerp(0.01, 0.019, Math.sin(Math.PI * t)) : lerp(0.008, 0.021, Math.sin(Math.PI * t)));
+    if (isOpen) pad.stroke(steps(28, (t) => { const s = t * 2 - 1; return at(s, low(s)); }), (t) => lerp(0.008, 0.012, Math.sin(Math.PI * t)));
+    const chin = low(0) + Math.max(0.055, lower * 0.8);
+    pad.stroke(steps(10, (t) => { const s = (t * 2 - 1) * 0.34; return at(s, chin - 0.03 * (s / 0.34) ** 2); }), (t) => 0.002 + 0.008 * Math.sin(Math.PI * t));
+    return isOpen ? [{ outline: [...steps(28, (t) => at(t * 2 - 1, top(t * 2 - 1))), ...steps(28, (t) => at(1 - t * 2, low(1 - t * 2)))], color: isTeeth ? WHITE : THROAT }] : [];
   }
 
   // 안경테. 눈 둘레를 도는 어두운 고리를 눈마다 따로 찾는다. 고개를 돌리면 두 알의 너비가 다르게 보인다. 없으면 null
@@ -170,20 +197,24 @@
     rings.forEach(({ x, y, ru, rv }, k) => { const side = k ? 1 : -1; const edge = [x + side * ru, y - rv * 0.35]; if ((cheeks[k][0] - edge[0]) * side > 0.05) pad.stroke([edge, [cheeks[k][0], edge[1] - 0.02]], () => FRAME.weight); });
   }
 
+  // mouth 는 mouth.js 가 읽은 { shape, isOpen, isTeeth }
   // eyes [{ out, inner, pupil, brow [꼬리, 가운데, 머리] }] 왼쪽부터. skinAt(u, v) 는 그 자리 살의 밝기
   // 돌려주는 것: 먹으로 둘러싸인 자리에 칠할 색 [{ outline [(u, v)…], color }]
-  function draw(pad, { eyes, nose, cheeks, isSmiling, hasLens }, skinAt, irisColor) {
+  function draw(pad, { eyes, nose, mouth, cheeks, isSmiling, hasLens }, skinAt, irisColor) {
     drawNose(pad, nose.tip, nose.wings);
+    const inside = drawMouth(pad, mouth);
     // 안경테를 다 읽은 뒤에 눈을 그린다. 그린 먹은 light 에는 나타나지 않는다.
     const centers = eyes.map(({ out, inner }) => mix(out, inner, 0.5));
-    if (hasLens) return [];
+    if (hasLens) return inside;
     const lids = eyes.map(({ pupil }) => readLid(pad, pupil));
     // 한쪽만 감긴 것으로 읽혔으면 두 눈의 가운데 값을 쓴다. 거의 언제나 잘못 읽은 것이다.
     const tall = Math.max(...lids.map((lid) => lid.tall)) > LID.shut * 1.35 ? null : (lids[0].tall + lids[1].tall) / 2;
     const frame = findFrame(pad, centers);
     if (frame) drawFrame(pad, frame, cheeks);
     eyes.forEach(({ brow }) => drawBrow(pad, brow, skinAt));
-    return eyes.flatMap((eye, k) => drawEye(pad, eye, { ...lids[k], tall: tall === null ? Math.max(LID.shut, lids[k].tall) : tall }, isSmiling, irisColor));
+    const shapes = eyes.map((eye, k) => shapeEye(pad.size, eye, { ...lids[k], tall: tall === null ? Math.max(LID.shut, lids[k].tall) : tall }, isSmiling));
+    const both = { isSmiling, isRinged: Math.min(...shapes.map(({ radius = 0 }) => radius)) * pad.size > EYE.ring, isWhite: Math.min(...shapes.map(({ white = 0 }) => white)) > EYE.white };
+    return inside.concat(shapes.flatMap((shape) => drawEye(pad, shape, both, irisColor)));
   }
 
   root.Features = { createPad, draw };
