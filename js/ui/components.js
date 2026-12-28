@@ -9,6 +9,8 @@ function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
     chevronLeft: e("path", { ...p, d: "M15 6l-6 6 6 6" }),
     chevronRight: e("path", { ...p, d: "M9 6l6 6-6 6" }),
     chevronUp: e("path", { ...p, d: "M6 15l6-6 6 6" }),
+    plus: e("path", { ...p, d: "M12 5v14M5 12h14" }),
+    more: e("g", { fill: color }, e("circle", { cx: "5.5", cy: "12", r: "1.8" }), e("circle", { cx: "12", cy: "12", r: "1.8" }), e("circle", { cx: "18.5", cy: "12", r: "1.8" })),
     grid: e("g", { ...p }, e("rect", { x: "4", y: "4", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "13", y: "4", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "4", y: "13", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "13", y: "13", width: "7", height: "7", rx: "1.5" })),
     undo: e("g", { ...p }, e("path", { d: "M9 14l-5-5 5-5" }), e("path", { d: "M4 9h10a5 5 0 010 10h-3" })),
     replay: e("g", { ...p }, e("path", { d: "M4 4v6h6" }), e("path", { d: "M5.4 14a7 7 0 101.8-7.1L4 10" })),

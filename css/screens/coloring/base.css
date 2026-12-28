@@ -5,14 +5,16 @@
   position:relative;
   flex:0 0 auto;
   display:grid;
-  grid-template-columns:auto minmax(0, 1fr) auto auto;
+  grid-template-columns:auto minmax(0, 1fr);
+  grid-auto-flow:column;
+  grid-auto-columns:auto;
   gap:4px;
   min-height:calc(62px + env(safe-area-inset-top));
   padding:env(safe-area-inset-top) 14px 0 8px;
 }
 .appbar__center-title { overflow:hidden; font-size:var(--t-lead); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .appbar--color > .icon-btn[aria-pressed] { color:var(--ink-2); }
-.appbar__save { grid-column:4; min-height:44px; padding:6px 18px; font-size:var(--t-body); }
+.appbar__save { min-height:44px; padding:6px 18px; font-size:var(--t-body); }
 .appbar__save--ready { animation:ready 1.1s cubic-bezier(.3, 0, .3, 1) 3; }
 @keyframes ready { 50% { box-shadow:0 0 0 7px color-mix(in srgb, var(--accent) 24%, transparent); } }
 .color-progress { position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--track); }
@@ -50,6 +52,12 @@
   will-change:transform;
 }
 .canvasinner.is-gliding { transition:transform .28s cubic-bezier(.22, .8, .3, 1); }
+
+/* 사진으로 만든 도안: 원래 사진을 그림 위에 잠깐 덮어 본다. */
+.photo-btn { display:grid; place-items:center; width:48px; height:48px; }
+.photo-btn img { display:block; width:27px; height:36px; border-radius:2px; object-fit:cover; box-shadow:0 0 0 1px var(--line); }
+.photo-btn[aria-pressed="true"] img { box-shadow:0 0 0 2px var(--sheet), 0 0 0 4px var(--ink); }
+.canvas-photo { position:absolute; inset:0; z-index:6; width:100%; height:100%; object-fit:cover; animation:layerIn .16s ease-out; }
 
 /* 다 칠한 순간 빛이 그림 위를 한 번 지나간다. */
 .canvasinner--done::after {

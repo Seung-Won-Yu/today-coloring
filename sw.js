@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = '1ce7706d';
+const VERSION = '76058b65';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -12,6 +12,7 @@ const SHELL_FILES = [
   'css/screens/completion/reward.css',
   'css/screens/guide/modal.css',
   'css/screens/lobby/landing.css',
+  'css/screens/maker/base.css',
   'css/screens/single/base.css',
   'js/app.js',
   'js/data/artworks.js',
@@ -23,6 +24,7 @@ const SHELL_FILES = [
   'js/screens/gallery.js',
   'js/screens/home.js',
   'js/screens/lobby.js',
+  'js/screens/maker.js',
   'js/single-app.js',
   'js/ui/brush.js',
   'js/ui/canvas-art.js',
@@ -35,9 +37,11 @@ const SHELL_FILES = [
   'js/utils/display.js',
   'js/utils/feel.js',
   'js/utils/navigation.js',
+  'js/utils/own-art.js',
   'js/utils/paint.js',
   'js/utils/progress.js',
   'js/utils/save-image.js',
+  'js/utils/sketch.js',
   'js/utils/storage.js',
   'js/utils/texture.js',
   'js/utils/viewport.js',
@@ -49,7 +53,7 @@ const PAGES = ['./', './index.html', './single.html'];
 const SHELL_CACHE = 'today-coloring-shell-v' + VERSION;
 // 도안은 파일 주소에 버전이 붙어 있어 앱이 바뀌어도 다시 받지 않고 계속 쓴다.
 const ART_CACHE = 'today-coloring-art';
-const ART_PATHS = ['/assets/images/artworks/', '/assets/images/thumbs/', '/assets/images/thumbs-2x/', '/assets/images/lineart/', '/assets/images/guide/', '/assets/regionmaps/', '/assets/linelayers/'];
+const ART_PATHS = ['/assets/images/artworks/', '/assets/images/thumbs/', '/assets/images/thumbs-2x/', '/assets/images/lineart/', '/assets/images/covers/', '/assets/images/guide/', '/assets/regionmaps/', '/assets/linelayers/'];
 
 self.addEventListener('install', function(event) {
   self.skipWaiting();

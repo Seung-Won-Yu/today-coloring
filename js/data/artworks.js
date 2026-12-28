@@ -107,5 +107,11 @@ window.ARTWORKS = ARTWORK_IDS.map(function(label) {
   return createVerticalArtwork(Number(label));
 }).concat((window.LINE_ARTWORKS || []).map(createLineArtwork));
 window.ARTWORK_SAVE_VERSION = ARTWORK_SAVE_VERSION;
+// 사용자가 올려 만든 도안 (own-art.js 가 채운다)
+window.OWN_ARTWORKS = [];
+window.findArtwork = function(id) {
+  var matches = function(art) { return art.id === id; };
+  return window.ARTWORKS.find(matches) || window.OWN_ARTWORKS.find(matches) || null;
+};
 
 window.CATEGORIES = ['전체'].concat(CATEGORY_ORDER);

@@ -25,6 +25,8 @@ export function createPage() {
   const page = {
     shape(d, width = 7) { out.push(`<path d="${d}" stroke-width="${width}"/>`); },
     line(d, width = 5) { out.push(`<path d="${d}" stroke-width="${width}" fill="none"/>`); },
+    // 굵기가 변하는 선은 선이 아니라 검은 면으로 그린다 (ink.mjs).
+    ink(d) { out.push(`<path d="${d}" fill="#000" stroke="none"/>`); },
     // 속이 빈 굵은 줄기나 끈. 검은 선 위에 흰 선을 덮어 안쪽이 한 칸이 된다.
     tube(d, inner, width = 7) { out.push(`<path d="${d}" stroke-width="${inner + width * 2}" fill="none"/><path d="${d}" stroke="#fff" stroke-width="${inner}" fill="none"/>`); },
     // 면 안쪽에만 무늬를 그리고, 테두리를 다시 긋는다.
@@ -34,6 +36,13 @@ export function createPage() {
       draw();
       out.push("</g>");
       page.line(d, width);
+    },
+    // 테두리를 긋지 않고 안쪽에만 그린다.
+    clip(d, draw) {
+      const id = "c" + ++clips;
+      out.push(`<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">`);
+      draw();
+      out.push("</g>");
     },
     group(transform, draw) {
       out.push(`<g transform="${transform}">`);

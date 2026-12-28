@@ -2,8 +2,8 @@
 (function() {
   const e = React.createElement;
   const { Icon } = window.UIComponents;
-  const { ConfirmDialog, SettingsDialog } = window.Dialogs;
-  const { AppStorage, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, HowToModal, LobbyScreen } = window;
+  const { ConfirmDialog, OwnArtDialog, SettingsDialog } = window.Dialogs;
+  const { AppStorage, OwnArt, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, HowToModal, LobbyScreen, MakerScreen, findArtwork } = window;
   const { GalleryScreen, ViewScreen } = window.GalleryScreens;
   const { enterAppDisplay } = window.AppDisplay;
 
@@ -15,7 +15,6 @@
   const BLOOM_ARTWORKS = window.ARTWORKS.filter((art) => art.category === "만다라");
   // 오늘의 도안은 저절로 칠한 견본이 잘 어울리는 무늬에서 고른다.
   const TODAY_ARTWORKS = window.ARTWORKS.filter((art) => ["만다라", "무늬"].includes(art.category) || art.id.startsWith("patch-"));
-  const findArtwork = (id) => window.ARTWORKS.find((art) => art.id === id) || null;
 
   function useToast() {
     const [message, setMessage] = React.useState(null);
@@ -51,15 +50,17 @@
     const [paint, setPaint] = React.useState(EMPTY_PAINT);
     const [progress, setProgress] = React.useState(AppStorage.loadProgress);
     const [gallery, setGallery] = React.useState(AppStorage.loadGallery);
+    const [ownArts, setOwnArts] = React.useState(window.OWN_ARTWORKS);
+    const [pickedFile, setPickedFile] = React.useState(null);
     const [viewItem, setViewItem] = React.useState(null);
     const [settings, setSettings] = React.useState(AppStorage.loadSettings);
     const [tab, setTab] = React.useState("추천");
     const [level, setLevel] = React.useState("all");
     const [videoState, setVideoState] = React.useState("idle");
     // 쓰던 사람은 소개를 건너뛰고 도안부터 본다.
-    const [rootScreen] = React.useState(() => Object.keys(progress).length + gallery.length > 0 ? "home" : "lobby");
+    const [rootScreen] = React.useState(() => Object.keys(progress).length + gallery.length + ownArts.length > 0 ? "home" : "lobby");
     const [screen, setScreen] = React.useState(rootScreen);
-    // 열려 있는 창 하나: { kind: "settings" | "guide" | "delete" | "resetProgress" | "deleteAll" | "recolor" | "replace" }
+    // 열려 있는 창 하나: { kind: "settings" | "guide" | "delete" | "resetProgress" | "deleteAll" | "recolor" | "replace" | "own" | "deleteOwn" }
     const [dialog, setDialog] = React.useState(null);
     const [toast, flash] = useToast();
     const navRef = React.useRef(null);
@@ -67,6 +68,7 @@
     const pendingRef = React.useRef(null);
     const saveTimerRef = React.useRef(null);
     const homeScrollRef = React.useRef(0);
+    const fileInputRef = React.useRef(null);
     const appRef = React.useRef(null);
 
     const art = findArtwork(artId);
@@ -103,17 +105,21 @@
 
     // 화면 이동 처리기는 처음 한 번만 만들므로, 최신 상태는 여기서 읽는다.
     const latestRef = React.useRef({});
-    latestRef.current = { leaveColoring, artId, viewItem };
+    latestRef.current = { leaveColoring, artId, viewItem, pickedFile };
 
     React.useEffect(() => {
       const nav = window.ScreenHistory.createScreenHistory({
         root: rootScreen,
-        onChange: (next) => {
+        canShow: (next) => {
           const latest = latestRef.current;
-          latest.leaveColoring();
+          if (next === "make") return Boolean(latest.pickedFile);
+          if (next === "view") return Boolean(latest.viewItem && findArtwork(latest.viewItem.artId));
+          return !["color", "done"].includes(next) || Boolean(findArtwork(latest.artId));
+        },
+        onChange: (next) => {
+          latestRef.current.leaveColoring();
           setDialog(null);
-          const isReady = next === "view" ? latest.viewItem : !["color", "done"].includes(next) || latest.artId;
-          setScreen(isReady ? next : "home");
+          setScreen(next);
         }
       });
       navRef.current = nav;
@@ -129,8 +135,17 @@
       document.addEventListener("visibilitychange", saveBeforeHide);
       window.addEventListener("pagehide", handlePageHide);
       window.addEventListener("storage", refreshFromOtherTab);
+      // 내 도안의 목록이 바뀌면 그 도안에 칠한 기록도 함께 다시 읽는다.
+      const refreshOwnArts = () => {
+        setOwnArts(window.OWN_ARTWORKS);
+        setProgress(AppStorage.loadProgress());
+        setGallery(AppStorage.loadGallery());
+      };
+      const unsubscribe = OwnArt.subscribe(refreshOwnArts);
+      refreshOwnArts();
       return () => {
         nav.dispose();
+        unsubscribe();
         document.removeEventListener("visibilitychange", saveBeforeHide);
         window.removeEventListener("pagehide", handlePageHide);
         window.removeEventListener("storage", refreshFromOtherTab);
@@ -153,11 +168,11 @@
       setTab(next);
       appRef.current.querySelector(".home").scrollTop = 0;
     };
-    const openColoring = (id, nextPaint) => {
+    const openColoring = (id, nextPaint, move = go) => {
       latestRef.current.artId = id;
       setArtId(id);
       setPaint(nextPaint);
-      go("color");
+      move("color");
     };
     // startSet  어떤 색 조합으로 시작할지. 고르지 않으면 도안에 어울리는 조합이다.
     const [startSet, setStartSet] = React.useState(null);
@@ -170,6 +185,49 @@
     const finish = () => {
       if (paint.fills.length === 0) flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
       else go("done");
+    };
+
+    // ── 내 도안 ──
+
+    const pickFile = () => fileInputRef.current.click();
+    const handleFile = (event) => {
+      const file = event.target.files[0];
+      // 같은 그림을 다시 골라도 알아차리도록 비워 둔다.
+      event.target.value = "";
+      if (!file) return;
+      latestRef.current.pickedFile = file;
+      setPickedFile(file);
+      go("make");
+    };
+    const saveOwnArt = async (made) => {
+      try {
+        const own = await OwnArt.add(made);
+        latestRef.current.pickedFile = null;
+        setPickedFile(null);
+        setTab(OwnArt.CATEGORY);
+        homeScrollRef.current = 0;
+        setStartSet(null);
+        // 뒤로 가면 이미 끝난 만들기 화면이 아니라 목록이 나오게 한다.
+        openColoring(own.id, EMPTY_PAINT, navRef.current.replace);
+      } catch (error) {
+        flash("도안을 저장하지 못했어요. 저장 공간을 확인해 주세요.");
+        throw error;
+      }
+    };
+    const renameOwnArt = (title) => {
+      const { art: own } = dialog;
+      setDialog(null);
+      OwnArt.rename(own.id, title).catch(() => flash("이름을 바꾸지 못했어요"));
+    };
+    const deleteOwnArt = () => {
+      const { art: own } = dialog;
+      setDialog(null);
+      // 도안이 정말 지워진 뒤에 기록을 지운다. 거꾸로 하면 실패했을 때 기록만 사라진다.
+      OwnArt.remove(own.id).then(() => {
+        setGallery(AppStorage.forgetArtwork(own.id));
+        setProgress(AppStorage.loadProgress());
+        flash("도안을 삭제했어요");
+      }).catch(() => flash("삭제하지 못했어요. 잠시 후 다시 시도해 주세요"));
     };
 
     // ── 갤러리 ──
@@ -275,14 +333,18 @@
       setProgress({});
       setGallery([]);
       setDialog(null);
-      flash("기록을 모두 삭제했어요");
+      setArtId(null);
+      setPaint(EMPTY_PAINT);
+      setViewItem(null);
+      OwnArt.clear().then(() => flash("기록을 모두 삭제했어요")).catch(() => flash("내 도안은 삭제하지 못했어요. 잠시 후 다시 시도해 주세요"));
     };
 
     const closeDialog = () => setDialog(null);
     const confirmations = {
       delete: { title: "갤러리에서 삭제할까요?", message: "삭제한 완성작은 다시 복구할 수 없어요.", confirmLabel: "삭제", danger: true, onConfirm: deleteGalleryItem },
       resetProgress: { title: "색칠 기록을 초기화할까요?", message: "모든 도안의 색칠 진행 기록만 지워져요. 갤러리에 보관한 완성 작품은 그대로 남아요.", confirmLabel: "초기화", danger: true, onConfirm: resetProgress },
-      deleteAll: { title: "모든 기록을 삭제할까요?", message: "진행 중인 작품과 갤러리가 모두 지워져요. 되돌릴 수 없어요.", confirmLabel: "전체 삭제", danger: true, onConfirm: deleteAllRecords },
+      deleteAll: { title: "모든 기록을 삭제할까요?", message: "진행 중인 작품과 갤러리, 내 도안이 모두 지워져요. 되돌릴 수 없어요.", confirmLabel: "전체 삭제", danger: true, onConfirm: deleteAllRecords },
+      deleteOwn: { title: "이 도안을 삭제할까요?", message: "이 도안에 칠한 기록과 갤러리에 보관한 작품도 함께 지워져요. 되돌릴 수 없어요.", confirmLabel: "삭제", danger: true, onConfirm: deleteOwnArt },
       replace: { title: "보관한 그림을 바꿀까요?", message: "같은 도안으로 보관한 작품이 있어요. 지금 그림으로 바꾸면 예전 그림은 사라져요.", confirmLabel: "바꾸기", cancelLabel: "그대로 두기", danger: true, onConfirm: keepInGallery },
       recolor: { title: "칠하던 그림이 있어요", message: "갤러리 그림으로 시작하면 이 도안에서 지금 칠하던 내용은 사라져요.", confirmLabel: "갤러리 그림으로", cancelLabel: "취소", danger: true, onConfirm: recolor }
     };
@@ -294,6 +356,7 @@
           return e(HomeScreen, {
             todayArt,
             resumeArts,
+            ownArts,
             progress,
             tab,
             level,
@@ -301,8 +364,12 @@
             onTab: changeTab,
             onLevel: setLevel,
             onPick: pickArt,
+            onMake: pickFile,
+            onManage: (own) => setDialog({ kind: "own", art: own }),
             onSettings: () => setDialog({ kind: "settings" })
           });
+        case "make":
+          return e(MakerScreen, { file: pickedFile, defaultTitle: `내 도안 ${ownArts.length + 1}`, onBack: () => go("home"), onSave: saveOwnArt, onPickAnother: pickFile });
         case "color":
           return e(ColoringScreen, {
             key: artId,
@@ -349,6 +416,7 @@
 
     return e("div", { ref: appRef, className: "app app--" + screen, "data-theme": THEME_ATTRIBUTES[settings.theme] || "warm", style: { "--fs": settings.fontScale } },
       renderScreen(),
+      e("input", { ref: fileInputRef, type: "file", accept: "image/*", hidden: true, onChange: handleFile }),
       toast && e("div", { className: "toast toast--" + screen, role: "status" }, toast),
       ["home", "gallery"].includes(screen) && e(BottomNav, { active: screen, galleryCount: gallery.length, onHome: () => go("home"), onGallery: () => go("gallery") }),
       dialog && dialog.kind === "settings" && e(SettingsDialog, {
@@ -358,13 +426,16 @@
         onGuide: () => setDialog({ kind: "guide" }),
         progressCount: Object.keys(progress).length,
         galleryCount: gallery.length,
+        ownCount: ownArts.length,
         onResetProgress: () => setDialog({ kind: "resetProgress" }),
         onDeleteAllRecords: () => setDialog({ kind: "deleteAll" })
       }),
+      dialog && dialog.kind === "own" && e(OwnArtDialog, { art: dialog.art, onRename: renameOwnArt, onDelete: () => setDialog({ kind: "deleteOwn", art: dialog.art }), onClose: closeDialog }),
       dialog && dialog.kind === "guide" && e(HowToModal, { art: todayArt, onClose: closeDialog }),
       confirmation && e(ConfirmDialog, { key: dialog.kind, ...confirmation, onCancel: closeDialog })
     );
   }
 
-  ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+  // 내 도안을 먼저 읽어야 그 도안에 칠한 기록도 함께 열린다.
+  OwnArt.load().then(() => ReactDOM.createRoot(document.getElementById("root")).render(e(App)));
 })();

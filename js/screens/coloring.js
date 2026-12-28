@@ -4,7 +4,7 @@
   const { Icon, BigButton, useWindowSize } = window.UIComponents;
   const { CanvasArt } = window.ArtworkView;
   const { ConfirmDialog } = window.Dialogs;
-  const { MediumSwitch, ToolTray, ColorBook, ColorSheet, findSet } = window.ColorTools;
+  const { MediumSwitch, ToolTray, ColorBook, ColorSheet, findSet, listSets } = window.ColorTools;
   const { usePanZoom } = window.PanZoom;
   const { Feel } = window;
 
@@ -17,11 +17,12 @@
 
   // 이어 칠하면 마지막에 쓰던 색에서, 처음이면 고른 조합이나 도안에 어울리는 조합에서 시작한다.
   function chooseFirstColors(art, fills, startSet) {
-    const own = findSet(startSet || art.set);
+    const sets = listSets(art);
+    const own = findSet(startSet || art.set, sets);
     const last = fills.length > 0 ? fills[fills.length - 1].color : null;
     if (!last) return { setId: own.id, color: own.colors[FIRST_COLOR_INDEX].c };
     const holds = (set) => set.colors.some((item) => item.c === last);
-    const set = holds(own) ? own : window.COLOR_SETS.find(holds) || own;
+    const set = holds(own) ? own : sets.find(holds) || own;
     return { setId: set.id, color: last };
   }
 
@@ -50,7 +51,10 @@
     const [justDone, setJustDone] = React.useState(false);
     const [sheetOpen, setSheetOpen] = React.useState(false);
     const [resetConfirmOpen, setResetConfirmOpen] = React.useState(false);
+    const [showsPhoto, setShowsPhoto] = React.useState(false);
     const { fills, undoDepth } = paint;
+    const sets = listSets(art);
+    const set = findSet(setId, sets);
     const activeMedium = simple ? "marker" : medium;
     paintRef.current = paint;
 
@@ -62,22 +66,22 @@
     const addFill = (fill) => {
       const current = paintRef.current;
       change({ fills: [...current.fills, fill], undoDepth: current.undoDepth + 1 });
-      if (sound) Feel.fill(findSet(setId).colors.findIndex((item) => item.c === fill.color));
+      if (sound) Feel.fill(set.colors.findIndex((item) => item.c === fill.color));
     };
     const selectColor = (color) => {
       setSelected(color);
-      if (sound) Feel.note(findSet(setId).colors.findIndex((item) => item.c === color));
+      if (sound) Feel.note(set.colors.findIndex((item) => item.c === color));
     };
     const selectSet = (id) => {
       setSetId(id);
-      const index = findSet(setId).colors.findIndex((item) => item.c === selected);
-      setSelected(findSet(id).colors[index >= 0 ? index : FIRST_COLOR_INDEX].c);
+      const index = set.colors.findIndex((item) => item.c === selected);
+      setSelected(findSet(id, sets).colors[index >= 0 ? index : FIRST_COLOR_INDEX].c);
     };
 
     const { isZoomed, focus, measure } = usePanZoom({
       areaRef,
       boxRef,
-      getBrush: () => apiRef.current && apiRef.current.getBrush(),
+      getBrush: () => !showsPhoto && apiRef.current && apiRef.current.getBrush(),
       paint: { color: selected, medium: activeMedium },
       drags: simple || isMoving ? "pan" : "paint"
     });
@@ -123,11 +127,12 @@
     };
 
     const isDone = Boolean(progress) && progress.left === 0;
-    const book = { setId, selected, onSet: selectSet, onSelect: selectColor };
+    const book = { sets, setId, selected, onSet: selectSet, onSelect: selectColor };
     return e("div", { className: "screen color color--" + layout + (simple ? " color--simple" : "") },
       e("header", { className: "appbar appbar--color" },
         e("button", { type: "button", className: "appbar__back icon-btn", onClick: onExit, "aria-label": exitLabel }, e(Icon, { name: "back", size: 26 })),
         e("h1", { className: "appbar__center-title" }, art.title),
+        art.photoSrc && e("button", { type: "button", className: "photo-btn", onClick: () => setShowsPhoto(!showsPhoto), "aria-label": "원래 사진 보기", "aria-pressed": showsPhoto }, e("img", { src: art.photoSrc, alt: "" })),
         onSound && e("button", { type: "button", className: "icon-btn", onClick: () => onSound(!sound), "aria-label": "칠하는 소리", "aria-pressed": sound }, e(Icon, { name: sound ? "sound" : "soundOff", size: 24 })),
         e(BigButton, { className: "appbar__save" + (justDone ? " appbar__save--ready" : ""), onClick: onFinish }, "완성하기"),
         e("div", { className: "color-progress", role: "progressbar", "aria-label": "색칠한 정도", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": progress ? progress.percent : 0 },
@@ -143,7 +148,9 @@
               apiRef,
               onDraw: handleDraw,
               brush: { onFill: addFill, onRub: (distance) => { if (sound) Feel.rub(activeMedium, distance); }, isCalm: calm }
-            })
+            }),
+            // 사진을 덮어 두는 동안은 칠해지지 않는다. 누르면 도안으로 돌아온다.
+            showsPhoto && e("img", { className: "canvas-photo", src: art.photoSrc, alt: "원래 사진", draggable: "false", onClick: () => setShowsPhoto(false) })
           )
         ),
         e("div", { className: "deck deck--" + layout },
@@ -160,11 +167,11 @@
               })
             )
           ),
-          e(ToolTray, { setId, selected, medium: activeMedium, onSelect: selectColor }),
+          e(ToolTray, { sets, setId, selected, medium: activeMedium, onSelect: selectColor }),
           e("div", { className: "deck__bottom" },
-            layout === "bottom" ? e("button", { type: "button", className: "set-btn", onClick: () => setSheetOpen(true), "aria-haspopup": "dialog", "aria-label": `색 조합 바꾸기, 지금은 ${findSet(setId).name}` },
-              e("span", null, findSet(setId).name), e(Icon, { name: "chevronUp", size: 18 })
-            ) : e("span", { className: "set-btn" }, findSet(setId).name),
+            layout === "bottom" ? e("button", { type: "button", className: "set-btn", onClick: () => setSheetOpen(true), "aria-haspopup": "dialog", "aria-label": `색 조합 바꾸기, 지금은 ${set.name}` },
+              e("span", null, set.name), e(Icon, { name: "chevronUp", size: 18 })
+            ) : e("span", { className: "set-btn" }, set.name),
             e("div", { className: "deck__view" },
               isZoomed && !simple && e("button", { type: "button", className: "view-btn" + (isMoving ? " view-btn--on" : ""), "aria-pressed": isMoving, onClick: () => setIsMoving(!isMoving) }, "옮기기"),
               e("button", { type: "button", className: "view-btn", onClick: () => isZoomed ? focus() : focus({ x: 0.5, y: 0.5 }, ZOOM_SCALE) }, isZoomed ? "전체 보기" : "크게 보기"),

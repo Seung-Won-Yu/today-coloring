@@ -57,12 +57,9 @@
 
   // ── 도안 ──
 
-  function getCatalog() {
-    return window.ARTWORKS || [];
-  }
-
+  // 앱에 든 도안과 사용자가 올려 만든 도안에서 찾는다.
   function getArtworkById(artId) {
-    return getCatalog().find((art) => art.id === artId) || null;
+    return window.findArtwork ? window.findArtwork(artId) : null;
   }
 
   // 도안 그림이 바뀌면 예전 좌표가 맞지 않으므로, 저장 당시와 버전이 같은 기록만 쓴다.
@@ -254,8 +251,9 @@
   // 모르는 도안의 작품은 화면에 보이지 않아도 저장소에는 남겨 둔다.
   function updateGallery(change) {
     const raw = readGallery();
-    const unknown = raw.filter((item) => item && !getArtworkById(item.artId));
-    const result = writeGallery([...toGallery(change(raw)), ...unknown]);
+    const changed = change(raw);
+    const unknown = changed.filter((item) => item && !getArtworkById(item.artId));
+    const result = writeGallery([...toGallery(changed), ...unknown]);
     return { ...result, value: toGallery(result.value) };
   }
 
@@ -269,6 +267,15 @@
 
   function removeGalleryItem(itemId) {
     return updateGallery((raw) => raw.filter((item) => item && item.id !== itemId));
+  }
+
+  // 내 도안을 지울 때: 그 도안을 칠한 기록과 보관한 작품까지 함께 비운다.
+  function forgetArtwork(artId) {
+    const raw = { ...readProgress() };
+    delete raw[artId];
+    writeProgress(raw);
+    removeKeys([THUMB_PREFIX + artId]);
+    return updateGallery((items) => items.filter((item) => item && item.artId !== artId)).value;
   }
 
   function clearGallery() {
@@ -309,6 +316,7 @@
     setGallerySnapshot,
     removeGalleryItem,
     clearGallery,
+    forgetArtwork,
     createSettings,
     loadSettings,
     saveSettings

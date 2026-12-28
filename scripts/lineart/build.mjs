@@ -12,6 +12,10 @@ import { plants } from "./plant.mjs";
 import { scenes } from "./scene.mjs";
 import { animals } from "./animal.mjs";
 import { heritage, objects } from "./object.mjs";
+import { endless } from "./endless.mjs";
+import { vistas } from "./vista.mjs";
+import { garden } from "./garden.mjs";
+import { folk } from "./folk.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SERIES = [
@@ -22,7 +26,19 @@ const SERIES = [
   ["scene", "풍경 여행", scenes],
   ["object", "일상 소품", objects],
   ["patch", "전통과 공예", patches],
-  ["heritage", "전통과 공예", heritage]
+  ["heritage", "전통과 공예", heritage],
+  ["endless", "무늬", endless],
+  ["vista", "풍경 여행", vistas],
+  ["garden", "꽃과 식물", garden],
+  ["folk", "전통과 공예", folk]
+];
+
+// 첫 화면에 묶어서 거는 모음. 맨 앞 도안이 크게 걸리는 칠한 견본이 된다.
+const BOOKS = [
+  { id: "garden", title: "펜화 정원", note: "가까이 들여다본 꽃과 풀", order: [4, 2, 3, 6, 5, 1] },
+  { id: "endless", title: "끝없는 무늬", note: "칠할수록 깊어지는 무늬", order: [7, 5, 6, 4, 8, 1, 2, 3] },
+  { id: "vista", title: "겹겹 풍경", note: "결을 따라 칠하는 먼 풍경", order: [1, 2, 4, 3, 6, 5] },
+  { id: "folk", title: "민화 한 폭", note: "병풍과 청자에서 빌려 온 그림", order: [2, 1, 3] }
 ];
 
 export const ITEMS = SERIES.flatMap(([series, category, items]) => items.map(({ title, set, level, version = "1", draw }, index) => ({
@@ -37,7 +53,8 @@ export function render({ draw }) {
 
 export function renderList() {
   const rows = ITEMS.map(({ draw, ...item }) => "  " + JSON.stringify(item));
-  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${rows.join(",\n")}\n];\n`;
+  const books = BOOKS.map(({ order, ...book }) => "  " + JSON.stringify({ ...book, arts: order.map((number) => `${book.id}-${String(number).padStart(2, "0")}`) }));
+  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${rows.join(",\n")}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

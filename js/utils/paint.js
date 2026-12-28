@@ -59,18 +59,89 @@
     return lineAlpha;
   }
 
-  // 흰 바탕에 검은 선만 있는 도안은 그림 한 장에서 선과 칸을 바로 읽는다.
-  function readLineArt(rgba, width, height) {
+  // 벽(검은 선)에서 얼마나 떨어졌는지. 가로·세로 1, 대각선 1.4 로 어림한다.
+  function measureOpenness(open, width, height) {
+    const depth = new Float32Array(open.length);
+    const FAR = width + height;
+    const DIAGONAL = Math.SQRT2;
+    for (let y = 0, pos = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, pos++) {
+        if (!open[pos]) continue;
+        let best = FAR;
+        if (x > 0) best = Math.min(best, depth[pos - 1] + 1);
+        if (y > 0) best = Math.min(best, depth[pos - width] + 1);
+        if (x > 0 && y > 0) best = Math.min(best, depth[pos - width - 1] + DIAGONAL);
+        if (x < width - 1 && y > 0) best = Math.min(best, depth[pos - width + 1] + DIAGONAL);
+        depth[pos] = best;
+      }
+    }
+    for (let y = height - 1, pos = width * height - 1; y >= 0; y--) {
+      for (let x = width - 1; x >= 0; x--, pos--) {
+        if (!open[pos]) continue;
+        let best = depth[pos];
+        if (x < width - 1) best = Math.min(best, depth[pos + 1] + 1);
+        if (y < height - 1) best = Math.min(best, depth[pos + width] + 1);
+        if (x < width - 1 && y < height - 1) best = Math.min(best, depth[pos + width + 1] + DIAGONAL);
+        if (x > 0 && y < height - 1) best = Math.min(best, depth[pos + width - 1] + DIAGONAL);
+        depth[pos] = best;
+      }
+    }
+    return depth;
+  }
+
+  // 번호가 있는 자리에서 가까운 순서로 번호를 퍼뜨린다. canEnter 가 허락하는 자리만 지난다.
+  function spreadLabels(labels, width, height, canEnter, steps) {
+    const total = labels.length;
+    let front = [];
+    const reach = (pos, visit) => {
+      const x = pos % width;
+      if (x > 0) visit(pos - 1);
+      if (x < width - 1) visit(pos + 1);
+      if (pos >= width) visit(pos - width);
+      if (pos < total - width) visit(pos + width);
+    };
+    for (let pos = 0; pos < total; pos++) if (labels[pos]) reach(pos, (near) => { if (!labels[near] && canEnter(near) && front[front.length - 1] !== pos) front.push(pos); });
+    for (let step = 0; step < steps && front.length > 0; step++) {
+      const next = [];
+      for (const pos of front) reach(pos, (near) => {
+        if (labels[near] || !canEnter(near)) return;
+        labels[near] = labels[pos];
+        next.push(near);
+      });
+      front = next;
+    }
+  }
+
+  // 사람이 올린 그림에서 칸을 읽는다. 손으로 그은 선은 조금씩 끊겨 있으므로, 좁은 틈은 막힌 것으로 본다.
+  // 너무 작은 칸은 까맣게 메우지 않고 가장 가까운 칸에 붙여 함께 칠해지게 한다.
+  const BRIDGE_REACH = 3.2;
+  const ADOPT_REACH = 14;
+  function readOwnArt(rgba, width, height) {
     const total = width * height;
     const lineAlpha = new Uint8Array(total);
-    const labels = new Uint16Array(total);
     const open = new Uint8Array(total);
     for (let pos = 0, idx = 0; pos < total; pos++, idx += 4) {
-      const luminance = rgba[idx] * 0.299 + rgba[idx + 1] * 0.587 + rgba[idx + 2] * 0.114;
-      lineAlpha[pos] = luminance > 250 ? 0 : Math.round(255 - luminance);
-      open[pos] = luminance > WALL_LUMINANCE ? 1 : 0;
+      lineAlpha[pos] = rgba[idx] > 250 ? 0 : 255 - rgba[idx];
+      open[pos] = rgba[idx] > WALL_LUMINANCE ? 1 : 0;
     }
-    // 이어진 자리끼리 같은 번호를 준다.
+    const depth = measureOpenness(open, width, height);
+    const wide = depth.map((value) => value > BRIDGE_REACH ? 1 : 0);
+    const { labels, count } = labelAreas(wide, width, height);
+    spreadLabels(labels, width, height, (pos) => open[pos] === 1, Math.ceil(BRIDGE_REACH) + 2);
+    const sizes = new Uint32Array(count + 1);
+    for (let pos = 0; pos < total; pos++) if (lineAlpha[pos] <= WHITE_LINE_ALPHA) sizes[labels[pos]]++;
+    for (let pos = 0; pos < total; pos++) if (sizes[labels[pos]] < MIN_CELL_PIXELS) labels[pos] = 0;
+    const isInk = open.map((value) => 1 - value);
+    const own = Uint16Array.from(labels);
+    spreadLabels(own, width, height, () => true, ADOPT_REACH);
+    for (let pos = 0; pos < total; pos++) if (!isInk[pos]) labels[pos] = own[pos];
+    return { width, height, base: rgba, lineAlpha, labels };
+  }
+
+  // 이어진 자리끼리 같은 번호를 준다. open 은 다 쓰고 나면 비어 있다.
+  function labelAreas(open, width, height) {
+    const total = width * height;
+    const labels = new Uint16Array(total);
     const stack = new Int32Array(total);
     let count = 0;
     for (let start = 0; start < total; start++) {
@@ -89,6 +160,20 @@
         if (pos < total - width && open[pos + width]) { open[pos + width] = 0; stack[size++] = pos + width; }
       }
     }
+    return { labels, count };
+  }
+
+  // 흰 바탕에 검은 선만 있는 도안은 그림 한 장에서 선과 칸을 바로 읽는다.
+  function readLineArt(rgba, width, height) {
+    const total = width * height;
+    const lineAlpha = new Uint8Array(total);
+    const open = new Uint8Array(total);
+    for (let pos = 0, idx = 0; pos < total; pos++, idx += 4) {
+      const luminance = rgba[idx] * 0.299 + rgba[idx + 1] * 0.587 + rgba[idx + 2] * 0.114;
+      lineAlpha[pos] = luminance > 250 ? 0 : Math.round(255 - luminance);
+      open[pos] = luminance > WALL_LUMINANCE ? 1 : 0;
+    }
+    const { labels, count } = labelAreas(open, width, height);
     // 선이 만나는 곳의 눈에 안 띄는 틈은 칠할 칸이 아니라 잉크로 본다.
     const sizes = new Uint32Array(count + 1);
     for (let pos = 0; pos < total; pos++) if (lineAlpha[pos] <= WHITE_LINE_ALPHA) sizes[labels[pos]]++;
@@ -505,5 +590,5 @@
     return { width, height, pixels, applyFills, previewFill, findTarget, labelAt, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { decodeLabels, decodeLineAlpha, readLineArt, createPaintPage, createPaintSession, suggestFills };
+  window.PaintEngine = { decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage, createPaintSession, suggestFills, measureOpenness };
 })();

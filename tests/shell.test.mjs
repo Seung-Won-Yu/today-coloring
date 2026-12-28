@@ -48,3 +48,12 @@ test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합�
     assert.ok(set.colors.every((item) => /^#[0-9A-F]{6}$/.test(item.c) && item.name), set.name);
   });
 });
+
+test("첫 화면에 거는 묶음의 도안이 모두 있고, 칠한 견본 그림도 있다", () => {
+  const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
+  const books = plain(app.ART_BOOKS);
+  assert.ok(books.length > 0);
+  assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !app.findArtwork(id)), []);
+  const samples = [...books.map((book) => book.arts[0]), read("js/screens/home.js").match(/MAKER_SAMPLE = "([^"]+)"/)[1]];
+  assert.deepEqual(samples.filter((id) => !exists(`assets/images/covers/${id}.webp`)), []);
+});

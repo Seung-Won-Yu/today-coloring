@@ -165,6 +165,11 @@
     return e("div", { ref, className: "painted-thumb" }, image ? e(PreviewImage, { src: image }) : e(ArtworkImage, { art, sizes }));
   }
 
+  // 어울리는 색으로 다 칠한 견본. 그 자리에서 칠하면 화면이 멈칫해서 미리 칠해 둔 그림을 쓴다 (scripts/covers.html).
+  function CoverImage({ art }) {
+    return e("img", { className: "artwork-image", src: `assets/images/covers/${art.id}.webp?v=${art.version}`, alt: "", loading: "lazy", decoding: "async", draggable: "false" });
+  }
+
   // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로 보여 준다.
   function ArtworkThumb({ art, entry, sizes, priority }) {
     if (!entry) return e(ArtworkImage, { art, sizes, priority });
@@ -185,5 +190,5 @@
     );
   }
 
-  window.ArtworkView = { ArtworkImage, ArtworkThumb, PaintedThumb, PaintedPrint, CanvasArt };
+  window.ArtworkView = { ArtworkImage, ArtworkThumb, PaintedThumb, CoverImage, PaintedPrint, CanvasArt };
 })();

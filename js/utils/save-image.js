@@ -24,8 +24,13 @@
     return webp.indexOf("data:image/webp") === 0 ? webp : canvas.toDataURL("image/jpeg", quality);
   }
 
+  // 내 도안의 이름에는 파일 이름에 쓸 수 없는 글자가 들어 있을 수 있다.
+  function getFileTitle(art) {
+    return art.title.replace(/[\\/:*?"<>|]/g, " ").trim() || "내 도안";
+  }
+
   function getArtworkFileName(art) {
-    return `${art.title}_완성.png`;
+    return `${getFileTitle(art)}_완성.png`;
   }
 
   // 앱 안의 WebView에서는 저장을 앱에 맡긴다. 메시지 모양은 바깥 앱과의 약속이다.
@@ -144,7 +149,7 @@
     }, 33);
     await stopped;
     const plainType = type.split(";")[0];
-    return new File(chunks, `${art.title}_과정.${plainType === "video/mp4" ? "mp4" : "webm"}`, { type: plainType });
+    return new File(chunks, `${getFileTitle(art)}_과정.${plainType === "video/mp4" ? "mp4" : "webm"}`, { type: plainType });
   }
 
   window.SaveImage = { renderArtwork, toPreviewDataUrl, saveArtworkImage, canSaveVideo: () => Boolean(findVideoType()), makeReplayVideo, canShareFile, shareFile, downloadFile };

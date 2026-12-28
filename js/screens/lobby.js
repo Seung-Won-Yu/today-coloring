@@ -91,7 +91,7 @@
       ),
       e("div", { className: "lobby-copy" },
         e("h1", null, "쓱쓱 문지르면 색이 차올라요"),
-        e("p", null, `도안 ${window.ARTWORKS.length}장, 어울리는 색 조합 ${window.COLOR_SETS.length}가지. 골라서 바로 칠해 보세요.`),
+        e("p", null, `도안 ${window.ARTWORKS.length}장에서 고르거나, 내\u00a0사진을 도안으로 바꿔 칠해 보세요.`),
         e(BigButton, { className: "lobby-start-btn", onClick: onStart }, "그림 고르기")
       ),
       showGuide && e(HowToModal, { art, onClose: closeGuide })

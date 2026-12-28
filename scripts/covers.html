@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- 첫 화면에 거는 칠한 견본(assets/images/covers)을 만든다.
+     로컬 서버로 연 뒤 아래에 나온 그림을 내려받아 그 폴더에 넣는다. 묶음의 첫 도안이나 색 조합을 바꾸면 다시 만든다. -->
+<html lang="ko">
+<meta charset="utf-8">
+<title>칠한 견본 만들기</title>
+<style>body { margin:24px; font-family:sans-serif; } a { display:inline-block; margin:0 16px 16px 0; } img { display:block; width:269px; }</style>
+<body>
+<script src="../js/data/palette.js"></script>
+<script src="../js/data/lineart.js"></script>
+<script src="../js/data/artworks.js"></script>
+<script src="../js/utils/texture.js"></script>
+<script src="../js/utils/paint.js"></script>
+<script src="../js/utils/assets.js"></script>
+<script>
+  const WIDTH = 600;
+  const HEIGHT = Math.round(WIDTH * LINE_ART_SIZE.height / LINE_ART_SIZE.width);
+  // 묶음마다 첫 도안, 그리고 "내 사진도 도안이 돼요"에 쓰는 한 장 (js/screens/home.js 의 MAKER_SAMPLE)
+  const IDS = [...ART_BOOKS.map((book) => book.arts[0]), "vertical-29"];
+
+  async function paint(id) {
+    const art = findArtwork(id);
+    // 앱의 그림 주소는 저장소 첫 폴더가 기준이다.
+    const page = await ArtworkAssets.loadPaintPage({ ...art, ...Object.fromEntries(["src", "lineLayerSrc", "regionMapSrc"].filter((key) => art[key]).map((key) => [key, "../" + art[key]])) });
+    const session = PaintEngine.createPaintSession(page);
+    const colors = COLOR_SETS.find((set) => set.id === art.set).colors.map((item) => item.c);
+    session.applyFills(PaintEngine.suggestFills(page, colors, "pencil", false).flat());
+    const full = document.createElement("canvas");
+    full.width = session.width;
+    full.height = session.height;
+    full.getContext("2d").putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0);
+    const small = document.createElement("canvas");
+    small.width = WIDTH;
+    small.height = HEIGHT;
+    const context = small.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    context.drawImage(full, 0, 0, WIDTH, HEIGHT);
+    const link = document.createElement("a");
+    link.download = id + ".webp";
+    link.href = small.toDataURL("image/webp", 0.78);
+    link.append(Object.assign(new Image(), { src: link.href, alt: art.title }), link.download);
+    document.body.append(link);
+  }
+
+  IDS.reduce((before, id) => before.then(() => paint(id)), Promise.resolve()).then(() => { document.title = "다 만들었어요"; });
+</script>

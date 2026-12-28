@@ -48,3 +48,31 @@ test('갤러리에서 다시 칠한 뒤에도 목록과 갤러리로 돌아갈 �
   browser.history.go(-2);
   assert.equal(seen.at(-1), 'lobby');
 });
+
+test('일을 마친 화면은 다음 화면이 대신해, 뒤로 가면 건너뛰고 다시 들어갈 수도 있다', () => {
+  const browser = createBrowser();
+  const seen = [];
+  const nav = ScreenHistory.createScreenHistory({ root: 'home', onChange: (screen) => seen.push(screen), target: browser });
+  nav.go('make');
+  nav.replace('color');
+  browser.history.go(-1);
+  assert.equal(seen.at(-1), 'home');
+  nav.go('make');
+  assert.equal(seen.at(-1), 'make');
+});
+
+test('지운 도안의 화면으로 가려 하면 그 앞 화면으로 물러나고, 이동이 막히지 않는다', () => {
+  const browser = createBrowser();
+  const seen = [];
+  let isDeleted = false;
+  const nav = ScreenHistory.createScreenHistory({ root: 'home', onChange: (screen) => seen.push(screen), canShow: (screen) => screen !== 'color' || !isDeleted, target: browser });
+  nav.go('color');
+  nav.go('home');
+  isDeleted = true;
+  browser.history.go(1);
+  assert.equal(seen.at(-1), 'home');
+  assert.equal(browser.depth, 0);
+  isDeleted = false;
+  nav.go('color');
+  assert.equal(seen.at(-1), 'color');
+});

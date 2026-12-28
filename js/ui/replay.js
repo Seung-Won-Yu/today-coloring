@@ -52,7 +52,7 @@
     React.useEffect(() => {
       let timer = 0;
       let cancelled = false;
-      const colors = window.ColorTools.findSet(setId).colors.map((item) => item.c);
+      const colors = window.ColorTools.findSet(setId, window.ColorTools.listSets(art)).colors.map((item) => item.c);
       window.ArtworkAssets.loadPaintPage(art).then((page) => {
         if (cancelled) return;
         const groups = window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");

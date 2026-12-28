@@ -7,7 +7,7 @@
   const CARD_SIZES = "(min-width: 700px) 22vw, 40vw";
   const SUGGESTION_COUNT = 3;
 
-  const findArtwork = (id) => window.ARTWORKS.find((art) => art.id === id);
+  const { findArtwork } = window;
   const formatDate = (date, options) => new Date(date).toLocaleDateString("ko-KR", options);
 
   function GalleryScreen({ items, onBack, onView, onPick }) {

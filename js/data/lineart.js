@@ -71,5 +71,34 @@ window.LINE_ARTWORKS = [
   {"id":"heritage-01","title":"모란 접부채","category":"전통과 공예","difficulty":"hard","set":"dancheong","version":"1"},
   {"id":"heritage-02","title":"방패연","category":"전통과 공예","difficulty":"normal","set":"dancheong","version":"1"},
   {"id":"heritage-03","title":"구름과 매화 항아리","category":"전통과 공예","difficulty":"normal","set":"sea","version":"1"},
-  {"id":"heritage-04","title":"복주머니","category":"전통과 공예","difficulty":"hard","set":"dancheong","version":"1"}
+  {"id":"heritage-04","title":"복주머니","category":"전통과 공예","difficulty":"hard","set":"dancheong","version":"1"},
+  {"id":"endless-01","title":"마노의 결","category":"무늬","difficulty":"normal","set":"sea","version":"1"},
+  {"id":"endless-02","title":"깃털 마블링","category":"무늬","difficulty":"normal","set":"dancheong","version":"1"},
+  {"id":"endless-03","title":"원 속의 끝없는 별","category":"무늬","difficulty":"hard","set":"night","version":"1"},
+  {"id":"endless-04","title":"펜로즈의 별","category":"무늬","difficulty":"hard","set":"tropic","version":"1"},
+  {"id":"endless-05","title":"구슬 속 구슬","category":"무늬","difficulty":"hard","set":"candy","version":"1"},
+  {"id":"endless-06","title":"돌돌 말린 잎","category":"무늬","difficulty":"normal","set":"forest","version":"1"},
+  {"id":"endless-07","title":"부풀어 오른 무늬","category":"무늬","difficulty":"hard","set":"sunset","version":"1"},
+  {"id":"endless-08","title":"엇갈린 리본","category":"무늬","difficulty":"normal","set":"blossom","version":"1"},
+  {"id":"vista-01","title":"별이 소용돌이치는 밤","category":"풍경 여행","difficulty":"normal","set":"night","version":"1"},
+  {"id":"vista-02","title":"달과 큰 파도","category":"풍경 여행","difficulty":"normal","set":"sea","version":"1"},
+  {"id":"vista-03","title":"다랭이논","category":"풍경 여행","difficulty":"hard","set":"autumn","version":"1"},
+  {"id":"vista-04","title":"사막의 별길","category":"풍경 여행","difficulty":"normal","set":"sunset","version":"1"},
+  {"id":"vista-05","title":"기와지붕 마을","category":"풍경 여행","difficulty":"hard","set":"dancheong","version":"1"},
+  {"id":"vista-06","title":"자작나무 숲","category":"풍경 여행","difficulty":"normal","set":"autumn","version":"1"},
+  {"id":"garden-01","title":"모란 세 송이","category":"꽃과 식물","difficulty":"normal","set":"blossom","version":"1"},
+  {"id":"garden-02","title":"고사리와 버섯","category":"꽃과 식물","difficulty":"normal","set":"forest","version":"1"},
+  {"id":"garden-03","title":"달밤의 매화","category":"꽃과 식물","difficulty":"easy","set":"night","version":"1"},
+  {"id":"garden-04","title":"양귀비 들판","category":"꽃과 식물","difficulty":"normal","set":"sunset","version":"1"},
+  {"id":"garden-05","title":"보랏빛 등나무","category":"꽃과 식물","difficulty":"hard","set":"candy","version":"1"},
+  {"id":"garden-06","title":"수국과 나비","category":"꽃과 식물","difficulty":"hard","set":"sea","version":"1"},
+  {"id":"folk-01","title":"일월오봉도","category":"전통과 공예","difficulty":"normal","set":"dancheong","version":"1"},
+  {"id":"folk-02","title":"연못과 잉어","category":"전통과 공예","difficulty":"normal","set":"sea","version":"1"},
+  {"id":"folk-03","title":"구름과 학","category":"전통과 공예","difficulty":"normal","set":"forest","version":"1"}
+];
+window.ART_BOOKS = [
+  {"id":"garden","title":"펜화 정원","note":"가까이 들여다본 꽃과 풀","arts":["garden-04","garden-02","garden-03","garden-06","garden-05","garden-01"]},
+  {"id":"endless","title":"끝없는 무늬","note":"칠할수록 깊어지는 무늬","arts":["endless-07","endless-05","endless-06","endless-04","endless-08","endless-01","endless-02","endless-03"]},
+  {"id":"vista","title":"겹겹 풍경","note":"결을 따라 칠하는 먼 풍경","arts":["vista-01","vista-02","vista-04","vista-03","vista-06","vista-05"]},
+  {"id":"folk","title":"민화 한 폭","note":"병풍과 청자에서 빌려 온 그림","arts":["folk-02","folk-01","folk-03"]}
 ];

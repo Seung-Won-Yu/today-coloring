@@ -12,8 +12,13 @@
   const SAMPLE_WIDTH = 60;
   const SAMPLE_HEIGHT = 34;
 
-  function findSet(id) {
-    return window.COLOR_SETS.find((set) => set.id === id) || window.COLOR_SETS[0];
+  // 도안에서 고를 수 있는 조합. 사진으로 만든 내 도안이면 그 사진에서 뽑은 색이 맨 앞에 온다.
+  function listSets(art) {
+    return art && art.ownSet ? [art.ownSet, ...window.COLOR_SETS] : window.COLOR_SETS;
+  }
+
+  function findSet(id, sets = window.COLOR_SETS) {
+    return sets.find((set) => set.id === id) || sets[0];
   }
 
   function findColorName(color) {
@@ -92,8 +97,8 @@
   }
 
   // 고른 조합의 색을 꽂아 둔 통. 조합에 없는 색을 골랐으면 맨 앞에 한 자루 더 꽂힌다.
-  function ToolTray({ setId, selected, medium, onSelect }) {
-    const { colors } = findSet(setId);
+  function ToolTray({ sets, setId, selected, medium, onSelect }) {
+    const { colors } = findSet(setId, sets);
     const shown = colors.some((item) => item.c === selected) ? colors : [{ c: selected, name: findColorName(selected) }, ...colors];
     return e("div", { className: "tray", role: "group", "aria-label": "색 고르기" }, shown.map((item) => e("button", {
       key: item.c,
@@ -105,10 +110,10 @@
     }, e(Tool, { medium, color: item.c }))));
   }
 
-  // 조합 열 가지와 낱색 전부
-  function ColorBook({ setId, selected, onSet, onSelect }) {
+  // 조합과 낱색 전부
+  function ColorBook({ sets, setId, selected, onSet, onSelect }) {
     return e("div", { className: "colorbook" },
-      e("div", { className: "colorbook__sets", role: "group", "aria-label": "색 조합" }, window.COLOR_SETS.map((set) => e("button", {
+      e("div", { className: "colorbook__sets", role: "group", "aria-label": "색 조합" }, sets.map((set) => e("button", {
         key: set.id,
         type: "button",
         className: "colorset" + (set.id === setId ? " colorset--on" : ""),
@@ -145,5 +150,5 @@
     );
   }
 
-  window.ColorTools = { MediumSwitch, Tool, ToolTray, ColorBook, ColorSheet, findSet };
+  window.ColorTools = { MediumSwitch, Tool, ToolTray, ColorBook, ColorSheet, findSet, listSets };
 })();

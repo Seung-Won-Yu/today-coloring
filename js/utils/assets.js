@@ -23,7 +23,7 @@
     return context.getImageData(0, 0, image.width, image.height).data;
   }
 
-  // 선 도안은 SVG 한 장이 전부다. 어느 화면에서나 같은 크기로 그려야 저장한 자리가 맞는다.
+  // 선 도안은 그림 한 장이 전부다. 어느 화면에서나 같은 크기로 그려야 저장한 자리가 맞는다.
   async function readLinePage(art) {
     const { width, height } = window.LINE_ART_SIZE;
     const image = await loadImage(art.src);
@@ -34,7 +34,8 @@
     context.fillStyle = "#fff";
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
-    return window.PaintEngine.createPaintPage(window.PaintEngine.readLineArt(context.getImageData(0, 0, width, height).data, width, height));
+    const { createPaintPage, readLineArt, readOwnArt } = window.PaintEngine;
+    return createPaintPage((art.isOwn ? readOwnArt : readLineArt)(context.getImageData(0, 0, width, height).data, width, height));
   }
 
   async function readPage(art) {

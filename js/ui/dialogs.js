@@ -80,6 +80,31 @@
     );
   }
 
+  // 내 도안의 이름을 바꾸거나 지운다.
+  const TITLE_LIMIT = 20;
+  function OwnArtDialog({ art, onRename, onDelete, onClose }) {
+    const dialogRef = React.useRef(null);
+    const [title, setTitle] = React.useState(art.title);
+    useDialogKeyboard(dialogRef, onClose);
+    const submit = (event) => {
+      event.preventDefault();
+      if (title.trim()) onRename(title.trim());
+    };
+    return e("div", { className: "dialog-layer", role: "presentation", onClick: onClose },
+      e("form", { ref: dialogRef, tabIndex: -1, className: "dialog own-card", role: "dialog", "aria-modal": "true", "aria-label": "내 도안", onClick: (event) => event.stopPropagation(), onSubmit: submit },
+        e("label", { className: "name-field" },
+          e("h2", null, "도안 이름"),
+          e("input", { type: "text", value: title, maxLength: TITLE_LIMIT, enterKeyHint: "done", onChange: (event) => setTitle(event.target.value) })
+        ),
+        e("div", { className: "confirm-card__actions" },
+          e(BigButton, { className: "confirm-card__btn", variant: "soft", onClick: onClose }, "취소"),
+          e(BigButton, { className: "confirm-card__btn", type: "submit", disabled: !title.trim() }, "이름 저장")
+        ),
+        e(BigButton, { className: "own-card__delete", variant: "danger", onClick: onDelete }, "도안 삭제")
+      )
+    );
+  }
+
   const FONT_SCALE_OPTIONS = [
     { label: "보통", value: 1 },
     { label: "크게", value: 1.12 },
@@ -116,7 +141,7 @@
     return e("button", { type: "button", className: "settings-record", onClick, disabled }, e("strong", null, label), e("span", null, help));
   }
 
-  function SettingsDialog({ settings, onChange, onClose, onGuide, progressCount, galleryCount, onResetProgress, onDeleteAllRecords }) {
+  function SettingsDialog({ settings, onChange, onClose, onGuide, progressCount, galleryCount, ownCount, onResetProgress, onDeleteAllRecords }) {
     const dialogRef = React.useRef(null);
     useDialogKeyboard(dialogRef, onClose);
     return e("div", { className: "dialog-layer", role: "presentation", onClick: onClose },
@@ -150,14 +175,14 @@
           }),
           e(SettingsRecord, {
             label: "기록 전체 삭제",
-            help: progressCount + galleryCount > 0 ? "칠하던 그림과 갤러리를 모두 비워요. 설정은 남아요." : "삭제할 기록이 없어요.",
+            help: progressCount + galleryCount + ownCount > 0 ? "칠하던 그림, 갤러리, 내 도안을 모두 비워요. 설정은 남아요." : "삭제할 기록이 없어요.",
             onClick: onDeleteAllRecords,
-            disabled: progressCount + galleryCount === 0
+            disabled: progressCount + galleryCount + ownCount === 0
           })
         )
       )
     );
   }
 
-  window.Dialogs = { useDialogKeyboard, ConfirmDialog, SettingsDialog };
+  window.Dialogs = { useDialogKeyboard, ConfirmDialog, OwnArtDialog, SettingsDialog };
 })();
