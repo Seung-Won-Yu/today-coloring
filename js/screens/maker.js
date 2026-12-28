@@ -35,7 +35,7 @@
     }, []);
   }
 
-  // onSave 는 OwnArt.add 가 받는 도안을 넘겨받아 저장하고, 저장하지 못하면 던진다.
+  // onSave 는 OwnArt.add 가 받는 도안과 칠할 재료(정하지 않았으면 없음)를 넘겨받아 저장하고, 저장하지 못하면 던진다.
   function MakerScreen({ mode, onMode, file, onFile, number, onPickFile, onSave, onFail }) {
     const screenRef = React.useRef(null);
     const [kinds, setKinds] = React.useState(loadedKinds);

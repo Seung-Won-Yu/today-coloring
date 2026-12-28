@@ -19,8 +19,13 @@
     { id: "glass", name: "유리 조각" },
     { id: "lines", name: "손그림" }
   ];
+  // 칠한 모습의 id 는 재료 이름이다.
+  const PAINTED = ["water", "oil"];
+  const PAINT_GAP = 45;
+  // 선이 위에서 아래로 드러나는 시간 (css/screens/maker/base.css)
+  const REVEAL_TIME = 900;
   const LOOKS = {
-    colored: [{ id: "color", name: "완성 모습" }, { id: "line", name: "도안" }, { id: "photo", name: "사진" }],
+    colored: [{ id: "water", name: "수채화" }, { id: "oil", name: "유화" }, { id: "line", name: "도안" }, { id: "photo", name: "사진" }],
     plain: [{ id: "line", name: "도안" }, { id: "photo", name: "원본" }]
   };
   const SIZES = { label: "칸 크기", first: "medium", options: [{ id: "large", name: "큼직하게" }, { id: "medium", name: "보통" }, { id: "small", name: "촘촘하게" }] };
@@ -141,7 +146,7 @@
     return canvas;
   }
 
-  function drawResult(canvas, { rgba, lines, ink, plan }, isColored = false) {
+  function drawResult(canvas, { rgba, lines, ink }) {
     const context = canvas.getContext("2d");
     if (rgba) {
       context.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), PAPER.width, PAPER.height), 0, 0);
@@ -149,7 +154,6 @@
     }
     context.fillStyle = "#fff";
     context.fillRect(0, 0, PAPER.width, PAPER.height);
-    if (isColored && plan) context.drawImage(drawPlan(plan), 0, 0, PAPER.width, PAPER.height);
     context.strokeStyle = context.fillStyle = "#000";
     context.lineCap = context.lineJoin = "round";
     lines.forEach(({ path, width }) => {
@@ -157,6 +161,37 @@
       context.stroke(new Path2D(path));
     });
     if (ink) context.fill(new Path2D(ink), "evenodd");
+  }
+
+  // 정해 둔 색을 고른 재료로 눈앞에서 칠해 간다. 색칠 화면에서 칠했을 때와 같은 엔진이다. 돌려주는 함수를 부르면 멈춘다.
+  // 준비를 한꺼번에 하면 느린 휴대폰에서 화면이 멈칫하므로 사이사이 쉰다. delay 는 시작하기 전에 기다리는 시간
+  function paintResult(canvas, { id, svg, plan }, medium, delay) {
+    let isStopped = false;
+    const rest = async (time = 0) => {
+      await new Promise((resolve) => window.setTimeout(resolve, time));
+      if (isStopped) throw new Error("그만 칠한다");
+    };
+    const paint = async () => {
+      await rest(delay);
+      const src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      const page = await window.ArtworkAssets.loadPaintPage({ id, src, isLineArt: true, isOwn: true, isVector: true }).finally(() => URL.revokeObjectURL(src));
+      await rest();
+      const guide = window.ColorGuide.guideFromPlan(page, { ...plan, data: plan.rgba });
+      await rest();
+      const groups = window.ColorGuide.paintAll(page, guide, medium);
+      await rest();
+      const session = window.PaintEngine.createPaintSession(page);
+      while (session.warmUp()) await rest();
+      const image = new ImageData(session.pixels, page.width, page.height);
+      for (let count = window.Replay.prefersCalm() ? groups.length : 1; count <= groups.length; count++) {
+        const area = session.applyFills(groups.slice(0, count).flat());
+        if (area) canvas.getContext("2d").putImageData(image, 0, 0, area.minX, area.minY, area.maxX - area.minX + 1, area.maxY - area.minY + 1);
+        await rest(PAINT_GAP);
+      }
+    };
+    // 칠한 모습을 못 보여 줘도 선은 이미 그려져 있다.
+    paint().catch(() => {});
+    return () => { isStopped = true; };
   }
 
   function createSmall(paint) {
@@ -286,6 +321,7 @@
     const lineRef = React.useRef(null);
     const converterRef = React.useRef(null);
     const requestRef = React.useRef(0);
+    const paintedRef = React.useRef(null);
     const [picture, setPicture] = React.useState(null);
     const [failed, setFailed] = React.useState(false);
     const [view, setView] = React.useState(null);
@@ -299,7 +335,7 @@
     const [look, setLook] = React.useState(LOOKS.colored[0].id);
     const shownKind = kind || result && result.kind || "outline";
     const looks = shownKind !== "lines" && (!result || result.plan) ? LOOKS.colored : LOOKS.plain;
-    // 선 그림에는 정해 둔 색이 없어 완성 모습도 없다.
+    // 선 그림에는 정해 둔 색이 없어 칠한 모습도 없다.
     const shownLook = looks.some(({ id }) => id === look) ? look : looks[0].id;
 
     React.useEffect(() => {
@@ -339,7 +375,7 @@
           if (made.cells === null) made.cells = (await loadSketch()).countDrawn(made, width, height);
           if (id !== requestRef.current) return;
           setFailed(false);
-          setResult(made);
+          setResult({ ...made, id: "photo-" + id });
         } catch (_) {
           if (id === requestRef.current) setFailed(true);
         }
@@ -347,7 +383,14 @@
       return () => window.clearTimeout(timer);
     }, [picture, isMoving, isMoving ? null : view, kind, kind ? detail : details]);
 
-    React.useLayoutEffect(() => { if (result && !result.isOld) drawResult(lineRef.current, result, shownLook === "color"); }, [result, shownLook]);
+    React.useLayoutEffect(() => {
+      if (!result || result.isOld) return undefined;
+      drawResult(lineRef.current, result);
+      if (!PAINTED.includes(shownLook)) return undefined;
+      const isFirst = paintedRef.current !== result.id;
+      paintedRef.current = result.id;
+      return paintResult(lineRef.current, result, shownLook, isFirst ? REVEAL_TIME : 0);
+    }, [result, shownLook]);
 
     const place = (next) => {
       requestRef.current++;
@@ -411,7 +454,7 @@
           // 번호 따라 칠하기의 색을 여기서 읽는다.
           plan: await toBuffer(drawPlan(plan), "image/png"),
           colors
-        });
+        }, PAINTED.includes(shownLook) ? shownLook : null);
       } catch (_) {
         setIsSaving(false);
       }

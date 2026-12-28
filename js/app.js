@@ -195,8 +195,10 @@
       own.setFile(file);
       setMakeMode("photo");
     };
-    const saveOwnArt = async (made) => {
+    // medium 은 미리 보기에서 고른 재료. 그 모습대로 칠해지도록 손에 쥐여 준다.
+    const saveOwnArt = async (made, medium) => {
       const { id, isEndless } = await own.add(made);
+      if (medium) updateSettings({ medium });
       // 저장하는 사이 다른 화면으로 갔으면 끌고 오지 않는다.
       if (latestRef.current.screen !== "make") {
         if (isEndless) own.remove(id).catch(() => {});
