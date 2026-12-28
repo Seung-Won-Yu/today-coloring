@@ -11,7 +11,7 @@ const BUTTONS = [["coral", "blush", "peach"], ["teal", "mint", "foam"], ["sun", 
 const SPRINKLES = ["red", "sun", "teal", "blue"];
 
 export const objects = [
-  { title: "책장 정리", set: "autumn", level: "hard", draw(page) {
+  { title: "책장 정리", set: "autumn", level: "normal", draw(page) {
     const random = createRandom(21);
     sheet(page, "bark");
     page.tint("wood"); page.shape(rect(24, 24, W - 48, H - 48), 8);
@@ -44,9 +44,9 @@ export const objects = [
       }
     }
   } },
-  { title: "향긋한 찻잔", set: "blossom", level: "hard", redrawn: true, draw(page) {
+  { title: "향긋한 찻잔", set: "blossom", level: "normal", redrawn: true, draw(page) {
     sheet(page, ["blush", "cream"]);
-    for (let i = 0; i < 9; i++) page.line(`M${i * 112} 0V820`, 5);
+    for (let i = 1; i < 8; i++) page.line(`M${i * 112} 0V820`, 5);
     page.tint("mint"); page.shape(rect(-10, 820, 916, 400), 7);
     for (let y = 0; y < 3; y++) for (let x = -1; x < 8; x++) page.tint(["paper", "foam"][(x + 1 + y) % 2]), page.shape(poly([[x * 128 + (y % 2) * 64, 900 + y * 110], [x * 128 + 64 + (y % 2) * 64, 846 + y * 110], [x * 128 + 128 + (y % 2) * 64, 900 + y * 110], [x * 128 + 64 + (y % 2) * 64, 954 + y * 110]]), 5);
     page.tint("paper");
@@ -92,7 +92,7 @@ export const objects = [
       page.tint("slate"); page.shape(ellipse(x, y, r * 0.09), 6);
     });
   } },
-  { title: "달콤한 도넛", set: "candy", level: "hard", draw(page) {
+  { title: "달콤한 도넛", set: "candy", level: "normal", draw(page) {
     sheet(page, "mint");
     const spots = [[150, 160, 172], [500, 140, 158], [806, 280, 164], [330, 440, 176], [660, 560, 174], [110, 640, 160], [400, 790, 172], [790, 870, 170], [150, 990, 172], [500, 1100, 160], [830, 1190, 130]];
     spots.forEach(([x, y, r], i) => {
@@ -134,7 +134,7 @@ export const objects = [
     }, 9);
     page.line("M170 430C170 390 190 360 220 340", 7);
   } },
-  { title: "털실과 스웨터", set: "autumn", level: "hard", draw(page) {
+  { title: "털실과 스웨터", set: "autumn", level: "normal", draw(page) {
     sheet(page, ["cream", "peach"]);
     for (let i = 0; i < 8; i++) page.line(`M0 ${150 * i + 60}H896`, 5);
     const sleeve = (s) => { const p = (u, v) => [448 + s * u, v]; page.tint(["coral", "cream"]); page.inside(trace(p, [["M", 220, 250], ["C", 330, 290, 380, 420, 420, 800], ["L", 296, 830], ["C", 290, 700, 270, 560, 230, 480], ["Z"]]), () => { [0, 1, 2, 3, 4, 5].forEach((i) => page.line(poly([p(180, 380 + i * 80), p(460, 330 + i * 80)], false), 6)); page.line(poly([p(280, 786), p(440, 756)], false), 6); [306, 334, 362, 390].forEach((u) => page.line(poly([p(u, 790), p(u + 6, 860)], false), 5)); }, 8); };
@@ -208,7 +208,7 @@ export const objects = [
 ];
 
 export const heritage = [
-  { title: "모란 접부채", set: "dancheong", level: "hard", draw(page) {
+  { title: "모란 접부채", set: "dancheong", level: "normal", draw(page) {
     page.tint("teal"); page.shape(rect(26, 26, W - 52, H - 52), 7);
     page.tint("cream"); page.shape(rect(54, 54, W - 108, H - 108), 5);
     const c = [448, 860];
@@ -280,7 +280,7 @@ export const heritage = [
     page.tint("sky"); page.shape(ellipse(448, 150, 124, 26), 8);
     page.tint("waterDeep"); page.shape(ellipse(448, 152, 92, 14), 5);
   } },
-  { title: "복주머니", set: "dancheong", level: "hard", draw(page) {
+  { title: "복주머니", set: "dancheong", level: "normal", draw(page) {
     sheet(page, "cream");
     for (let row = 0; row < 8; row++) for (let c = 0; c < 7; c++) { const x = c * 150 + (row % 2 ? 75 : 0); const y = row * 172; page.tint("yellow"); page.shape(ellipse(x, y, 40), 5); page.tint("dusk"); page.shape(ellipse(x, y, 18), 5); }
     page.tint(["coral", "rose"]); page.inside("M300 380C260 300 230 240 250 180C300 210 330 190 350 160C380 200 420 200 448 160C476 200 516 200 546 160C566 190 596 210 646 180C666 240 636 300 596 380Z", () => [300, 350, 400, 448, 496, 546, 596].forEach((x) => page.line(`M${448 + (x - 448) * 1.5} 140L${448 + (x - 448) * 0.92} 400`, 6)), 8);

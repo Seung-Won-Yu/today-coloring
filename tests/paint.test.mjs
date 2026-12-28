@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadScripts, plain } from './helpers.mjs';
 
-const { PaintEngine } = loadScripts(['js/utils/texture.js', 'js/utils/paint.js']);
+const { PaintEngine, PaintPage } = loadScripts(['js/utils/texture.js', 'js/utils/paint-page.js', 'js/utils/paint.js']);
 const RED = '#E0584F';
 const BLUE = '#3E6FB0';
 
@@ -27,7 +27,7 @@ function createPage() {
       }
     }
   }
-  return PaintEngine.createPaintPage({ width, height, base, lineAlpha, labels });
+  return PaintPage.createPaintPage({ width, height, base, lineAlpha, labels });
 }
 
 const colorAt = (session, x, y) => [...session.pixels.slice((y * session.width + x) * 4, (y * session.width + x) * 4 + 3)];
@@ -183,7 +183,7 @@ test('선 그림 한 장에서 칸을 읽고, 눈에 안 띄는 틈은 잉크로
   for (let y = 0; y < height; y++) for (let x = 38; x <= 41; x++) ink(x, y);
   // 오른쪽 칸 안에 3x3 틈을 품은 검은 덩어리
   for (let y = 20; y < 34; y++) for (let x = 56; x < 70; x++) if (x < 61 || x > 63 || y < 26 || y > 28) ink(x, y);
-  const page = PaintEngine.createPaintPage(PaintEngine.readLineArt(rgba, width, height));
+  const page = PaintPage.createPaintPage(PaintPage.readLineArt(rgba, width, height));
   assert.equal(page.cells.length, 2);
   assert.deepEqual([...page.base.slice((27 * width + 62) * 4, (27 * width + 62) * 4 + 3)], [0, 0, 0]);
   const session = PaintEngine.createPaintSession(page);
@@ -212,7 +212,7 @@ function createWidePage() {
     if (x < 3 || y < 3 || x > width - 4 || y > height - 4) lineAlpha[pos] = 255;
     else labels[pos] = 1;
   }
-  return PaintEngine.createPaintPage({ width, height, base, lineAlpha, labels });
+  return PaintPage.createPaintPage({ width, height, base, lineAlpha, labels });
 }
 
 test('v 2 로 저장된 그림에는 명암이 들어가지 않고, v 3 부터 그늘 쪽이 더 진하다', () => {
@@ -250,7 +250,7 @@ test('고른 번호의 칸만 칠할 수 있고, 다른 칸은 비켜 간다', (
 
 test('번호를 적는 자리는 칸 안이고, 표시한 반지름만큼 트여 있다', () => {
   const page = createPage();
-  const spots = PaintEngine.findSpots(page);
+  const spots = PaintPage.findSpots(page);
   [1, 2].forEach((label) => {
     const { x, y, r } = spots[label];
     assert.ok(r >= 8, String(r));

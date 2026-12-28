@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStorage, loadScripts, plain } from './helpers.mjs';
 
-const { PaintEngine, Sketch } = loadScripts(['js/utils/texture.js', 'js/utils/paint.js', 'js/utils/sketch.js']);
+const { PaintPage, Sketch } = loadScripts(['js/utils/texture.js', 'js/utils/paint-page.js', 'js/utils/sketch.js']);
 const { ARTWORKS } = loadScripts(['js/data/lineart.js', 'js/data/artworks.js']);
 const WIDTH = 300;
 const HEIGHT = 400;
@@ -19,7 +19,7 @@ function createPicture(colorAt, grain = 0) {
   return rgba;
 }
 
-const readCells = (rgba) => PaintEngine.createPaintPage(PaintEngine.readOwnArt(rgba, WIDTH, HEIGHT));
+const readCells = (rgba) => PaintPage.createPaintPage(PaintPage.readOwnArt(rgba, WIDTH, HEIGHT));
 const cellAt = (page, x, y) => page.labels[y * WIDTH + x];
 const inBall = (x, y, r = 80) => Math.hypot(x - 150, y - 170) < r;
 const landscape = createPicture((x, y) => inBall(x, y) ? [214, 60, 48] : y < 260 ? [120, 176, 226] : [70, 130, 64], 14);

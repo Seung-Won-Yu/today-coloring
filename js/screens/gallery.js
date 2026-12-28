@@ -16,7 +16,7 @@
     const art = findArtwork(item.artId);
     return e(Room, { className: "featured featured--work", wall: findWall(art), "aria-label": "가장 최근 작품" },
       e("button", { type: "button", className: "featured__print", onClick: () => onView(item), tabIndex: -1, "aria-hidden": "true" },
-        e("span", { className: "print print--framed" }, e(PaintedPrint, { key: item.id, art, fills: item.fills, preview: item.snapshotDataUrl }))
+        e("span", { className: "print print--framed", "data-picture": art.id }, e(PaintedPrint, { key: item.id, art, fills: item.fills, preview: item.snapshotDataUrl }))
       ),
       e("div", { className: "featured__copy" },
         e("p", null, "가장 최근 작품"),
@@ -35,7 +35,7 @@
         e("p", null, "마음에 드는 도안을 골라 첫 작품을 완성해보세요."),
         e("div", { className: "gallery-empty__suggestions", role: "group", "aria-label": "추천 도안" },
           SUGGESTIONS.map(findArtwork).map((art) => e("button", { key: art.id, type: "button", className: "artcard", onClick: () => onPick(art.id) },
-            e("span", { className: "print" }, e(ArtworkThumb, { art, sizes: "(min-width: 700px) 220px, 30vw" })),
+            e("span", { className: "print", "data-picture": art.id }, e(ArtworkThumb, { art, sizes: "(min-width: 700px) 220px, 30vw" })),
             e("span", { className: "artcard__label" }, art.title)
           ))
         ),
@@ -43,7 +43,7 @@
       ) : e("main", null, e(LatestRoom, { item: items[0], onView }), items.length > 1 && e("div", { className: "cardgrid" }, items.slice(1).map((item) => {
         const art = findArtwork(item.artId);
         return e("button", { key: item.id, type: "button", className: "artcard gallery-card", onClick: () => onView(item), "aria-label": art.title + " 보기" },
-          e("span", { className: "print print--framed" }, e(PaintedThumb, { art, fills: item.fills, src: item.snapshotDataUrl, sizes: CARD_SIZES })),
+          e("span", { className: "print print--framed", "data-picture": art.id }, e(PaintedThumb, { art, fills: item.fills, src: item.snapshotDataUrl, sizes: CARD_SIZES })),
           e("span", { className: "artcard__label" }, art.title),
           e("span", { className: "artcard__date" }, formatDate(item.date, { month: "long", day: "numeric" }))
         );
@@ -56,7 +56,7 @@
     const art = findArtwork(item.artId);
     return e(Room, { as: "div", className: "screen completion completion--view", wall: findWall(art) },
       e("div", { className: "completion__art" },
-        e("div", { className: "print print--framed" }, e(ReplayPrint, { art, fills: item.fills, preview: item.snapshotDataUrl, playKey }))
+        e("div", { className: "print print--framed", "data-picture": art.id }, e(ReplayPrint, { art, fills: item.fills, preview: item.snapshotDataUrl, playKey }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),

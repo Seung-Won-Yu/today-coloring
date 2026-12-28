@@ -1,6 +1,7 @@
 // 여러 화면이 함께 쓰는 작은 부품.
 (function() {
 const e = React.createElement;
+const TOAST_TIME = 1800;
 
 function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
   const p = { fill: "none", stroke: color, strokeWidth: stroke, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -56,5 +57,17 @@ function useWall(appRef, deps) {
   }, deps);
 }
 
-  window.UIComponents = { Icon, BigButton, Room, useWindowSize, useWall };
+// 잠깐 떴다 사라지는 알림: [지금 문구, 띄우기]
+function useToast() {
+  const [message, setMessage] = React.useState(null);
+  const timerRef = React.useRef(null);
+  const flash = React.useCallback((text) => {
+    window.clearTimeout(timerRef.current);
+    setMessage(text);
+    timerRef.current = window.setTimeout(() => setMessage(null), TOAST_TIME);
+  }, []);
+  return [message, flash];
+}
+
+  window.UIComponents = { Icon, BigButton, Room, useWindowSize, useWall, useToast };
 })();

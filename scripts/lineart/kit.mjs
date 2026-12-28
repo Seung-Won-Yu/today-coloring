@@ -116,7 +116,7 @@ const mirrored = (r0, side, tip, r1) => {
   const [a, b, c, d] = tip;
   return [["M", r0, -side], ["C", a, -b, c, -d, r1, 0], ["C", c, d, a, b, r0, side], ["Z"]];
 };
-export const PETALS = {
+const PETALS = {
   round: (r0, r1, h) => mirrored(r0, h * 0.34, [r0 + (r1 - r0) * 0.32, h * 1.32, r1 + (r1 - r0) * 0.02, h * 1.2], r1),
   lotus: (r0, r1, h) => mirrored(r0, h * 0.5, [r0 + (r1 - r0) * 0.38, h * 1.42, r0 + (r1 - r0) * 0.76, h * 0.62], r1),
   leaf: (r0, r1, h) => mirrored(r0, 0, [r0 + (r1 - r0) * 0.3, h * 1.34, r0 + (r1 - r0) * 0.72, h * 1.1], r1),

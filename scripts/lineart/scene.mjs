@@ -191,7 +191,7 @@ export const scenes = [
     house(page, 330, 1150, 170, 110, { roof: "line", floors: 1, tall: 0.5, tints: ["cream", ["red", "coral"], "wood"] });
     hills(page, 1140, 14, 1.6, "paper");
   } },
-  { title: "우주 여행", set: "night", level: "normal", draw(page) {
+  { title: "우주 여행", set: "night", level: "easy", draw(page) {
     sheet(page, ["navy", "night"]);
     [640, 930, 1240].forEach((r) => page.line(ellipse(-60, 1300, r), 5));
     // 고리의 뒤쪽 → 행성 → 고리의 앞쪽 순서로 겹친다.

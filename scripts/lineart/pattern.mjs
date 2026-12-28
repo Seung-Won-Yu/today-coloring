@@ -46,7 +46,7 @@ function hexagon(x, y, r, turn = 0) {
 
 export const patches = [
   { title: "모시 조각보", set: "rain", level: "normal", draw: (page) => patchwork(page, 12, 92, [0, 1, 6, 4, 2, 7, 5], [6, 3]) },
-  { title: "비단 조각보", set: "dancheong", level: "hard", draw: (page) => patchwork(page, 31, 66, [0, 4, 1, 3, 6, 7, 2, 5], [3, 5]) },
+  { title: "비단 조각보", set: "dancheong", level: "normal", draw: (page) => patchwork(page, 31, 66, [0, 4, 1, 3, 6, 7, 2, 5], [3, 5]) },
   { title: "여의주 조각보", set: "blossom", level: "hard", draw(page) {
     const s = 149.4;
     page.paper(7);
@@ -90,7 +90,7 @@ export const patches = [
       flower(page, x, y, r * 0.46, { petals: 6, layers: 1, heart: 0.34, width: 5, kind: "lotus", tints: [[3, 3, 5], [4, 4, 5], [6, 6, 1]][(column + 3 + (row & 1)) % 3] });
     }, 0.5);
   } },
-  { title: "한옥 창문", set: "autumn", level: "hard", draw(page) {
+  { title: "한옥 창문", set: "autumn", level: "normal", draw(page) {
     page.paper(0);
     page.tint(4);
     page.shape(rect(26, 26, W - 52, H - 52), 9);
@@ -125,8 +125,8 @@ function waves(page, r, from, tints) {
 }
 
 export const tiles = [
-  { title: "잔잔한 물결", set: "sea", level: "hard", draw: (page) => waves(page, 149.4, -220, [[3, 1, 7], [2, 0, 5]]) },
-  { title: "파도와 해", set: "sunset", level: "hard", draw(page) {
+  { title: "잔잔한 물결", set: "sea", level: "normal", draw: (page) => waves(page, 149.4, -220, [[3, 1, 7], [2, 0, 5]]) },
+  { title: "파도와 해", set: "sunset", level: "normal", draw(page) {
     page.paper([0, 6, 7]);
     for (let i = 0; i < 26; i++) page.line(poly([[448, 520], polar(448, 520, 1000, Math.PI + i * Math.PI / 25)], false), 6);
     [300, 232, 160].forEach((r, i) => { page.tint([1, 0, 2][i]); page.shape(ellipse(448, 520, r), 7); });
@@ -167,7 +167,7 @@ export const tiles = [
       page.shape(poly([[x, y - s * 0.16], [x + s * 0.16, y], [x, y + s * 0.16], [x - s * 0.16, y]]), 6);
     });
   } },
-  { title: "비늘 타일", set: "tropic", level: "hard", draw(page) {
+  { title: "비늘 타일", set: "tropic", level: "normal", draw(page) {
     const r = 112;
     for (let row = -2; row * r < H + r; row++) for (let column = -1; column * r * 2 < W + 2 * r; column++) {
       const x = column * r * 2 + (row & 1 ? r : 0); const y = row * r;

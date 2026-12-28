@@ -1,5 +1,5 @@
 // "번호 따라 칠하기"의 색. 도안의 칸마다 어울리는 색 하나를 정한다. 화면을 모르는 순수 계산이다.
-//   page   색칠 엔진이 읽은 도안 (js/utils/paint.js 의 createPaintPage)
+//   page   색칠 엔진이 읽은 도안 (js/utils/paint-page.js 의 createPaintPage)
 //   tinted 같은 도안을 createPage({ isTinted: true }) 로 그린 그림의 RGBA. 칸마다 page.tint 가 무엇이었는지 적혀 있다.
 import { TINT_FROM } from "./kit.mjs";
 import { TONES } from "./tones.mjs";
@@ -17,7 +17,7 @@ const lightness = (hex) => { const [r, g, b] = channels(hex); return (r * 0.299 
 const distance = (a, b) => { const [p, q] = [channels(a), channels(b)]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / 441; };
 
 // 칸끼리 얼마나 길게 맞닿아 있는지
-export function findNeighbors({ labels, width, height, cells }) {
+function findNeighbors({ labels, width, height, cells }) {
   const order = new Map(cells.map((cell, index) => [cell.label, index]));
   const near = cells.map(() => new Map());
   const scan = (start, step, length) => {

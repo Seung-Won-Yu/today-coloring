@@ -1,5 +1,8 @@
 /* 색·글자 크기·그림자의 기준과 여러 화면이 함께 쓰는 부품.
    원칙: 그림자는 그림(.print, .canvasinner)만 가진다. 나머지는 글자와 얇은 선으로 그린다. */
+/* 앱에 나오는 글자만 담은 글꼴 (scripts/font.py). 사용자가 적은 이름처럼 여기 없는 글자는 다음 글꼴이 맡는다. */
+@font-face { font-family:"Today Sans"; src:url("../../assets/fonts/today-sans.woff2?v=1") format("woff2"); font-weight:500 800; font-display:swap; }
+
 :root,
 [data-theme="warm"] {
   --wall:#F2F1ED;
@@ -52,7 +55,7 @@ body {
   overflow:hidden;
   overscroll-behavior:none;
   background:var(--wall);
-  font-family:'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  font-family:'Today Sans', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
   word-break:keep-all;
   overflow-wrap:break-word;
   -webkit-user-select:none;
@@ -271,6 +274,14 @@ button:disabled { cursor:default; }
 .app--view .toast { top:max(16px, env(safe-area-inset-top)); bottom:auto; }
 
 @keyframes rise { from { opacity:0; translate:0 8px; } }
+
+/* ── 화면이 바뀔 때 ── 누른 그림 한 장만 다음 화면의 종이로 옮겨 가고, 나머지는 그 사이에 제자리에서 바뀐다 (js/utils/carry.js). */
+::view-transition { pointer-events:none; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration:.2s; }
+::view-transition-group(picture) { animation-duration:.36s; animation-timing-function:cubic-bezier(.22, .8, .3, 1); }
+::view-transition-old(picture),
+::view-transition-new(picture) { height:100%; object-fit:cover; animation-duration:.36s; }
 
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; transition-duration:.01ms !important; }

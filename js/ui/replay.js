@@ -42,7 +42,7 @@
     }, [playKey, isReady]);
     const shown = React.useMemo(() => count === fills.length ? fills : fills.slice(0, count), [fills, count]);
     if (!playKey) return e(PaintedPrint, { art, fills, preview });
-    return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, onDraw: () => setIsReady(true) }));
+    return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, willPaint: true, onDraw: () => setIsReady(true) }));
   }
 
   // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.
@@ -75,7 +75,7 @@
         window.clearTimeout(timer);
       };
     }, [art]);
-    return e(CanvasArt, { art, fills });
+    return e(CanvasArt, { art, fills, willPaint: !isStill });
   }
 
   window.Replay = { ReplayPrint, BloomPrint, getReplayTime, getReplayCount, prefersCalm };

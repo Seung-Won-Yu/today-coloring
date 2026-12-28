@@ -8,6 +8,8 @@
     return new Promise((resolve, reject) => {
       const image = new Image();
       image.decoding = "async";
+      // 지금 펼치려는 도안이다. 목록의 표지보다 먼저 받는다.
+      image.fetchPriority = "high";
       image.onload = () => resolve(image);
       image.onerror = () => reject(new Error("이미지를 불러오지 못했습니다: " + src));
       image.src = src;
@@ -34,7 +36,7 @@
     context.fillStyle = "#fff";
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
-    const { createPaintPage, readLineArt, readOwnArt } = window.PaintEngine;
+    const { createPaintPage, readLineArt, readOwnArt } = window.PaintPage;
     const page = createPaintPage((art.isOwn ? readOwnArt : readLineArt)(context.getImageData(0, 0, width, height).data, width, height));
     // 크기를 키워도 흐려지지 않는 원본 선. 확대했을 때 쓴다.
     if (!art.isOwn) page.lines = image;
@@ -46,12 +48,12 @@
     const [base, line, region] = await Promise.all([art.src, art.lineLayerSrc, art.regionMapSrc].map(loadImage));
     const { width, height } = base;
     if ([line, region].some((image) => image.width !== width || image.height !== height)) throw new Error("도안 파일의 크기가 서로 다릅니다: " + art.id);
-    return window.PaintEngine.createPaintPage({
+    return window.PaintPage.createPaintPage({
       width,
       height,
       base: readPixels(base),
-      lineAlpha: window.PaintEngine.decodeLineAlpha(readPixels(line)),
-      labels: window.PaintEngine.decodeLabels(readPixels(region))
+      lineAlpha: window.PaintPage.decodeLineAlpha(readPixels(line)),
+      labels: window.PaintPage.decodeLabels(readPixels(region))
     });
   }
 

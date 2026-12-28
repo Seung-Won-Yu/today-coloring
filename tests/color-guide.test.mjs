@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadScripts, plain } from './helpers.mjs';
 
-const { ColorGuide, PaintEngine } = loadScripts(['js/data/palette.js', 'js/utils/texture.js', 'js/utils/paint.js', 'js/utils/color-guide.js']);
+const { ColorGuide, PaintEngine, PaintPage } = loadScripts(['js/data/palette.js', 'js/utils/texture.js', 'js/utils/paint-page.js', 'js/utils/paint.js', 'js/utils/color-guide.js']);
 const WIDTH = 120;
 const HEIGHT = 60;
 const point = (x, y) => [x, y].map((value) => value.toString(36).padStart(2, '0')).join('');
@@ -17,7 +17,7 @@ function createPage() {
     if (x % 40 < 3) lineAlpha[pos] = 255;
     else labels[pos] = (x / 40 | 0) + 1;
   });
-  return PaintEngine.createPaintPage({ width: WIDTH, height: HEIGHT, base: new Uint8ClampedArray(WIDTH * HEIGHT * 4).fill(255), lineAlpha, labels });
+  return PaintPage.createPaintPage({ width: WIDTH, height: HEIGHT, base: new Uint8ClampedArray(WIDTH * HEIGHT * 4).fill(255), lineAlpha, labels });
 }
 
 test('적어 둔 점이 든 칸에 번호가 붙고, 점이 없는 칸은 가까운 점의 번호를 쓴다', () => {

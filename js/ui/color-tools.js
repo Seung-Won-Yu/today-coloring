@@ -44,7 +44,7 @@
     const canvasRef = React.useRef(null);
     React.useEffect(() => {
       const size = SAMPLE_WIDTH * SAMPLE_HEIGHT;
-      const page = window.PaintEngine.createPaintPage({
+      const page = window.PaintPage.createPaintPage({
         width: SAMPLE_WIDTH,
         height: SAMPLE_HEIGHT,
         base: new Uint8ClampedArray(size * 4).fill(255),

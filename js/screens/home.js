@@ -12,12 +12,15 @@
   const CARD_SIZES = "(min-width: 1200px) 220px, (min-width: 700px) 22vw, 44vw";
   const SHELF_SIZES = "(min-width: 700px) 190px, 38vw";
   const SHELF_COUNT = 8;
-  // 칸이 적고 큼직해서 금방 끝나는 도안
-  const LIGHT_ARTS = ["animal-08", "scene-04", "plant-03", "scene-06", "animal-04b", "object-05"];
+  const QUICK_COUNT = 6;
+  const QUICK_TITLE = "금방 끝나는 그림";
   // 사진이 도안으로 바뀌는 모습을 보여 줄 그림. 사진, 도안, 번호대로 칠한 그림
   const MAKER_SAMPLES = ["photo", "photo-lines", "photo-painted"];
   const SCENES_TITLE = "배경이 그려진 도안";
-  const BOOK_ARTS = new Set(window.ART_BOOKS.flatMap((book) => book.arts));
+  // 전체 목록에서 앞에 놓을 순서: 첫 화면에 묶어 건 모음, 금방 끝나는 그림, 나머지
+  const FRONT_ARTS = [...window.ART_BOOKS.flatMap((book) => book.arts), ...window.QUICK_ARTS];
+  const FRONT_ORDER = new Map(FRONT_ARTS.map((id, index) => [id, index]));
+  const getOrder = (art) => FRONT_ORDER.has(art.id) ? FRONT_ORDER.get(art.id) : FRONT_ARTS.length;
   const LEVELS = [
     { id: "all", name: "전체" },
     { id: "easy", name: "쉬움" },
@@ -34,7 +37,7 @@
 
   function ArtworkCard({ art, entry, sizes, priority, hasLevel = true, onPick }) {
     return e("button", { type: "button", className: "artcard", onClick: () => onPick(art.id) },
-      e("span", { className: "print" }, e(ArtworkThumb, { art, entry, sizes, priority })),
+      e("span", { className: "print", "data-picture": art.id }, e(ArtworkThumb, { art, entry, sizes, priority })),
       e("span", { className: "artcard__label" }, art.title),
       entry ? e("span", { className: "artcard__hint" }, getProgressText(entry)) : hasLevel && e("span", { className: "artcard__date" }, LEVEL_NAMES[art.difficulty])
     );
@@ -48,17 +51,18 @@
       if (window.ColorGuide.canGuide(art)) window.ColorGuide.load(art).then((loaded) => { if (!cancelled) setGuide(loaded); }).catch(() => {});
       return () => { cancelled = true; };
     }, [art]);
+    const cellCount = guide ? guide.numberOf.filter(Boolean).length : 0;
     const colors = guide ? guide.colors : findSet(art.set, window.ColorTools.listSets(art)).colors;
     return e(Room, { className: "featured", wall: findWall(art), "aria-label": title },
       e("button", { type: "button", className: "featured__print", onClick: () => onPick(art.id), tabIndex: -1, "aria-hidden": "true" },
-        e("span", { className: "print" }, entry
+        e("span", { className: "print", "data-picture": art.id }, entry
           ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
           : e(BloomPrint, { key: art.id, art, medium: "pencil" }))
       ),
       e("div", { className: "featured__copy" },
         e("p", null, title),
         e("h2", null, art.title),
-        e("p", { className: "featured__facts" }, entry ? getProgressText(entry) : `${LEVEL_NAMES[art.difficulty]}, 색 ${colors.length}가지`),
+        e("p", { className: "featured__facts" }, entry ? getProgressText(entry) : cellCount ? `${cellCount}칸, 색 ${colors.length}가지` : LEVEL_NAMES[art.difficulty]),
         entry
           ? e("div", { className: "featured__starts" }, e(BigButton, { onClick: () => onPick(art.id) }, "이어 칠하기"))
           : e("div", { className: "featured__starts" },
@@ -109,7 +113,7 @@
           className: "artcard" + size,
           onClick: () => onPick(art.id),
           "aria-label": progress[art.id] ? `${art.title}, ${getProgressText(progress[art.id])}` : art.title
-        }, e("span", { className: "print" }, e(ArtworkThumb, { art, entry: progress[art.id], sizes: SHELF_SIZES, isLarge: size !== "" })))),
+        }, e("span", { className: "print", "data-picture": art.id }, e(ArtworkThumb, { art, entry: progress[art.id], sizes: SHELF_SIZES, isLarge: size !== "" })))),
         arts.length === 8 && e("button", { type: "button", className: "hang__more", onClick: () => onTab(category) }, `${category} 도안 모두 보기`)
       )
     );
@@ -149,38 +153,45 @@
     );
   }
 
-  function Recommended({ todayArt, resumeArts, ownArts, progress, onTab, onLevel, onPick, onMake }) {
-    // 칸이 큼직한 도안을, 아직 칠하지 않은 것부터 놓는다.
-    const light = LIGHT_ARTS.map(window.findArtwork).sort((a, b) => Boolean(progress[a.id]) - Boolean(progress[b.id]));
+  // 칸이 크고 적은 도안. 아직 칠하지 않은 것부터 건다.
+  // 앱을 켜 둔 동안에는 바꿔 걸지 않는다. 칠하고 돌아왔을 때 고른 그림이 그 자리에 있어야 한다.
+  let quickArts = null;
+  function QuickSection({ progress, onPick, onMore }) {
+    quickArts = quickArts || window.QUICK_ARTS.map(window.findArtwork).sort((a, b) => Boolean(progress[a.id]) - Boolean(progress[b.id])).slice(0, QUICK_COUNT);
+    const arts = quickArts;
     const easyCount = window.ARTWORKS.filter((art) => art.difficulty === "easy").length;
+    return e("section", { className: "light", "aria-label": QUICK_TITLE },
+      e("header", null,
+        e("h2", null, QUICK_TITLE),
+        e("button", { type: "button", className: "text-btn", onClick: onMore, "aria-label": `쉬운 도안 ${easyCount}장 보기` }, `쉬운 도안 ${easyCount}장`)
+      ),
+      e("div", { className: "hang" }, arts.map((art) => e(ArtworkCard, { key: art.id, art, entry: progress[art.id], sizes: SHELF_SIZES, hasLevel: false, onPick })))
+    );
+  }
+
+  function Recommended({ todayArt, resumeArts, ownArts, progress, onTab, onLevel, onPick, onPickAny, onMake }) {
     const openAll = (level) => { onLevel(level); onTab(ALL); };
     const [current, ...others] = resumeArts;
-    const book = (index) => e(BookRoom, { key: index, book: window.ART_BOOKS[index], isMirrored: index % 2 === 0 && index > 0, progress, onPick, onTab });
+    const rooms = window.ART_BOOKS.map((book, index) => e(BookRoom, { key: book.id, book, isMirrored: index % 2 === 1, progress, onPick, onTab }));
     return e(React.Fragment, null,
       current && e(FeaturedRoom, { title: "칠하던 그림", art: current, entry: progress[current.id], onPick }),
       others.length > 0 && e(Shelf, { title: "이어 칠하기", artworks: others, progress, onPick }),
       e(FeaturedRoom, { title: "오늘의 도안", art: todayArt, onPick }),
-      e("section", { className: "light", "aria-label": "가볍게 한 장" },
-        e("header", null,
-          e("h2", null, "가볍게 한 장"),
-          e("button", { type: "button", className: "text-btn", onClick: () => openAll("easy"), "aria-label": `쉬운 도안 ${easyCount}장 보기` }, `쉬운 도안 ${easyCount}장`)
-        ),
-        e("div", { className: "hang" }, light.map((art) => e(ArtworkCard, { key: art.id, art, entry: progress[art.id], sizes: SHELF_SIZES, hasLevel: false, onPick })))
-      ),
-      book(0),
-      book(1),
+      e(QuickSection, { progress, onPick, onMore: () => openAll("easy") }),
+      rooms.slice(0, 2),
       ownArts.length > 0
         ? e(Shelf, { title: OWN, artworks: ownArts.slice(0, SHELF_COUNT), count: ownArts.length, progress, onPick, onMore: () => onTab(OWN), first: e(MakeCard, { onMake }) })
         : e(MakerIntro, { onMake }),
-      book(2),
-      book(3),
-      e("div", { className: "home-all" }, e(BigButton, { variant: "soft", onClick: () => openAll("all") }, `도안 ${window.ARTWORKS.length}장 모두 보기`))
+      rooms.slice(2),
+      e("div", { className: "home-all" },
+        e(BigButton, { variant: "soft", onClick: () => openAll("all") }, `도안 ${window.ARTWORKS.length}장 모두 보기`),
+        e(BigButton, { variant: "soft", onClick: onPickAny }, "아무거나 한 장")
+      )
     );
   }
 
   function Catalog({ tab, level: wanted, progress, simple, onLevel, onPick }) {
-    // 첫 화면에 묶어 건 모음을 앞에 놓는다.
-    const inTab = window.ARTWORKS.filter((art) => tab === ALL || art.category === tab).sort((a, b) => BOOK_ARTS.has(b.id) - BOOK_ARTS.has(a.id));
+    const inTab = window.ARTWORKS.filter((art) => tab === ALL || art.category === tab).sort((a, b) => getOrder(a) - getOrder(b));
     const count = (id) => id === "all" ? inTab.length : inTab.filter((art) => art.difficulty === id).length;
     // 이 분류에 없는 난이도를 골라 둔 채 넘어왔으면 전체를 보여 준다.
     const level = count(wanted) > 0 ? wanted : "all";
@@ -206,7 +217,7 @@
     );
   }
 
-  function HomeScreen({ todayArt, resumeArts, ownArts, progress, tab, level, simple, onTab, onLevel, onPick, onMake, onManage, onSettings }) {
+  function HomeScreen({ todayArt, resumeArts, ownArts, progress, tab, level, simple, onTab, onLevel, onPick, onPickAny, onMake, onManage, onSettings }) {
     const tabsRef = React.useRef(null);
     // 고른 탭이 화면 밖에 있으면 보이는 자리로 데려온다.
     React.useEffect(() => {
@@ -223,7 +234,7 @@
         e("div", { ref: tabsRef, className: "cats", role: "group", "aria-label": "분류" },
           TABS.map((name) => e("button", { key: name, type: "button", className: "cat" + (name === tab ? " cat--on" : ""), "aria-pressed": name === tab, onClick: () => onTab(name) }, name))
         ),
-        tab === RECOMMENDED ? e(Recommended, { todayArt, resumeArts, ownArts, progress, onTab, onLevel, onPick, onMake })
+        tab === RECOMMENDED ? e(Recommended, { todayArt, resumeArts, ownArts, progress, onTab, onLevel, onPick, onPickAny, onMake })
           : tab === OWN ? e(OwnCatalog, { artworks: ownArts, progress, onPick, onMake, onManage })
           : e(Catalog, { tab, level, progress, simple, onLevel, onPick })
       )

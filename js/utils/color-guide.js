@@ -1,10 +1,10 @@
 // "번호 따라 칠하기"의 색. 칸마다 몇 번 색인지 알려 준다.
-//   앱에 든 도안   미리 정해 둔 색 (assets/guides.json, 만드는 곳은 scripts/guides.html)
+//   앱에 든 도안   미리 정해 둔 색 (assets/guides/도안.json, 만드는 곳은 scripts/guides.html)
 //   내 사진 도안   올린 사진에서 그 칸 자리의 색
 // 돌려주는 것: { colors: [{ c, name }], numberOf } — numberOf[칸 번호] 는 1부터 세는 색 번호이고, 칠하지 않는 칸은 0이다.
 (function() {
-  const GUIDES_VERSION = "1";
-  const GUIDES_SRC = "assets/guides.json?v=" + GUIDES_VERSION;
+  // 색을 다시 정하면 올린다.
+  const GUIDES_VERSION = "3";
   const POINT_LENGTH = 4;
   // 사진의 색: 이보다 닮은 색은 하나로 보고, 가짓수는 이만큼을 넘기지 않는다.
   const PHOTO_COLORS = 12;
@@ -13,7 +13,6 @@
   const PHOTO_LIFT = 26;
   const PHOTO_VIVID = 1.3;
   const PAINT_STEPS = 30;
-  let guides = null;
 
   const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   const toHex = (color) => "#" + color.map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -24,15 +23,10 @@
     return Boolean(art.isLineArt && !art.isRetired && (!art.isOwn || art.photoSrc));
   }
 
-  function loadGuides() {
-    if (!guides) {
-      guides = fetch(GUIDES_SRC).then((response) => {
-        if (!response.ok) throw new Error("색 정보를 불러오지 못했습니다");
-        return response.json();
-      });
-      guides.catch(() => { guides = null; });
-    }
-    return guides;
+  async function fetchColors(art) {
+    const response = await fetch(`assets/guides/${art.id}.json?v=${GUIDES_VERSION}`);
+    if (!response.ok) throw new Error("색 정보를 불러오지 못했습니다");
+    return response.json();
   }
 
   // 적어 둔 점이 어느 칸에 들어 있는지 보고 번호를 잇는다. 브라우저마다 칸이 조금 다르게 나뉠 수 있어, 점이 없는 칸은 가장 가까운 점의 색을 쓴다.
@@ -119,17 +113,22 @@
     return context.getImageData(0, 0, canvas.width, canvas.height);
   }
 
-  // 정해 둔 색이 없으면 null
+  // 같은 도안을 여러 곳에서 부르므로 읽은 것은 기억해 둔다. 실패하면 다음에 다시 읽는다.
+  const sources = new Map();
+  function readSource(art) {
+    if (!sources.has(art.id)) {
+      const source = art.isOwn ? readPhoto(art.photoSrc) : fetchColors(art);
+      sources.set(art.id, source);
+      source.catch(() => sources.delete(art.id));
+    }
+    return sources.get(art.id);
+  }
+
+  // 번호 따라 칠할 수 없는 도안이면 null
   async function load(art) {
     if (!canGuide(art)) return null;
-    const page = await window.ArtworkAssets.loadPaintPage(art);
-    if (!page.guide) {
-      if (art.isOwn) page.guide = guideFromPhoto(page, await readPhoto(art.photoSrc));
-      else {
-        const packed = (await loadGuides())[art.id];
-        page.guide = packed ? readGuide(page, packed) : null;
-      }
-    }
+    const [page, source] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), readSource(art)]);
+    if (!page.guide) page.guide = art.isOwn ? guideFromPhoto(page, source) : readGuide(page, source);
     return page.guide;
   }
 
@@ -139,7 +138,7 @@
     const cells = [...page.cells].sort((a, b) => numberOf[a.label] - numberOf[b.label] || far(a) - far(b));
     const size = Math.ceil(cells.length / PAINT_STEPS);
     const fills = cells.flatMap((cell) => {
-      const point = window.PaintEngine.findInside(page, cell);
+      const point = window.PaintPage.findInside(page, cell);
       if (!point) return [];
       const fill = { ...point, color: colors[numberOf[cell.label] - 1].c, v: 3 };
       return [medium === "marker" ? fill : { ...fill, m: medium }];

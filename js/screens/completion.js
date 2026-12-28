@@ -18,7 +18,7 @@
     const [playKey, setPlayKey] = React.useState(() => calm || prefersCalm() ? 0 : 1);
     return e(Room, { as: "div", className: "screen completion", wall: window.ColorTools.findWall(art) },
       e("div", { className: "completion__art" },
-        e("div", { className: "print print--framed print--framing" }, e(ReplayPrint, { art, fills, playKey }))
+        e("div", { className: "print print--framed print--framing", "data-picture": art.id }, e(ReplayPrint, { art, fills, playKey }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, saved ? "갤러리에 담았어요" : "작품이 완성됐어요"),

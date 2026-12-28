@@ -50,7 +50,7 @@ function pineTree(page, x, y, s, flip = 1) {
 }
 
 export const folk = [
-  { title: "일월오봉도", set: "dancheong", level: "normal", draw(page) {
+  { title: "일월오봉도", set: "dancheong", level: "hard", draw(page) {
     sheet(page, (x, y) => ["waterDeep", "waterDeep", "skyDeep", "skyDeep", "sky", "sky", "foam", "cream", "cream"][Math.min(8, Math.floor((y + 10) / 66))]);
     range(9, (i) => line(page, curve([[-40, 40 + i * 62], [150, 14 + i * 62], [340, 54 + i * 62], [560, 20 + i * 62], [760, 52 + i * 62], [940, 26 + i * 62]], false, 14), 4));
     [[190, 190, 78], [706, 190, 78]].forEach(([x, y, r], i) => { page.tint("yellow"); body(page, circle(x, y, r * 1.22), { width: 4.2, weight: 0 }); page.tint(i ? "red" : "sand"); body(page, circle(x, y, r), { width: 5.4, weight: 4 }); if (i) return; page.tint("paper"); body(page, circle(x, y, r * 0.8), { width: 4, weight: 0 }); });
@@ -89,7 +89,7 @@ export const folk = [
     pineTree(page, 84, 985, 0.74, 1);
     pineTree(page, W - 84, 985, 0.74, -1);
   } },
-  { title: "연못과 잉어", set: "sea", level: "normal", draw(page) {
+  { title: "연못과 잉어", set: "sea", level: "hard", draw(page) {
     sheet(page, ["water", "sky", "skyDeep"]);
     // 잔잔한 물결
     range(20, (i) => line(page, curve(range(9, (k) => [-60 + k * 128, 30 + i * 64 + (k % 2 ? 13 : -13) * (i % 2 ? 1 : -1)]), false, 16), 4));
@@ -151,7 +151,7 @@ export const folk = [
     lotus(676, 1000, 190, ["rose", "pink"]);
     pad(400, 1170, 150, 1.4);
   } },
-  { title: "구름과 학", set: "forest", level: "normal", draw(page) {
+  { title: "구름과 학", set: "forest", level: "hard", draw(page) {
     sheet(page, "sage");
     // 고려청자의 무늬 짜임: 겹 동그라미 안의 학과 그 사이의 구름
     const crane = (x, y, s, flip, down) => {

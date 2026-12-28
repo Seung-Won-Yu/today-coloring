@@ -84,7 +84,7 @@ const stem = (page, points, width, tint = "leaf") => {
 };
 
 export const garden = [
-  { title: "모란 세 송이", set: "blossom", level: "normal", draw(page) {
+  { title: "모란 세 송이", set: "blossom", level: "hard", draw(page) {
     sheet(page, "cream");
     // 뒤쪽 잎부터 화면을 채운다.
     [[[448, 380], [60, 40], 150, 0.12], [[500, 330], [470, -40], 140, -0.1], [[560, 380], [880, 110], 170, 0.14], [[640, 480], [940, 420], 150, -0.2], [[250, 640], [-40, 470], 150, 0.16], [[600, 700], [930, 610], 150, 0.12],
@@ -96,7 +96,7 @@ export const garden = [
     peony(page, 210, 800, 216, { turn: 1.4, tints: ["cream", "peach", "cream", "peach", "coral"] });
     peony(page, 390, 390, 318, { turn: 0.1 });
   } },
-  { title: "고사리와 버섯", set: "forest", level: "normal", draw(page) {
+  { title: "고사리와 버섯", set: "forest", level: "hard", draw(page) {
     sheet(page, "mint");
     range(11, (i) => { page.tint(["mint", "foam", "mint", "foam", "mint", "cream", "foam", "cream", "yellow", "cream", "sun"][i]); page.shape(toPath(circle(470, 300, 860 - i * 72)), 4.2); });
     const frond = (from, to, bend, size, tint) => {
@@ -147,7 +147,7 @@ export const garden = [
     const random = createRandom(12);
     range(3, (row) => range(12, (i) => { page.tint(["leafLight", "leaf", "leafDark"][(row + i) % 3]); body(page, circle(i * 86 - 20 + row * 34, 1140 + row * 36, 50 + random() * 16), { width: 4.6, weight: 3 }); }));
   } },
-  { title: "달밤의 매화", set: "night", level: "easy", draw(page) {
+  { title: "달밤의 매화", set: "night", level: "normal", draw(page) {
     sheet(page, "navy");
     page.tint("cream");
     body(page, circle(560, 400, 330), { width: 5.6, weight: 4 });

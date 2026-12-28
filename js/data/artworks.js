@@ -14,7 +14,7 @@ var LINE_ART_SIZE = { width: 896, height: 1200 };
 
 var CATEGORY_ORDER = ['만다라', '무늬', '꽃과 식물', '동물과 자연', '풍경 여행', '일상 소품', '전통과 공예'];
 
-// difficulty 는 칸 수와 작은 칸 수를 더해 정했다. easy 48 이하, normal 170 이하, 나머지는 hard.
+// difficulty 는 칸 수로 정한다. easy 60칸까지, normal 200칸까지, 나머지는 hard. 선 도안은 시험이 확인한다 (tests/shell.test.mjs).
 // set 은 먼저 권하는 색 조합 (palette.js)
 
 var ARTWORK_META = {
@@ -31,10 +31,10 @@ var ARTWORK_META = {
   '11': { title: '장화 신은 아기 돼지', category: '동물과 자연', difficulty: 'easy', set: 'rain' },
   '12': { title: '창가의 축음기', category: '일상 소품', difficulty: 'normal', set: 'autumn' },
   '13': { title: '유칼립투스 코알라', category: '동물과 자연', difficulty: 'easy', set: 'forest', requiresVersionedSave: true },
-  '14': { title: '찻상의 다기', category: '일상 소품', difficulty: 'normal', set: 'rain' },
-  '15': { title: '달빛 장식', category: '전통과 공예', difficulty: 'normal', set: 'night' },
-  '16': { title: '왕관 장식', category: '전통과 공예', difficulty: 'normal', set: 'dancheong' },
-  '17': { title: '나무 탈 장식', category: '전통과 공예', difficulty: 'normal', set: 'dancheong' },
+  '14': { title: '찻상의 다기', category: '일상 소품', difficulty: 'easy', set: 'rain' },
+  '15': { title: '달빛 장식', category: '전통과 공예', difficulty: 'easy', set: 'night' },
+  '16': { title: '왕관 장식', category: '전통과 공예', difficulty: 'easy', set: 'dancheong' },
+  '17': { title: '나무 탈 장식', category: '전통과 공예', difficulty: 'easy', set: 'dancheong' },
   '18': { title: '감나무 열매', category: '꽃과 식물', difficulty: 'easy', set: 'autumn', requiresVersionedSave: true },
   '19': { title: '물 위의 연꽃', category: '꽃과 식물', difficulty: 'easy', set: 'blossom' },
   '20': { title: '대나무 아래 판다', category: '동물과 자연', difficulty: 'easy', set: 'forest' },
@@ -44,18 +44,18 @@ var ARTWORK_META = {
   '24': { title: '초원의 코끼리', category: '동물과 자연', difficulty: 'easy', set: 'forest' },
   '25': { title: '정원의 공작', category: '동물과 자연', difficulty: 'normal', set: 'tropic' },
   '26': { title: '대나무 숲 판다', category: '동물과 자연', difficulty: 'easy', set: 'forest' },
-  '27': { title: '장미 잎 장식', category: '꽃과 식물', difficulty: 'normal', set: 'blossom' },
-  '28': { title: '마당의 항아리', category: '전통과 공예', difficulty: 'normal', set: 'autumn' },
+  '27': { title: '장미 잎 장식', category: '꽃과 식물', difficulty: 'easy', set: 'blossom' },
+  '28': { title: '마당의 항아리', category: '전통과 공예', difficulty: 'easy', set: 'autumn' },
   '29': { title: '버섯 아래 아기 여우', category: '동물과 자연', difficulty: 'easy', set: 'autumn' },
-  '30': { title: '리본 꽃다발', category: '꽃과 식물', difficulty: 'hard', set: 'candy' },
-  '31': { title: '생일 케이크', category: '일상 소품', difficulty: 'normal', set: 'candy' },
+  '30': { title: '리본 꽃다발', category: '꽃과 식물', difficulty: 'normal', set: 'candy' },
+  '31': { title: '생일 케이크', category: '일상 소품', difficulty: 'easy', set: 'candy' },
   '32': { title: '정원의 토끼 친구들', category: '동물과 자연', difficulty: 'normal', set: 'blossom' },
-  '33': { title: '바닷속 친구들', category: '동물과 자연', difficulty: 'normal', set: 'tropic' },
+  '33': { title: '바닷속 친구들', category: '동물과 자연', difficulty: 'easy', set: 'tropic' },
   '34': { title: '소풍 곰 인형', category: '일상 소품', difficulty: 'normal', set: 'autumn' },
   '35': { title: '노을 열기구', category: '풍경 여행', difficulty: 'normal', set: 'sunset' },
   '36': { title: '해변의 돛단배', category: '풍경 여행', difficulty: 'easy', set: 'sea' },
   '37': { title: '사막의 선인장', category: '꽃과 식물', difficulty: 'normal', set: 'tropic' },
-  '38': { title: '가을 고슴도치', category: '동물과 자연', difficulty: 'normal', set: 'autumn' },
+  '38': { title: '가을 고슴도치', category: '동물과 자연', difficulty: 'easy', set: 'autumn' },
   '39': { title: '전통 놀이 소품', category: '전통과 공예', difficulty: 'normal', set: 'dancheong' },
   '40': { title: '겨울 눈사람', category: '풍경 여행', difficulty: 'normal', set: 'night' }
 };

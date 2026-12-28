@@ -2,6 +2,8 @@
 (function() {
   const e = React.createElement;
   const THUMB_WIDTH = 269;
+  const WARM_UP_DELAY = 60;
+  const WARM_UP_GAP = 20;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
   const COVERS_VERSION = "3";
   // 고른 번호의 칸을 알려 주는 빗금. gap·width 는 그림 픽셀, line·ground 는 진하기(0~255)
@@ -35,7 +37,7 @@
     const canvasRef = React.useRef(null);
     const markedRef = React.useRef(new Set());
     const [image] = React.useState(() => new ImageData(page.width, page.height));
-    const spots = React.useMemo(() => page.spots || (page.spots = window.PaintEngine.findSpots(page)), [page]);
+    const spots = React.useMemo(() => page.spots || (page.spots = window.PaintPage.findSpots(page)), [page]);
     const left = React.useMemo(() => {
       const painted = new Set(fills.map(({ x, y }) => page.labels[y * page.width + x]));
       return page.cells.filter((cell) => !painted.has(cell.label));
@@ -90,7 +92,8 @@
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
   // brush 는 { onFill, onRub, onMiss, isCalm }. 색칠 화면에서만 준다.
   // guide 는 { numberOf, number }. 번호 따라 칠할 때만 준다.
-  function CanvasArt({ art, fills, apiRef, brush, guide, onDraw }) {
+  // willPaint 는 곧 이 자리에서 칠해질 그림인지. 다 칠한 그림을 보여 주기만 할 때는 주지 않는다.
+  function CanvasArt({ art, fills, apiRef, brush, willPaint = Boolean(brush), guide, onDraw }) {
     const canvasRef = React.useRef(null);
     const maskRef = React.useRef(null);
     const linesRef = React.useRef(null);
@@ -150,6 +153,15 @@
       };
     }, [session]);
 
+    // 첫 칸에서 멈칫하지 않도록 종이 결과 명암을 조금씩 미리 준비해 둔다.
+    React.useEffect(() => {
+      if (!session || !willPaint) return undefined;
+      let timer = 0;
+      const prepare = () => { if (session.warmUp()) timer = window.setTimeout(prepare, WARM_UP_GAP); };
+      timer = window.setTimeout(prepare, WARM_UP_DELAY);
+      return () => window.clearTimeout(timer);
+    }, [session]);
+
     React.useEffect(() => () => { if (apiRef) apiRef.current = null; }, []);
 
     if (apiRef) {
@@ -158,7 +170,6 @@
         getProgress: session.getProgress,
         getRemainingCells: session.getRemainingCells,
         labelAt: session.labelAt,
-        warmUp: session.warmUp,
         sharpenLines: (view) => { if (linesRef.current) drawSharpLines(linesRef.current, session.page, view); },
         createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
         flashRemaining(color, allows) {

@@ -79,7 +79,7 @@ function ovalLeafSprig(page, points, count, length, half, opts = {}) {
 }
 
 export const plants = [
-  { title: "해바라기 가까이", set: "autumn", level: "hard", draw(page) {
+  { title: "해바라기 가까이", set: "autumn", level: "normal", draw(page) {
     page.tint(["sky", "foam", "skyDeep"]);
     page.shape(rect(0, 0, W, H), 1);
     leaf(page, 470, 900, 0.75, 460, 150, { veins: 4, tint: ["leaf", "leafDark"] });
@@ -142,7 +142,7 @@ export const plants = [
     monstera(page, 690, 1050, -1.0, 1.02, "pine", "leafLight");
     monstera(page, 448, 1190, UP, 1.28, "leafDark", "yellow");
   } },
-  { title: "연못의 연꽃", set: "rain", level: "hard", draw(page) {
+  { title: "연못의 연꽃", set: "rain", level: "normal", draw(page) {
     page.tint(["water", "skyDeep", "sky"]);
     page.shape(rect(0, 0, W, H), 1);
     for (let i = 0; i < 15; i++) {
@@ -169,7 +169,7 @@ export const plants = [
     lotus(240, 340, 0.62, ["paper", "cream"]);
     lotus(560, 1130, 0.6, ["lilac", "blush"]);
   } },
-  { title: "낙엽 줍기", set: "autumn", level: "hard", draw(page) {
+  { title: "낙엽 줍기", set: "autumn", level: "normal", draw(page) {
     const random = createRandom(77);
     const spots = scatter(random, { count: 40, minGap: 176, inset: -20 });
     page.tint(["cream", "sand", "peach", "sage"]);
@@ -208,7 +208,7 @@ export const plants = [
       }
     });
   } },
-  { title: "버섯 숲", set: "forest", level: "hard", draw(page) {
+  { title: "버섯 숲", set: "forest", level: "normal", draw(page) {
     page.tint("night");
     page.shape(rect(0, 0, W, H), 1);
     page.tint("dawn");
@@ -236,7 +236,7 @@ export const plants = [
     const random = createRandom(9);
     for (let i = 0; i < 24; i++) leaf(page, 10 + i * 38.5, 1215, UP + random.between(-0.42, 0.42), random.between(130, 220), 24, { width: 6, tint: ["leafDark", "leaf", "teal"][i % 3] });
   } },
-  { title: "튤립 정원", set: "candy", level: "hard", draw(page) {
+  { title: "튤립 정원", set: "candy", level: "normal", draw(page) {
     page.tint("sky");
     page.shape(rect(0, 0, W, H), 1);
     page.tint("yellow");
@@ -255,7 +255,7 @@ export const plants = [
       }
     });
   } },
-  { title: "창가의 선인장", set: "tropic", level: "hard", draw(page) {
+  { title: "창가의 선인장", set: "tropic", level: "normal", draw(page) {
     page.tint("cream");
     page.shape(rect(0, 0, W, H), 1);
     page.tint("wood");
@@ -298,7 +298,7 @@ export const plants = [
   { title: "들꽃 꽃병", set: "blossom", level: "hard", redrawn: true, draw(page) {
     page.tint(["peach", "cream"]);
     page.shape(rect(0, 0, W, H), 1);
-    for (let x = 0; x <= W; x += 128) page.line(`M${x} 0V960`, 5);
+    for (let x = 128; x < W; x += 128) page.line(`M${x} 0V960`, 5);
     page.tint(["tan", "wood"]);
     page.shape(rect(-10, 960, 916, 260), 7);
     page.line("M-10 1040H906", 6);

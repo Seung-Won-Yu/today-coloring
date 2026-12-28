@@ -4,26 +4,18 @@
   if (window.COLORING_SINGLE_REDIRECTING) return;
 
   const e = React.createElement;
-  const { BigButton, useWall } = window.UIComponents;
-  const { ArtworkImage, CanvasArt } = window.ArtworkView;
+  const { useToast, useWall } = window.UIComponents;
+  const { SingleIntro, SingleCompletion } = window.SingleScreens;
+  const { params, getHostContext, postHostMessage } = window.HostApp;
   const { ColoringScreen } = window;
   const { enterAppDisplay } = window.AppDisplay;
   const MODES = window.COLORING_MODES;
   const RECENT_KEY = window.AppStorage.storageKeys.singleRecent;
   const RECENT_LIMIT = 5;
   const VALID_DIFFICULTIES = ["easy", "normal", "hard"];
-  const params = new URLSearchParams(window.location.search);
 
   function getModeConfig() {
     return MODES[params.get("mode") || "alarm"] || MODES.alarm;
-  }
-
-  function getHostContext() {
-    return ["session_id", "content_id", "game_key"].reduce((context, key) => {
-      const value = params.get(key);
-      if (value) context[key] = value;
-      return context;
-    }, {});
   }
 
   function readRecentIds() {
@@ -58,64 +50,6 @@
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
-  function postHostMessage(type, payload) {
-    const message = JSON.stringify({ type, payload });
-    const bridge = window.ReactNativeWebView;
-    if (bridge && typeof bridge.postMessage === "function") {
-      bridge.postMessage(message);
-      return true;
-    }
-    if (window.parent && window.parent !== window && typeof window.parent.postMessage === "function") {
-      window.parent.postMessage(message, "*");
-      return true;
-    }
-    window.dispatchEvent(new CustomEvent("coloring:host-message", { detail: { type, payload } }));
-    return false;
-  }
-
-  function SingleIntro({ art, modeConfig, onStart }) {
-    return e("main", { className: "screen completion single-intro" },
-      e("div", { className: "completion__art" },
-        e("div", { className: "print" }, e(ArtworkImage, { art, sizes: "(min-width: 900px) 480px, 66vw", priority: true }))
-      ),
-      e("div", { className: "completion__copy" },
-        e("h1", { className: "completion__title" }, modeConfig.introTitle),
-        e("p", null, "오늘의 도안은 ", e("strong", null, art.title), "입니다. ", modeConfig.introText),
-        e("ol", { className: "single-steps" },
-          e("li", null, "원하는 색을 고르세요"),
-          e("li", null, "그림을 눌러 색칠하세요"),
-          e("li", null, "완성하면 저장하거나 돌아갈 수 있어요")
-        )
-      ),
-      e("div", { className: "completion__actions" },
-        e(BigButton, { className: "single-intro__start", onClick: onStart }, modeConfig.startLabel)
-      )
-    );
-  }
-
-  function SingleCompletion({ art, fills, saved, remainingSeconds, returning, onSave, onMore, onReturn, onTimerInteract }) {
-    const handlePointerDown = (event) => {
-      if (!event.target.closest("[data-immediate-return='true']")) onTimerInteract();
-    };
-    return e("main", { className: "screen completion single-completion", onPointerDownCapture: handlePointerDown },
-      e("div", { className: "completion__art" },
-        e("div", { className: "print print--framed print--framing" }, e(CanvasArt, { art, fills }))
-      ),
-      e("div", { className: "completion__copy" },
-        e("h1", { className: "completion__title" }, saved ? "작품을 저장했어요" : "작품이 완성됐어요"),
-        e("p", null, "완성한 그림을 확인하고 저장하거나 더 칠할 수 있어요.")
-      ),
-      e("div", { className: "completion__actions" },
-        e(BigButton, { className: "single-completion__primary", icon: "save", onClick: onSave, disabled: returning }, "핸드폰에 저장"),
-        e("div", { className: "completion__row" },
-          e(BigButton, { className: "single-completion__secondary", variant: "soft", onClick: onMore, disabled: returning }, "더 칠하기"),
-          e(BigButton, { className: "single-completion__secondary", variant: "soft", onClick: onReturn, disabled: returning, "data-immediate-return": "true" }, "지금 돌아가기")
-        ),
-        e("p", { className: "single-completion__timer" }, returning ? "" : remainingSeconds + "초 후 자동으로 세션이 종료됩니다")
-      )
-    );
-  }
-
   function SingleApp() {
     const modeConfig = React.useMemo(getModeConfig, []);
     const [art] = React.useState(() => chooseArtwork(modeConfig));
@@ -129,19 +63,12 @@
     const [remainingSeconds, setRemainingSeconds] = React.useState(autoReturnSeconds);
     const [autoReturnResetToken, setAutoReturnResetToken] = React.useState(0);
     const [returning, setReturning] = React.useState(false);
-    const [toast, setToast] = React.useState("");
+    const [toast, flash] = useToast();
     const appRef = React.useRef(null);
     useWall(appRef, [screen]);
     const sentRef = React.useRef(false);
     const startedAtRef = React.useRef(Date.now());
     const playStartedAtRef = React.useRef(null);
-
-    const toastTimerRef = React.useRef(null);
-    const flash = React.useCallback((message) => {
-      window.clearTimeout(toastTimerRef.current);
-      setToast(message);
-      toastTimerRef.current = window.setTimeout(() => setToast(""), 1800);
-    }, []);
 
     const sendSessionEnd = React.useCallback((reason, patch) => {
       if (sentRef.current) return;

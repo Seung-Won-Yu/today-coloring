@@ -168,7 +168,7 @@ export const endless = [
       if (points.length > 14) page.line(toPath(smooth(points, isClosed), isClosed), i % 3 ? 4 : 5.4);
     }));
   } },
-  { title: "깃털 마블링", set: "dancheong", level: "normal", draw(page) {
+  { title: "깃털 마블링", set: "dancheong", level: "easy", draw(page) {
     page.tint([0, 3, 4, 6, 1]);
     sheet(page);
     const bath = createBath();
@@ -256,7 +256,7 @@ export const endless = [
       }, { width: 6, weight: 3.4 });
     });
   } },
-  { title: "돌돌 말린 잎", set: "forest", level: "normal", draw(page) {
+  { title: "돌돌 말린 잎", set: "forest", level: "hard", draw(page) {
     sheet(page);
     // 가지런한 잎 무늬를 로그 나선으로 말아 넣는다. 안으로 갈수록 끝없이 작아진다.
     const arms = 9; const steps = 7;

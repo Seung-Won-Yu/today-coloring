@@ -71,7 +71,7 @@ export const animals = [
     page.tint("sun");
     [-1, 1].forEach((side) => [-1, 0, 1].forEach((k) => page.shape(rect(448 + side * 86 + k * 32 - 15, 944, 30, 72, 14), 6)));
   } },
-  { title: "나비의 날개", set: "sunset", level: "hard", draw(page) {
+  { title: "나비의 날개", set: "sunset", level: "normal", draw(page) {
     sheet(page, ["foam", "cream"]);
     [[60, 60], [836, 60], [60, 1140], [836, 1140]].forEach(([x, y]) => flower(page, x, y, 132, { petals: 10, layers: 2, heart: 0.26, seeds: true, tints: ["coral", "peach", "sun"] }));
     [[448, 70, 60], [448, 1130, 60]].forEach(([x, y, r]) => flower(page, x, y, r, { petals: 6, layers: 1, heart: 0.34, tints: ["lilac", "lilac", "yellow"] }));
@@ -98,7 +98,7 @@ export const animals = [
     });
     page.tint(["cocoa", "wood"]); page.inside("M448 500C486 500 488 560 480 620C492 760 474 900 448 960C422 900 404 760 416 620C408 560 410 500 448 500Z", () => [600, 650, 700, 750, 800, 850].forEach((y) => page.line(`M390 ${y}Q448 ${y + 20} 506 ${y}`, 6)));
   } },
-  { title: "느긋한 거북이", set: "forest", level: "hard", draw(page) {
+  { title: "느긋한 거북이", set: "forest", level: "normal", draw(page) {
     sheet(page, ["water", "skyDeep", "sky"]);
     for (let i = 0; i < 14; i++) page.line(smooth(Array.from({ length: 10 }, (_, k) => [-40 + k * 110, 50 + i * 90 + Math.sin(k * 1.2 + i * 1.7) * 18]), false), 5);
     const flipper = (a, len, half, x, y) => {
@@ -148,7 +148,7 @@ export const animals = [
     const r = 112;
     for (let row = 0; row < 6; row++) for (let c = -1; c < 6; c++) [1, 0.7, 0.4].forEach((k, i) => { page.tint(["waterDeep", "teal", "foam"][i]); page.shape(ellipse(c * r * 2 + (row % 2 ? r : 0), 1080 + row * 56, r * k), i ? 5 : 7); });
   } },
-  { title: "물고기 떼", set: "tropic", level: "hard", draw(page) {
+  { title: "물고기 떼", set: "tropic", level: "normal", draw(page) {
     sheet(page, "skyDeep");
     const weed = (x, h, way) => page.shape(smooth([[x - 22, 1230], [x - 22 + way * 26, 1230 - h * 0.35], [x - 18 - way * 20, 1230 - h * 0.7], [x + way * 16, 1230 - h], [x + 18 - way * 10, 1230 - h * 0.7], [x + 22 + way * 30, 1230 - h * 0.35], [x + 26, 1230]]), 6);
     [[60, 420, 1], [130, 300, -1], [210, 380, 1], [700, 330, -1], [780, 460, 1], [850, 300, -1]].forEach(([x, h, w], i) => { page.tint(["leaf", "teal", "leafDark"][i % 3]); weed(x, h, w); });
@@ -171,7 +171,7 @@ export const animals = [
     };
     for (let row = 0; row < 5; row++) for (let c = 0; c < 5; c++) feather(c * 298.7 + (row % 2 ? 0 : 149.3), 130 + row * 268, 1.5);
   } },
-  { title: "달팽이의 산책", set: "rain", level: "hard", draw(page) {
+  { title: "달팽이의 산책", set: "rain", level: "normal", draw(page) {
     sheet(page, "foam");
     [[90, 130, 0.9], [420, 60, 1.5], [800, 150, 2.2]].forEach(([x, y, a]) => leaf(page, x, y - 90, a, 260, 72, { veins: 3, tint: ["leaf", "leafLight"] }));
     for (let i = 0; i < 9; i++) { const x = 70 + (i * 197) % 830; const y = 330 + (i * 131) % 330; if (x > 190 && y > 380) continue; page.tint("skyDeep"); page.shape(`M${x} ${y - 34}C${x + 34} ${y + 6} ${x + 22} ${y + 34} ${x} ${y + 34}C${x - 22} ${y + 34} ${x - 34} ${y + 6} ${x} ${y - 34}Z`, 6); }
@@ -188,7 +188,7 @@ export const animals = [
     page.tint("leafLight"); page.shape("M-20 1010C200 990 420 1030 620 1004C760 990 840 1010 920 1000V1230H-20Z", 7);
     for (let i = 0; i < 9; i++) flower(page, 60 + i * 100, 1100 + (i % 2) * 40, 48, { petals: 5 + i % 3, layers: 1, heart: 0.34, width: 6, tints: [["pink", "pink", "sun"], ["paper", "paper", "sun"], ["purple", "purple", "yellow"]][i % 3] });
   } },
-  { title: "창가의 고양이", set: "sunset", level: "normal", draw(page) {
+  { title: "창가의 고양이", set: "sunset", level: "easy", draw(page) {
     sheet(page, "cream");
     page.tint("wood"); page.shape(rect(50, 40, 796, 860), 8);
     page.tint((x, y) => y > 690 ? "leaf" : y > 552 ? "sage" : "dusk"); page.shape(rect(84, 74, 728, 792), 6);

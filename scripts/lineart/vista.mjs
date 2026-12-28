@@ -155,7 +155,7 @@ export const vistas = [
     wave(790, 960, 0.92, -1);
     wave(330, 1100, 1.06);
   } },
-  { title: "다랭이논", set: "autumn", level: "hard", draw(page) {
+  { title: "다랭이논", set: "autumn", level: "normal", draw(page) {
     sheet(page, ["peach", "cream"]);
     range(30, (i) => page.line(poly([polar(448, 236, 60, i * TAU / 30), polar(448, 236, 900, i * TAU / 30)], false), 4));
     moon(page, 448, 236, 92, 1, ["yellow", "sun"]);
@@ -239,7 +239,7 @@ export const vistas = [
     const rows = [[470, 0.72, [120, 420, 730]], [620, 0.84, [-10, 300, 620, 930]], [790, 0.96, [150, 520, 880]], [980, 1.1, [-20, 380, 790]], [1200, 1.26, [170, 650]]];
     rows.forEach(([y, s, xs], row) => xs.forEach((x, i) => hanok(page, x, y, s, (row + i) % 3)));
   } },
-  { title: "자작나무 숲", set: "autumn", level: "normal", draw(page) {
+  { title: "자작나무 숲", set: "autumn", level: "hard", draw(page) {
     sheet(page, "sky");
     range(12, (i) => { page.tint(i < 6 ? ["sky", "foam"][i % 2] : ["cream", "peach"][i % 2]); page.shape(toPath(circle(470, 360, 900 - i * 72)), 4.2); });
     moon(page, 470, 360, 84, 0, ["cream", "sun"]);

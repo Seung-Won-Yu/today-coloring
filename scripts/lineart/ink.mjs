@@ -72,7 +72,7 @@ export function toPath(points, closed = true) {
   return d.replace(/l$/, "") + (closed ? "Z" : "");
 }
 
-export const isNear = (points, margin = 20) => points.some(([x, y]) => x > -margin && y > -margin && x < W + margin && y < H + margin);
+const isNear = (points, margin = 20) => points.some(([x, y]) => x > -margin && y > -margin && x < W + margin && y < H + margin);
 
 const normalAt = (points, i, closed) => {
   const n = points.length;

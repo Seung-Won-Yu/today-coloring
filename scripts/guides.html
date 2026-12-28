@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- "번호 따라 칠하기"의 색(assets/guides.json)과 목록에 거는 칠하다 만 표지(assets/images/covers)를 만든다.
+<!-- "번호 따라 칠하기"의 색(assets/guides)과 목록에 거는 칠하다 만 표지(assets/images/covers)를 만든다.
      도안이나 tones.mjs 의 색을 고쳤을 때 로컬 서버로 열고, 단추를 눌러 이 저장소의 assets 폴더를 고르면 그 안에 저장된다. -->
 <html lang="ko">
 <meta charset="utf-8">
@@ -12,6 +12,7 @@
 <script src="../js/data/lineart.js"></script>
 <script src="../js/data/artworks.js"></script>
 <script src="../js/utils/texture.js"></script>
+<script src="../js/utils/paint-page.js"></script>
 <script src="../js/utils/paint.js"></script>
 <script src="../js/utils/assets.js"></script>
 <script type="module">
@@ -47,7 +48,7 @@
     const page = await ArtworkAssets.loadPaintPage({ ...art, src: "../" + art.src });
     const set = COLOR_SETS.find(({ id }) => id === item.set).colors;
     const picks = chooseColors(page, { ...await drawTinted(item), set, isRadial: item.category === "만다라" });
-    const points = page.cells.map((cell) => PaintEngine.findInside(page, cell));
+    const points = page.cells.map((cell) => PaintPage.findInside(page, cell));
     return { page, picks, points, guide: packGuide(picks, points) };
   }
 
@@ -97,16 +98,12 @@
 
   // 만든 파일을 하나씩 write(경로, 내용) 로 넘긴다. 경로는 assets 폴더 안에서의 자리다.
   async function makeFiles(write, items = ITEMS) {
-    const guides = {};
     for (const item of items) {
       const made = await makeGuide(item);
-      guides[item.id] = made.guide;
+      await write("guides/" + item.id + ".json", new Blob([JSON.stringify(made.guide) + "\n"], { type: "application/json" }));
       const cover = await new Promise((resolve) => drawCover(item, made).toBlob(resolve, "image/webp", COVER_QUALITY));
       await write("images/covers/" + item.id + ".webp", cover);
     }
-    // 도안 하나가 한 줄이 되게 적어, 바뀐 도안만 차이로 보이게 한다.
-    const lines = Object.entries(guides).map(([id, guide]) => JSON.stringify(id) + ":" + JSON.stringify(guide));
-    await write("guides.json", new Blob(["{\n" + lines.join(",\n") + "\n}\n"], { type: "application/json" }));
   }
 
   async function saveInto(root, path, blob) {
@@ -125,10 +122,10 @@
     let count = 0;
     await makeFiles(async (path, blob) => {
       await saveInto(root, path, blob);
-      state.textContent = `${++count} / ${ITEMS.length + 1}`;
+      state.textContent = `${++count} / ${ITEMS.length * 2}`;
       if (blob.type === "image/webp") document.getElementById("shelf").append(Object.assign(new Image(), { src: URL.createObjectURL(blob), alt: path }));
     });
-    state.textContent = "모두 저장했어요. canvas-art.js 의 COVERS_VERSION 을 올려 주세요.";
+    state.textContent = "모두 저장했어요. canvas-art.js 의 COVERS_VERSION 과 color-guide.js 의 GUIDES_VERSION 을 올려 주세요.";
   });
 
   window.GuideTool = { ITEMS, makeGuide, paintAll, createCanvas, makeFiles };

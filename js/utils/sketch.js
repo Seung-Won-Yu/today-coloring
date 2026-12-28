@@ -4,7 +4,7 @@
 //          눈매나 머리카락처럼 칸으로 나눌 수 없는 곳은 결을 따라 흐르는 가는 선으로 얹는다.
 //   선 그림 종이의 그늘을 걷어 내고 선만 또렷하게 남긴다.
 //
-// 결과는 흰 바탕에 검은 선만 있는 그림이고, 칸은 PaintEngine.readLineArt 가 다시 읽는다.
+// 결과는 흰 바탕에 검은 선만 있는 그림이고, 칸은 PaintPage.readLineArt 가 다시 읽는다.
 (function(root) {
   // 사진을 단순하게 만드는 정도: 나타낼 색 수, 남길 칸 수, 가장 작은 칸, 붓의 폭, 경계를 둥글리는 폭
   const PHOTO_STEPS = {
@@ -711,7 +711,7 @@
 
   function closeGaps(ink, width, height) {
     const open = Uint8Array.from(ink, (value) => value < 0.5 ? 1 : 0);
-    const depth = root.PaintEngine.measureOpenness(open, width, height);
+    const depth = root.PaintPage.measureOpenness(open, width, height);
     // 벽에서 먼 자리부터 차례로 채우며, 따로 자라던 두 자리가 만나는 곳을 살핀다.
     const LEVELS = 4;
     const levelOf = (pos) => Math.min(4095, Math.round(depth[pos] * LEVELS));
@@ -815,12 +815,12 @@
 // 워커로 열렸을 때: 부탁받은 그림을 바꾸고, 칠할 칸이 몇 개인지까지 세어 돌려준다.
 if (typeof window === "undefined" && typeof importScripts === "function") {
   self.window = self;
-  importScripts("paint.js" + self.location.search);
+  importScripts("paint-page.js" + self.location.search);
   self.onmessage = ({ data }) => {
     try {
       const kind = data.kind || (self.Sketch.looksLikeLines(data.rgba, data.width, data.height) ? "lines" : "photo");
       const { rgba, colors } = self.Sketch.draw({ ...data, kind });
-      const cells = self.PaintEngine.createPaintPage(self.PaintEngine.readOwnArt(rgba, data.width, data.height)).cells.length;
+      const cells = self.PaintPage.createPaintPage(self.PaintPage.readOwnArt(rgba, data.width, data.height)).cells.length;
       self.postMessage({ id: data.id, kind, rgba, colors, cells }, [rgba.buffer]);
     } catch (error) {
       self.postMessage({ id: data.id, error: String(error) });

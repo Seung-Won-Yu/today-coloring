@@ -1,8 +1,9 @@
 // 배포 파일이 서로 맞는지: 버전, 오프라인 목록, 참조하는 파일의 존재
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { render, renderList } from "../scripts/lineart/build.mjs";
+import { listChars } from "../scripts/font-chars.mjs";
 import { ITEMS } from "../scripts/lineart/items.mjs";
 import { listShellFiles, stamp } from "../scripts/stamp.mjs";
 import { loadScripts, plain } from "./helpers.mjs";
@@ -102,10 +103,12 @@ test("벽 색마다 그 위의 흰 글자가 또렷하다 (명도 대비 7 이�
   assert.deepEqual(walls.filter(({ wall }) => !/^#[0-9A-F]{6}$/.test(wall) || 1.05 / (luminance(wall) + 0.05) < 7), []);
 });
 
+const readGuides = () => Object.fromEntries(ITEMS.map(({ id }) => [id, JSON.parse(read(`assets/guides/${id}.json`))]));
+
 test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다 (다르면 scripts/guides.html)", () => {
-  const guides = JSON.parse(read("assets/guides.json"));
+  const guides = readGuides();
   const { width, height } = plain(loadScripts(["js/data/artworks.js"]).LINE_ART_SIZE);
-  assert.deepEqual(Object.keys(guides), ITEMS.map((item) => item.id));
+  assert.deepEqual(readdirSync(new URL("../assets/guides", import.meta.url)).sort(), ITEMS.map((item) => item.id + ".json").sort());
   Object.entries(guides).forEach(([id, colors]) => {
     assert.ok(colors.length >= 4 && colors.length <= 16, id);
     assert.equal(new Set(colors.map(([color]) => color)).size, colors.length, id);
@@ -114,6 +117,18 @@ test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다
       for (let at = 0; at < points.length; at += 4) assert.ok(parseInt(points.slice(at, at + 2), 36) < width && parseInt(points.slice(at + 2, at + 4), 36) < height, id);
     });
   });
+});
+
+test("선 도안의 난이도가 칸 수와 맞는다 (60칸까지 쉬움, 200칸까지 보통)", () => {
+  const guides = readGuides();
+  const countCells = (id) => guides[id].reduce((sum, [, , points]) => sum + points.length / 4, 0);
+  const levelOf = (cells) => cells <= 60 ? "easy" : cells <= 200 ? "normal" : "hard";
+  assert.deepEqual(ITEMS.filter((item) => item.difficulty !== levelOf(countCells(item.id))).map((item) => `${item.title} ${countCells(item.id)}칸`), []);
+});
+
+test("화면에 나오는 글자가 글꼴에 모두 들어 있다 (빠졌으면 scripts/font.py)", () => {
+  const packed = new Set(read("assets/fonts/chars.txt"));
+  assert.deepEqual([...listChars()].filter((char) => !packed.has(char)), []);
 });
 
 test("선 도안마다 목록에 거는 표지가 있다 (없으면 scripts/guides.html)", () => {
@@ -125,7 +140,7 @@ test("첫 화면에 거는 도안이 모두 있고, 사진 견본도 있다", ()
   const books = plain(app.ART_BOOKS);
   assert.ok(books.length > 0);
   assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !app.findArtwork(id)), []);
+  assert.deepEqual(plain(app.QUICK_ARTS).filter((id) => app.findArtwork(id)?.difficulty !== "easy"), []);
   const readList = (name) => JSON.parse(read("js/screens/home.js").match(new RegExp(name + " = (\\[[^\\]]+\\])"))[1]);
-  assert.deepEqual(readList("LIGHT_ARTS").filter((id) => !app.findArtwork(id)), []);
   assert.deepEqual(readList("MAKER_SAMPLES").filter((id) => !exists(`assets/images/covers/${id}.webp`)), []);
 });

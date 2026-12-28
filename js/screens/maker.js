@@ -56,8 +56,8 @@
     return canvas;
   }
 
-  // 바꾸는 계산(sketch.js)은 이 화면에서만 쓰므로 여기서 불러온다. 주소의 버전은 index.html 이 가지고 있다.
-  const SKETCH_SRC = document.querySelector("link[href*='utils/sketch.js']").href;
+  // 바꾸는 계산(sketch.js)은 이 화면에서만 쓰므로 여기서 불러온다. 주소는 index.html 에 적혀 있다.
+  const SKETCH_SRC = document.getElementById("late-files").content.querySelector("script[src*='utils/sketch.js']").getAttribute("src");
   let sketchLoading = null;
   function loadSketch() {
     if (!sketchLoading) {
@@ -82,13 +82,13 @@
     let worker = null;
     let count = 0;
     const convertHere = async (request) => {
-      const { PaintEngine } = window;
+      const { PaintPage } = window;
       const Sketch = await loadSketch();
       // 화면에 '바꾸는 중'이 먼저 보이게 한다.
       await new Promise((resolve) => window.setTimeout(resolve, 30));
       const kind = request.kind || (Sketch.looksLikeLines(request.rgba, request.width, request.height) ? "lines" : "photo");
       const { rgba, colors } = Sketch.draw({ ...request, kind });
-      return { kind, rgba, colors, cells: PaintEngine.createPaintPage(PaintEngine.readOwnArt(rgba, request.width, request.height)).cells.length };
+      return { kind, rgba, colors, cells: PaintPage.createPaintPage(PaintPage.readOwnArt(rgba, request.width, request.height)).cells.length };
     };
     const giveUp = () => {
       worker = null;

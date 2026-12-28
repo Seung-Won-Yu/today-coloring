@@ -6,7 +6,8 @@
   const { ConfirmDialog } = window.Dialogs;
   const { MediumSwitch, ModeSwitch, ToolTray, NumberTray, ColorBook, ColorSheet, findSet, listSets } = window.ColorTools;
   const { usePanZoom } = window.PanZoom;
-  const { ColorGuide, Feel, MethodDialog } = window;
+  const { useNumbers } = window.Numbers;
+  const { Feel, MethodDialog } = window;
 
   const ZOOM_SCALE = 2.2;
   const FOCUS_CELL_SIZE = 72;
@@ -14,8 +15,6 @@
   const TOUR_LIMIT = 12;
   const REMAINING_COLOR = "#F2A33A";
   const FIRST_COLOR_INDEX = 2;
-  // 한 번호를 다 칠한 뒤 다음 번호로 넘어가기까지. 마지막 칸이 번지는 모습을 보고 넘어간다.
-  const NEXT_NUMBER_DELAY = 520;
   // 칠한 기록의 v (paint.js). 명암은 새로 시작한 그림에만 넣어, 예전에 칠하던 그림의 느낌이 중간에 바뀌지 않게 한다.
   const LOOKS = { flat: 2, shaded: 3 };
 
@@ -45,17 +44,27 @@
     );
   }
 
-  // 도안에 정해 둔 색을 읽는다. undefined 는 읽는 중, null 은 없음
-  function useColorGuide(art, isWanted) {
-    const canGuide = isWanted && ColorGuide.canGuide(art);
-    const [guide, setGuide] = React.useState(canGuide ? undefined : null);
-    React.useEffect(() => {
-      if (!canGuide) return;
-      let cancelled = false;
-      ColorGuide.load(art).catch(() => null).then((loaded) => { if (!cancelled) setGuide(loaded); });
-      return () => { cancelled = true; };
-    }, [art, canGuide]);
-    return guide;
+  // 남은 칸 찾기. 많이 남았으면 전체를 반짝이고, 적게 남았으면 한 칸씩 찾아가 확대한다.
+  function useRemainingTour({ apiRef, boxRef, allows, focus, measure }) {
+    const lastRef = React.useRef(-1);
+    return () => {
+      const cells = apiRef.current.getRemainingCells(allows);
+      if (cells.length === 0) return;
+      apiRef.current.flashRemaining(REMAINING_COLOR, allows);
+      if (cells.length > TOUR_LIMIT) {
+        focus();
+        return;
+      }
+      // 방금 보여 준 칸 다음부터 차례로 돈다. 그 사이 칠한 칸은 목록에서 빠져 있다.
+      const position = cells.findIndex((cell) => cell.label === lastRef.current);
+      const cell = cells[(position + 1) % cells.length];
+      lastRef.current = cell.label;
+      const { box } = measure();
+      const { width, height } = boxRef.current.querySelector("canvas");
+      const shown = Math.max((cell.maxX - cell.minX) / width * box.width, (cell.maxY - cell.minY) / height * box.height);
+      const scale = shown >= FOCUS_CELL_SIZE ? 1 : FOCUS_CELL_SIZE / Math.max(1, shown);
+      focus({ x: (cell.minX + cell.maxX) / 2 / width, y: (cell.minY + cell.maxY) / 2 / height }, scale);
+    };
   }
 
   // paint     { fills, undoDepth }. 칠한 순서대로 쌓이고, 되돌리기는 마지막 하나를 뺀다.
@@ -70,7 +79,6 @@
     const boxRef = React.useRef(null);
     const ownApiRef = React.useRef(null);
     const apiRef = artApiRef || ownApiRef;
-    const tourRef = React.useRef(-1);
     const paintRef = React.useRef(paint);
     const [first] = React.useState(() => chooseFirstColors(art, paint.fills));
     const [setId, setSetId] = React.useState(first.setId);
@@ -89,41 +97,12 @@
     const activeMedium = simple ? "marker" : medium;
     paintRef.current = paint;
 
-    const guide = useColorGuide(art, Boolean(onGuided));
-    const isGuided = Boolean(guide) && guided === true;
-    const [number, setNumber] = React.useState(1);
-    // left[번호] 는 남은 칸 수
     const [remaining, setRemaining] = React.useState([]);
-    const left = React.useMemo(() => {
-      if (!guide) return [];
-      const counts = Array(guide.colors.length + 1).fill(0);
-      remaining.forEach((cell) => { counts[guide.numberOf[cell.label]] += 1; });
-      return counts;
-    }, [guide, remaining]);
-    const allows = isGuided ? (label) => guide.numberOf[label] === number : undefined;
+    const numbers = useNumbers({ art, isWanted: Boolean(onGuided), guided, remaining });
+    const { guide, isGuided, number, left } = numbers;
+    const allows = numbers.allowsOnly(number);
     const color = isGuided ? guide.colors[number - 1].c : selected;
     const look = shaded && (fills.length === 0 || fills.some((fill) => fill.v >= LOOKS.shaded)) ? LOOKS.shaded : LOOKS.flat;
-    const findNext = (from) => [...left.keys()].slice(1).sort((a, b) => (a <= from) - (b <= from) || a - b).find((other) => left[other] > 0);
-
-    // 칠하다 만 그림을 열면 아직 남은 첫 번호부터 시작한다.
-    const [isPlaced, setIsPlaced] = React.useState(false);
-    React.useEffect(() => {
-      if (!isGuided || isPlaced || !left.some(Boolean)) return;
-      setIsPlaced(true);
-      setNumber(findNext(0));
-    }, [isGuided, left]);
-    // 칠해서 끝난 번호만 넘긴다. 다 칠한 번호를 일부러 골랐을 때는 그대로 둔다.
-    const hasFilledRef = React.useRef(false);
-    React.useEffect(() => {
-      if (!isGuided || !hasFilledRef.current || left[number] !== 0) return;
-      const next = findNext(number);
-      if (!next) return;
-      const timer = window.setTimeout(() => {
-        hasFilledRef.current = false;
-        setNumber(next);
-      }, NEXT_NUMBER_DELAY);
-      return () => window.clearTimeout(timer);
-    }, [isGuided, left, number]);
 
     const change = (next) => {
       paintRef.current = next;
@@ -132,23 +111,22 @@
     // 한 번에 여러 칸을 이어 칠하면 화면이 다시 그려지기 전에 다음 칸이 들어온다.
     const addFill = (fill) => {
       const current = paintRef.current;
-      hasFilledRef.current = true;
+      numbers.noteFill();
       change({ fills: [...current.fills, fill], undoDepth: current.undoDepth + 1 });
       if (sound) Feel.fill(isGuided ? number % set.colors.length : set.colors.findIndex((item) => item.c === fill.color));
     };
     const selectNumber = (next) => {
-      hasFilledRef.current = false;
-      setNumber(next);
+      numbers.pick(next);
       if (sound) Feel.note(next % set.colors.length);
     };
     // 다른 번호의 칸을 살짝 누르면 그 번호를 집는다.
     // 쉬운 색칠이거나 지금 번호를 이미 다 칠했으면, 누른 칸을 바로 제 색으로 칠한다.
     const pickNumberAt = (point) => {
-      const next = isGuided ? guide.numberOf[apiRef.current.labelAt(Math.floor(point.x), Math.floor(point.y))] : 0;
+      const next = numbers.numberAt(apiRef.current.labelAt(Math.floor(point.x), Math.floor(point.y)));
       if (!next || next === number) return;
       selectNumber(next);
       if (!simple && left[number] > 0) return;
-      apiRef.current.getBrush().tap(point, { color: guide.colors[next - 1].c, medium: activeMedium, look, allows: (label) => guide.numberOf[label] === next });
+      apiRef.current.getBrush().tap(point, { color: guide.colors[next - 1].c, medium: activeMedium, look, allows: numbers.allowsOnly(next) });
     };
     const selectColor = (color) => {
       setSelected(color);
@@ -187,44 +165,15 @@
       leftRef.current = next.left;
     };
 
-    const isReady = Boolean(progress);
-    // 첫 획에서 멈칫하지 않도록 종이 결과 명암을 미리 준비해 둔다.
-    React.useEffect(() => {
-      if (!isReady) return;
-      let timer = 0;
-      const prepare = () => { if (apiRef.current && apiRef.current.warmUp()) timer = window.setTimeout(prepare, 20); };
-      timer = window.setTimeout(prepare, 60);
-      return () => window.clearTimeout(timer);
-    }, [isReady]);
-
-    const findRemaining = () => {
-      const cells = apiRef.current.getRemainingCells(allows);
-      if (cells.length === 0) return;
-      apiRef.current.flashRemaining(REMAINING_COLOR, allows);
-      if (cells.length > TOUR_LIMIT) {
-        focus();
-        return;
-      }
-      // 방금 보여 준 칸 다음부터 차례로 돈다. 그 사이 칠한 칸은 목록에서 빠져 있다.
-      const position = cells.findIndex((cell) => cell.label === tourRef.current);
-      const cell = cells[(position + 1) % cells.length];
-      tourRef.current = cell.label;
-      const { box } = measure();
-      const { width, height } = boxRef.current.querySelector("canvas");
-      const shown = Math.max((cell.maxX - cell.minX) / width * box.width, (cell.maxY - cell.minY) / height * box.height);
-      const scale = shown >= FOCUS_CELL_SIZE ? 1 : FOCUS_CELL_SIZE / Math.max(1, shown);
-      focus({ x: (cell.minX + cell.maxX) / 2 / width, y: (cell.minY + cell.maxY) / 2 / height }, scale);
-    };
+    const findRemaining = useRemainingTour({ apiRef, boxRef, allows, focus, measure });
 
     const undo = () => {
       const last = fills[fills.length - 1];
-      hasFilledRef.current = false;
-      if (isGuided) setNumber(guide.numberOf[apiRef.current.labelAt(last.x, last.y)] || number);
+      numbers.pick(numbers.numberAt(apiRef.current.labelAt(last.x, last.y)) || number);
       change({ fills: fills.slice(0, -1), undoDepth: undoDepth - 1 });
     };
     const reset = () => {
-      hasFilledRef.current = false;
-      if (isGuided) setNumber(1);
+      numbers.pick(1);
       change({ fills: [], undoDepth: 0 });
       setResetConfirmOpen(false);
     };
@@ -232,8 +181,8 @@
     const isDone = Boolean(progress) && progress.left === 0;
     const book = { sets, setId, selected, onSet: selectSet, onSelect: selectColor };
     const leftCount = isGuided ? left[number] : progress ? progress.left : 0;
-    // 색 정보를 읽는 잠깐 동안 다른 통이 보였다 바뀌지 않게 자리만 비워 둔다.
-    const isWaiting = guide === undefined && guided === true;
+    // 색 정보를 읽는 동안 다른 통이 보였다 바뀌지 않게 자리만 비워 둔다.
+    const { isWaiting } = numbers;
     const [isMethodClosed, setIsMethodClosed] = React.useState(false);
     const asksMethod = Boolean(guide) && guided === null && fills.length === 0 && !isMethodClosed;
     return e("div", { className: "screen color color--" + layout + (simple ? " color--simple" : "") },
@@ -249,7 +198,7 @@
       ),
       e("div", { className: "colorbody" },
         e("div", { className: "canvaswrap" + (isZoomed ? " is-zoomed" : "") + (isMoving ? " is-moving" : ""), ref: areaRef },
-          e("div", { className: "canvasinner" + (justDone ? " canvasinner--done" : ""), ref: boxRef, style: { "--aspect": aspect } },
+          e("div", { className: "canvasinner" + (justDone ? " canvasinner--done" : ""), ref: boxRef, "data-picture": isZoomed ? undefined : art.id, style: { "--aspect": aspect } },
             e(CanvasArt, {
               art,
               fills,
@@ -277,7 +226,7 @@
             )
           ),
           isWaiting ? e("div", { className: "tray" })
-            : isGuided ? e(NumberTray, { colors: guide.colors, number, isPlaced, left, medium: activeMedium, onSelect: selectNumber })
+            : isGuided ? e(NumberTray, { colors: guide.colors, number, isPlaced: numbers.isPlaced, left, medium: activeMedium, onSelect: selectNumber })
             : e(ToolTray, { sets, setId, selected, medium: activeMedium, onSelect: selectColor }),
           e("div", { className: "deck__bottom" },
             e("div", { className: "deck__mode" },

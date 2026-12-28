@@ -49,8 +49,7 @@
 .shelf__track::-webkit-scrollbar { display:none; }
 .shelf__track > * { scroll-snap-align:start; }
 
-.home-all { padding:40px var(--gutter); }
-.home-all .bigbtn { width:100%; }
+.home-all { display:grid; gap:10px; padding:40px var(--gutter); }
 
 /* 배경이 그려진 도안을 모은 자리 */
 .scenes { padding-top:18px; border-top:1px solid var(--line); }
@@ -152,8 +151,8 @@
   .featured__starts .bigbtn { padding-inline:28px; }
   .featured__tools { grid-template-columns:repeat(auto-fit, minmax(42px, 1fr)); grid-template-rows:92px; }
   .featured__tools .tool svg { width:44px; height:114px; }
-  .home-all { text-align:center; }
-  .home-all .bigbtn { width:auto; padding-inline:40px; }
+  .home-all { grid-auto-flow:column; justify-content:center; gap:12px; }
+  .home-all .bigbtn { padding-inline:40px; }
   /* 갤러리에서 가장 최근 작품을 건 방 */
   .featured--work .featured__copy { padding-block:32px; }
 }

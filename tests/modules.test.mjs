@@ -1,0 +1,39 @@
+// 파일끼리 주고받는 이름이 맞는지. 빌드가 없어서, 이름이 틀리면 화면을 열기 전에는 알 수 없다.
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import test from "node:test";
+import { read, ROOT } from "./helpers.mjs";
+
+const files = readdirSync(ROOT + "/js", { recursive: true }).map((file) => "js/" + file.replaceAll("\\", "/"))
+  .filter((file) => file.endsWith(".js") && !file.includes("/vendor/"));
+const sources = files.map((file) => ({ file, code: read(file).replace(/^\s*\/\/.*$/gm, "") }));
+const splitNames = (list) => list.split(",").map((item) => item.trim().split(":")[0].trim()).filter((name) => /^\w+$/.test(name));
+
+// window.이름 = { 하나, 둘 }
+const modules = new Map();
+sources.forEach(({ file, code }) => {
+  for (const [, name, list] of code.matchAll(/(?:window|root)\.([A-Z]\w+) = \{((?:[^{}]|\{[^{}]*\})*)\};/g)) {
+    modules.set(name, { file, names: splitNames(list.replace(/\([^()]*\([^()]*\)[^()]*\)|\([^()]*\)/g, "")) });
+  }
+});
+
+// window.이름.하나 와 const { 하나, 둘 } = window.이름
+const uses = sources.flatMap(({ file, code }) => [
+  ...Array.from(code.matchAll(/(?:window|self|root)\.([A-Z]\w+)\.(\w+)/g), ([, name, member]) => ({ file, name, member })),
+  ...Array.from(code.matchAll(/\{([^{}]*)\} = (?:window|self|root)\.([A-Z]\w+)\b(?!\.)/g), ([, list, name]) => splitNames(list).map((member) => ({ file, name, member }))).flat()
+]).filter(({ name }) => modules.has(name));
+
+test("다른 파일에서 부르는 이름이 모두 있다", () => {
+  assert.ok(modules.size > 15 && uses.length > 80, `모듈 ${modules.size}개, 부르는 곳 ${uses.length}군데`);
+  assert.deepEqual(uses.filter(({ name, member }) => !modules.get(name).names.includes(member)).map(({ file, name, member }) => `${file}: ${name}.${member}`), []);
+});
+
+test("내보내는 파일이 부르는 파일보다 먼저 불린다", () => {
+  ["index.html", "single.html"].forEach((page) => {
+    const order = Array.from(read(page).matchAll(/<script src="([^"?]+)/g), (match) => match[1]);
+    // 파일을 읽는 순간 꺼내 쓰는 것만 순서가 중요하다. 함수 안에서 부르는 것은 나중 일이다.
+    const early = sources.flatMap(({ file, code }) => Array.from(code.matchAll(/^  const \{[^{}]*\} = window\.([A-Z]\w+);/gm), ([, name]) => ({ file, from: modules.get(name)?.file })));
+    const wrong = early.filter(({ file, from }) => from && order.includes(file) && order.includes(from) && order.indexOf(from) > order.indexOf(file));
+    assert.deepEqual(wrong, [], page);
+  });
+});

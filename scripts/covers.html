@@ -10,6 +10,7 @@
 <script src="../js/data/palette.js"></script>
 <script src="../js/data/artworks.js"></script>
 <script src="../js/utils/texture.js"></script>
+<script src="../js/utils/paint-page.js"></script>
 <script src="../js/utils/paint.js"></script>
 <script src="../js/utils/sketch.js"></script>
 <script src="../js/utils/color-guide.js"></script>
@@ -153,7 +154,7 @@
     const { width, height } = LINE_ART_SIZE;
     const photo = createCanvas(width, height, (context) => drawLake(context, width, height)).getContext("2d").getImageData(0, 0, width, height);
     const { rgba } = Sketch.draw({ rgba: photo.data, width, height, kind: "photo", detail: "medium" });
-    const page = PaintEngine.createPaintPage(PaintEngine.readOwnArt(rgba, width, height));
+    const page = PaintPage.createPaintPage(PaintPage.readOwnArt(rgba, width, height));
     const session = PaintEngine.createPaintSession(page);
     session.applyFills(ColorGuide.paintAll(page, ColorGuide.guideFromPhoto(page, photo), "pencil").flat());
     show("photo-painted", createCanvas(width, height, (context) => context.putImageData(new ImageData(session.pixels, width, height), 0, 0)));
