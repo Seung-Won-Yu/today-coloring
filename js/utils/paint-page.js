@@ -200,6 +200,73 @@
     return { width, height, base, lineAlpha, labels, regions, cells: regions.filter((region) => region && region.size >= MIN_CELL_PIXELS) };
   }
 
+  // 칸과 칸 사이의 윤곽선을 지우고 두 칸을 맞붙인다. 한 칸 안에 그은 선(수염, 잎맥)과 까맣게 칠한 자리(눈동자)는 남긴다.
+  // 칸의 번호와 자리는 그대로라 같은 기록으로 칠할 수 있다.
+  const LINE_REACH = 7;
+  // 윤곽선을 지우고 남은 토막. 이만큼 길게 이어졌거나(LONG) 점처럼 도톰할 때만(DOT) 그림의 일부로 보고 남긴다.
+  const LONG = 240;
+  const DOT = { size: 40, depth: 3 };
+  function removeLines({ width, height, base, lineAlpha, labels }) {
+    const joined = Uint16Array.from(labels);
+    const next = { base: Uint8ClampedArray.from(base), lineAlpha: Uint8Array.from(lineAlpha) };
+    const isNear = (pos, to) => to >= 0 && to < joined.length && Math.abs(to % width - pos % width) <= 1;
+    const steps = [1, -1, width, -width];
+    let edge = [];
+    for (let pos = 0; pos < joined.length; pos++) if (joined[pos] && steps.some((step) => isNear(pos, pos + step) && !joined[pos + step])) edge.push(pos);
+    for (let far = 0; far < LINE_REACH && edge.length > 0; far++) {
+      const fresh = [];
+      edge.forEach((pos) => steps.forEach((step) => {
+        const to = pos + step;
+        if (!isNear(pos, to) || joined[to]) return;
+        joined[to] = joined[pos];
+        fresh.push(to);
+      }));
+      edge = fresh;
+    }
+    const isBetween = (pos) => {
+      const x = pos % width;
+      const y = (pos - x) / width;
+      for (const reach of [2, 4, LINE_REACH]) {
+        let first = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
+          const px = x + Math.round(dx * reach);
+          const py = y + Math.round(dy * reach);
+          // 종이 끝에 닿은 선은 테두리다.
+          if (px < 0 || py < 0 || px >= width || py >= height) return true;
+          const label = joined[py * width + px];
+          if (label && first && label !== first) return true;
+          first = first || label;
+        }
+      }
+      return false;
+    };
+    const erase = (pos) => {
+      next.lineAlpha[pos] = 0;
+      next.base.fill(255, pos * 4, pos * 4 + 3);
+    };
+    for (let pos = 0; pos < joined.length; pos++) if (lineAlpha[pos] && joined[pos] && isBetween(pos)) erase(pos);
+    const isLeft = Uint8Array.from(next.lineAlpha, (alpha) => alpha > 60 ? 1 : 0);
+    const thick = measureOpenness(isLeft, width, height);
+    const stack = [];
+    for (let start = 0; start < isLeft.length; start++) {
+      if (isLeft[start] !== 1) continue;
+      const piece = [];
+      let deepest = 0;
+      stack.push(start);
+      isLeft[start] = 2;
+      while (stack.length > 0) {
+        const pos = stack.pop();
+        piece.push(pos);
+        deepest = Math.max(deepest, thick[pos]);
+        steps.forEach((step) => { if (isNear(pos, pos + step) && isLeft[pos + step] === 1) { isLeft[pos + step] = 2; stack.push(pos + step); } });
+      }
+      if (piece.length < LONG && (piece.length < DOT.size || deepest < DOT.depth)) piece.filter((pos) => joined[pos]).forEach((pos) => { isLeft[pos] = 0; erase(pos); });
+    }
+    // 남긴 선에 닿지 않은 흐린 테두리도 함께 지운다.
+    for (let pos = 0; pos < joined.length; pos++) if (next.lineAlpha[pos] && !isLeft[pos] && joined[pos] && !steps.some((step) => isNear(pos, pos + step) && isLeft[pos + step])) erase(pos);
+    return createPaintPage({ width, height, ...next, labels: joined });
+  }
+
   // 칸 가장자리에서 얼마나 들어왔는지 (0 ~ WATER_EDGE). 물감이 가장자리에 고이는 모습에 쓴다.
   function measureEdge({ width, height, lineAlpha, labels }) {
     const edge = new Uint8Array(width * height);
@@ -325,7 +392,7 @@
 
   root.PaintPage = {
     MIN_CELL_PIXELS, WHITE_LINE_ALPHA, WATER_EDGE, SHADE_UNIT, UNDER_LINE_OFFSETS,
-    decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage,
+    decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage, removeLines,
     measureOpenness, measureEdge, measureShade, openDepth, findInner, findInside, findSpots
   };
 })(typeof window === "undefined" ? self : window);

@@ -1,7 +1,7 @@
 /* 색·글자 크기·그림자의 기준과 여러 화면이 함께 쓰는 부품.
    원칙: 화면은 색기 없는 어두운 회색 하나로 두고, 색은 그림과 물감에만 있다. */
 /* 앱에 나오는 글자만 담은 글꼴 (scripts/font.py). 사용자가 적은 이름처럼 여기 없는 글자는 다음 글꼴이 맡는다. */
-@font-face { font-family:"Today Sans"; src:url("../../assets/fonts/today-sans.woff2?v=3") format("woff2"); font-weight:500 800; font-display:swap; }
+@font-face { font-family:"Today Sans"; src:url("../../assets/fonts/today-sans.woff2?v=4") format("woff2"); font-weight:500 800; font-display:swap; }
 
 :root {
   color-scheme:dark;

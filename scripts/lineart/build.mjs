@@ -1,4 +1,5 @@
-// 선 도안을 SVG 로 만들고 목록(js/data/lineart.js)을 채운다. 도안 한 장이 파일 하나다.
+// 코드로 그린 선 도안을 SVG 로 만들고 목록(js/data/lineart.js)을 채운다. 도안 한 장이 파일 하나다.
+// 스테인드글라스와 장면(scenes/)의 그림은 브라우저가 필요해 scripts/guides.html 이 만든다. 여기서는 목록에만 넣는다.
 // 쓰는 법: node scripts/lineart/build.mjs [저장할 폴더]
 //   폴더를 주면 그림만 그곳에 만들어 미리 볼 수 있다.
 // 이미 공개한 도안의 모양을 바꾸면 저장된 그림의 자리가 어긋난다. 그때는 옛 그림을 lineart/old/ 로 옮기고
@@ -9,20 +10,24 @@ import path from "node:path";
 import { GLASS } from "./glass.mjs";
 import { ITEMS } from "./items.mjs";
 import { createPage } from "./kit.mjs";
+import { SCENES } from "./scenes/index.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 // 앞쪽에 거는 도안과 그 순서. "오늘의 그림"도 여기서 고른다.
 const BOOKS = [
-  { id: "glass", title: "스테인드글라스", order: [1, 7, 14, 3, 12, 29, 2, 28, 11, 21, 4, 25, 30, 13, 22, 10, 27, 8, 23, 31, 15, 18, 17, 24, 26, 16, 20, 5, 19, 9, 6] },
+  { id: "city", title: "도시와 건축", order: [5, 8, 3, 2, 9, 6, 10, 7, 4, 1] },
+  { id: "rooms", title: "방과 가게", order: [2, 4, 1, 5, 6, 3] },
+  { id: "tale", title: "환상 이야기", order: [4, 3, 1, 6, 5, 2] },
+  { id: "wild", title: "살아 있는 것", order: [1, 6, 3, 4, 2, 5] },
+  { id: "quiet", title: "빛과 그림자", order: [8, 6, 4, 1, 5, 7, 3, 2] },
+  { id: "glass", title: "스테인드글라스", order: [1, 7, 14, 3, 12, 29, 2, 28, 11, 21, 4, 30, 13, 10, 27, 8, 31, 16, 5] },
   { id: "portrait", title: "동물 초상", order: [2, 3, 6, 5, 4, 1] },
   { id: "garden", title: "펜화 정원", order: [4, 2, 3, 6, 5, 1] },
   { id: "endless", title: "끝없는 무늬", order: [7, 5, 6, 4, 8, 1, 2, 3] },
   { id: "vista", title: "겹겹 풍경", order: [1, 2, 4, 3, 6, 5] },
   { id: "folk", title: "민화 한 폭", order: [1, 2, 3] }
 ];
-// 첫 화면의 "금방 끝나는 그림"에 거는 순서. 아직 칠하지 않은 것부터 여섯 장이 걸린다.
-const QUICK = { id: "calm", order: [8, 2, 7, 5, 4, 3, 1, 6] };
 
 export function render({ draw }) {
   const page = createPage();
@@ -31,11 +36,11 @@ export function render({ draw }) {
 }
 
 export function renderList() {
-  const list = (items) => items.map(({ draw, from, piece, light, ...item }) => "  " + JSON.stringify(item)).join(",\n");
+  const list = (items) => items.map(({ draw, from, piece, light, view, engrave, ...item }) => "  " + JSON.stringify(item)).join(",\n");
   const retired = ITEMS.filter((item) => item.file).map((item) => ({ ...item, id: item.file, version: "1", file: "old/" + item.file }));
   const hang = ({ id, order }) => order.map((number) => `${id}-${String(number).padStart(2, "0")}`);
   const books = BOOKS.map(({ order, ...book }) => "  " + JSON.stringify({ ...book, arts: hang({ id: book.id, order }) }));
-  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${list([...GLASS, ...ITEMS])}\n];\n// 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.\nwindow.RETIRED_LINE_ARTWORKS = [\n${list(retired)}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\nwindow.QUICK_ARTS = ${JSON.stringify(hang(QUICK))};\n`;
+  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${list([...SCENES, ...GLASS, ...ITEMS])}\n];\n// 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.\nwindow.RETIRED_LINE_ARTWORKS = [\n${list(retired)}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

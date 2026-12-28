@@ -9,7 +9,8 @@
 
   const FIRST_TAB = window.CATEGORIES[0];
   // 처음 온 사람에게 저절로 칠해 보여 주는 오늘의 그림. 공들여 묶은 모음에서 날마다 하나를 고른다.
-  const TODAY_ARTWORKS = window.ART_BOOKS.flatMap((book) => book.arts).map(findArtwork);
+  // 오늘의 그림은 장면 도안에서만 고른다.
+  const TODAY_ARTWORKS = window.Wall.SCENES;
   const ROOT_SCREEN = "home";
   const NAV_ITEMS = [{ id: "home", name: "그림", icon: "grid" }, { id: "make", name: "만들기", icon: "plus" }, { id: "gallery", name: "내 작품", icon: "frame" }];
 
@@ -61,6 +62,8 @@
     const [settings, updateSettings] = useSettings();
     const painting = window.Painting.usePainting(flash);
     const gallery = window.GalleryState.useGallery(flash);
+    // 완성 화면에서 고른 화풍. 아직 내 작품에 담지 않은 그림의 것이고, 담은 뒤에는 작품과 함께 저장된다.
+    const [finishLook, setFinishLook] = React.useState(null);
     const reloadRecords = () => {
       painting.reload();
       gallery.reload();
@@ -73,12 +76,15 @@
     const [makeMode, setMakeMode] = React.useState("endless");
     // 열려 있는 창 하나: { kind: "settings" | "own" } 또는 확인을 묻는 창(confirmations 의 이름)
     const [dialog, setDialog] = React.useState(null);
-    const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, screen);
     const scrollHomeToTop = useHomeScroll(appRef, screen);
     useWall(appRef, [screen, painting.artId, gallery.viewed]);
 
     const { art, paint, progress } = painting;
     const { viewed } = gallery;
+    // 완성 화면의 그림을 이미 담아 두었으면 그 작품
+    const kept = screen === "done" && art ? gallery.findKept(art.id, paint.fills) : null;
+    const shownFinish = screen === "view" ? viewed && viewed.finish : kept ? kept.finish : finishLook;
+    const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, screen + window.Finish.keyOf(shownFinish));
     const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
     const todayArt = React.useMemo(() => ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date(), usedIds), [progress, gallery.items]);
@@ -161,7 +167,7 @@
     };
     // 아직 손대지 않은 도안에서 하나를 뽑는다.
     const pickAnyArt = () => {
-      const pool = window.ARTWORKS.filter((item) => item.isLineArt);
+      const pool = window.WALL_ARTWORKS;
       const fresh = pool.filter((item) => !usedIds.includes(item.id));
       const list = fresh.length > 0 ? fresh : pool;
       pickArt(list[Math.floor(Math.random() * list.length)].id);
@@ -172,7 +178,10 @@
     };
     const finish = () => {
       if (window.PaintEngine.countPaint(paint.fills) === 0) flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
-      else go("done");
+      else {
+        setFinishLook(null);
+        go("done");
+      }
     };
 
     // ── 내 도안 ──
@@ -305,12 +314,17 @@
       done: () => e(CompletionScreen, {
         art,
         fills: paint.fills,
-        saved: gallery.isKept(art.id, paint.fills),
+        finish: shownFinish,
+        onFinishChange: (next) => {
+          setFinishLook(next);
+          if (kept) gallery.changeFinish(kept, next);
+        },
+        saved: Boolean(kept),
         calm: !settings.paintFeedback,
         videoState,
-        onSave: () => saveImage(art, paint.fills),
-        onSaveVideo: () => saveVideo(art, paint.fills),
-        onKeep: () => gallery.keep(art, paint.fills),
+        onSave: () => saveImage(art, paint.fills, shownFinish),
+        onSaveVideo: () => saveVideo(art, paint.fills, shownFinish),
+        onKeep: () => gallery.keep(art, paint.fills, shownFinish),
         onNew: () => go("home"),
         onBack: () => go("color")
       }),
@@ -328,9 +342,10 @@
       view: () => e(ViewScreen, {
         item: viewed,
         videoState,
+        onFinishChange: (next) => gallery.changeFinish(viewed, next),
         onBack: () => go("gallery"),
-        onSave: () => saveImage(findArtwork(viewed.artId), viewed.fills),
-        onSaveVideo: () => saveVideo(findArtwork(viewed.artId), viewed.fills),
+        onSave: () => saveImage(findArtwork(viewed.artId), viewed.fills, viewed.finish),
+        onSaveVideo: () => saveVideo(findArtwork(viewed.artId), viewed.fills, viewed.finish),
         onRecolor: requestRecolor,
         onDelete: () => ask("delete")
       })

@@ -6,8 +6,6 @@
   const { BloomPrint } = window.Replay;
   const ALL = window.CATEGORIES[0];
   const OWN = window.OwnArt.CATEGORY;
-  // 배경이 이미 칠해진 옛 그림들. 선만 있는 도안과 섞이면 어수선해서 따로 모아 둔다.
-  const PICTURE_BOOK = "그림책";
   const TILE_SIZES = "(min-width: 900px) 220px, 48vw";
   const LEVELS = [{ id: "easy", name: "쉬움" }, { id: "normal", name: "보통" }, { id: "hard", name: "촘촘함" }];
   const LEVEL_NAMES = Object.fromEntries(LEVELS.map(({ id, name }) => [id, name]));
@@ -17,13 +15,24 @@
   const BIG_EVERY = 11;
   const BIG_AT = 7;
   const DAY = 86400000;
-  const FRONT_ARTS = [...window.ART_BOOKS.flatMap((book) => book.arts), ...window.QUICK_ARTS];
+  const FRONT_ARTS = window.ART_BOOKS.flatMap((book) => book.arts);
   const rank = (art) => FRONT_ARTS.includes(art.id) ? FRONT_ARTS.indexOf(art.id) : FRONT_ARTS.length;
+  const byRank = (arts) => [...arts].sort((a, b) => rank(a) - rank(b));
 
-  // 유리 도안이 걸리는 자리. 크게 거는 자리는 유리 도안과 일반 도안이 번갈아 맡는다.
-  const GLASS = window.CATEGORIES[1];
-  const GLASS_SPOTS = [0, 4];
-  const BIG_BOOKS = ["portrait", "vista", "garden", "folk"];
+  // 여러 묶음을 하나씩 번갈아 늘어놓는다. 장수가 적은 묶음도 끝까지 고르게 섞이도록 간격을 벌린다.
+  function weave(groups) {
+    const longest = Math.max(...groups.map((arts) => arts.length));
+    return Array.from({ length: longest }, (_, row) => groups.flatMap((arts) => {
+      const [from, to] = [row, row + 1].map((step) => Math.floor(step * arts.length / longest));
+      return arts.slice(from, to);
+    })).flat();
+  }
+
+  // 열한 장마다 되풀이하는 자리. 장면을 크게 한 장, 작게 세 장 걸고, 유리 도안 두 장과 나머지를 사이에 둔다.
+  const SCENES = weave(["city", "tale", "rooms", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
+  const SCENE_SPOTS = [1, 3, 5, BIG_AT];
+  const GLASS = "스테인드글라스";
+  const GLASS_SPOTS = [2, 9];
 
   // 분류를 번갈아 걸어 비슷한 그림이 나란히 놓이지 않게 한다. 날마다 앞에 오는 그림이 달라진다.
   function mixArtworks(date, front) {
@@ -32,31 +41,16 @@
       const start = day * step % list.length;
       return [...list.slice(start), ...list.slice(0, start)];
     };
-    const isFree = (art) => art.isLineArt && !front.includes(art);
-    const listOf = (category, step) => turn(window.ARTWORKS.filter((art) => isFree(art) && art.category === category).sort((a, b) => rank(a) - rank(b)), step);
-    // 여러 묶음을 하나씩 번갈아 늘어놓는다. 장수가 적은 묶음도 끝까지 고르게 섞이도록 간격을 벌린다.
-    const weave = (groups) => {
-      const longest = Math.max(...groups.map((arts) => arts.length));
-      return Array.from({ length: longest }, (_, row) => groups.flatMap((arts) => {
-        const [from, to] = [row, row + 1].map((step) => Math.floor(step * arts.length / longest));
-        return arts.slice(from, to);
-      })).flat();
-    };
-    const glass = listOf(GLASS, 5);
-    const bigs = turn(weave(BIG_BOOKS.map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork).filter(isFree), 3);
-    const others = weave(window.CATEGORIES.slice(2).map((category) => listOf(category, 3)));
+    const isFree = (art) => !front.includes(art);
+    const scenes = turn(SCENES, 5).filter(isFree);
+    const rest = byRank(window.WALL_ARTWORKS.filter((art) => !scenes.includes(art) && isFree(art)));
+    const glass = turn(rest.filter((art) => art.category === GLASS), 5);
+    const others = weave(window.CATEGORIES.slice(1).filter((category) => category !== GLASS).map((category) => turn(rest.filter((art) => art.category === category), 3)));
     const wall = [...front];
-    const hang = (...lists) => {
-      const art = lists.find((list) => list.length > 0)[0];
-      wall.push(art);
-      [glass, bigs, others].forEach((list) => { if (list.includes(art)) list.splice(list.indexOf(art), 1); });
-    };
-    while (glass.length + others.length > 0) {
+    while (scenes.length + glass.length + others.length > 0) {
       const at = wall.length % BIG_EVERY;
-      const isBigGlass = Math.floor(wall.length / BIG_EVERY) % 2 === 1;
-      if (at === BIG_AT && !isBigGlass) hang(bigs, others, glass);
-      else if (at === BIG_AT || GLASS_SPOTS.includes(at)) hang(glass, others);
-      else hang(others, glass);
+      const lists = SCENE_SPOTS.includes(at) ? [scenes, others, glass] : GLASS_SPOTS.includes(at) ? [glass, others, scenes] : [others, scenes, glass];
+      wall.push(lists.find((list) => list.length > 0).shift());
     }
     return wall;
   }
@@ -88,7 +82,7 @@
   function FrontTile({ art, entry, onPick }) {
     return e(Tile, { art, entry, size: "big", badge: entry ? "이어 칠하기" : "오늘의 그림", onPick }, entry
       ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
-      : e(BloomPrint, { key: art.id, art, medium: "pencil" }));
+      : e(BloomPrint, { key: art.id, art, medium: "water" }));
   }
 
   // 도안을 새로 만드는 자리. 다른 그림들 사이에 함께 걸린다.
@@ -110,13 +104,12 @@
       const current = row.querySelector(".filter--on");
       row.scrollTo({ left: current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2 });
     }, [tab]);
-    const tabs = [ALL, ...(ownArts.length > 0 ? [OWN] : []), ...window.CATEGORIES.slice(1), PICTURE_BOOK];
+    const tabs = [ALL, ...(ownArts.length > 0 ? [OWN] : []), ...window.CATEGORIES.slice(1)];
     const shown = tabs.includes(tab) ? tab : ALL;
     const wall = hangWall(todayArt, resumeArts);
     const inTab = shown === ALL ? wall
       : shown === OWN ? ownArts
-      : shown === PICTURE_BOOK ? window.ARTWORKS.filter((art) => !art.isLineArt)
-      : window.ARTWORKS.filter((art) => art.isLineArt && art.category === shown).sort((a, b) => rank(a) - rank(b));
+      : byRank(window.WALL_ARTWORKS.filter((art) => art.category === shown));
     const list = level === "all" ? inTab : inTab.filter((art) => art.difficulty === level);
     const isFront = shown === ALL && level === "all";
     const filter = (name, isOn, onClick) => e("button", { key: name, type: "button", className: "filter" + (isOn ? " filter--on" : ""), "aria-pressed": isOn, onClick }, name);
@@ -149,5 +142,5 @@
   }
 
   window.HomeScreen = HomeScreen;
-  window.Wall = { Tile, TILE_SIZES, BIG_EVERY };
+  window.Wall = { Tile, TILE_SIZES, BIG_EVERY, SCENES };
 })();

@@ -6,6 +6,8 @@ import { render, renderList } from "../scripts/lineart/build.mjs";
 import { listChars } from "../scripts/font-chars.mjs";
 import { GLASS } from "../scripts/lineart/glass.mjs";
 import { ITEMS } from "../scripts/lineart/items.mjs";
+import { SCENES } from "../scripts/lineart/scenes/index.mjs";
+import { slimPath } from "../scripts/lineart/slim.mjs";
 import { listShellFiles, stamp } from "../scripts/stamp.mjs";
 import { loadScripts, plain } from "./helpers.mjs";
 
@@ -86,9 +88,10 @@ test("선 도안의 그림과 목록이 그리는 코드와 같다 (다르면 no
 
 test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합은 여덟 색이다", () => {
   const app = loadScripts(["js/data/palette.js", "js/data/lineart.js", "js/data/artworks.js"]);
-  const { ARTWORKS, CATEGORIES, COLOR_SETS } = plain({ ARTWORKS: app.ARTWORKS, CATEGORIES: app.CATEGORIES, COLOR_SETS: app.COLOR_SETS });
+  const { ARTWORKS, WALL_ARTWORKS, CATEGORIES, COLOR_SETS } = plain({ ARTWORKS: app.ARTWORKS, WALL_ARTWORKS: app.WALL_ARTWORKS, CATEGORIES: app.CATEGORIES, COLOR_SETS: app.COLOR_SETS });
   const sets = COLOR_SETS.map((set) => set.id);
-  assert.deepEqual(ARTWORKS.filter((art) => !CATEGORIES.includes(art.category) || !["easy", "normal", "hard"].includes(art.difficulty) || !sets.includes(art.set)).map((art) => art.id), []);
+  assert.deepEqual(CATEGORIES.slice(1).sort(), [...new Set(WALL_ARTWORKS.map((art) => art.category))].sort());
+  assert.deepEqual(ARTWORKS.filter((art) => !art.category || !["easy", "normal", "hard"].includes(art.difficulty) || !sets.includes(art.set)).map((art) => art.id), []);
   COLOR_SETS.forEach((set) => {
     assert.equal(new Set(set.colors.map((item) => item.c)).size, 8, set.name);
     assert.ok(set.colors.every((item) => /^#[0-9A-F]{6}$/.test(item.c) && item.name), set.name);
@@ -105,8 +108,8 @@ test("글자가 어느 바탕에서도 또렷하다 (명도 대비 4.5 이상)",
   assert.deepEqual(pairs.filter((pair) => contrast(...pair) < 4.5), []);
 });
 
-// 코드로 그린 도안과, 그 윤곽을 유리 조각으로 가른 도안
-const LINE_ITEMS = [...ITEMS, ...GLASS];
+// 코드로 그린 도안과, 그 윤곽을 유리 조각으로 가른 도안, 무대에서 찍은 장면
+const LINE_ITEMS = [...ITEMS, ...GLASS, ...SCENES];
 const readGuides = () => Object.fromEntries(LINE_ITEMS.map(({ id }) => [id, JSON.parse(read(`assets/guides/${id}.json`))]));
 
 test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다 (다르면 scripts/guides.html)", () => {
@@ -114,7 +117,7 @@ test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다
   const { width, height } = plain(loadScripts(["js/data/artworks.js"]).LINE_ART_SIZE);
   assert.deepEqual(readdirSync(new URL("../assets/guides", import.meta.url)).sort(), LINE_ITEMS.map((item) => item.id + ".json").sort());
   Object.entries(guides).forEach(([id, colors]) => {
-    assert.ok(colors.length >= 4 && colors.length <= 16, id);
+    assert.ok(colors.length >= 4 && colors.length <= 36, id);
     assert.equal(new Set(colors.map(([color]) => color)).size, colors.length, id);
     colors.forEach(([color, name, points]) => {
       assert.ok(/^#[0-9A-F]{6}$/i.test(color) && name && points.length > 0 && points.length % 4 === 0, id);
@@ -149,5 +152,41 @@ test("첫 화면 앞쪽에 거는 도안이 모두 있다", () => {
   const books = plain(app.ART_BOOKS);
   assert.ok(books.length > 0);
   assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !app.findArtwork(id)), []);
-  assert.deepEqual(plain(app.QUICK_ARTS).filter((id) => app.findArtwork(id)?.difficulty !== "easy"), []);
+  const wall = plain(app.WALL_ARTWORKS).map((art) => art.id);
+  assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !wall.includes(id)), []);
+  assert.ok(SCENES.every(({ id }) => wall.includes(id)));
+});
+
+test("벽에서 내린 도안도 칠하던 사람에게는 열린다", () => {
+  const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
+  const shelved = plain(app.SHELVED_ARTWORKS);
+  assert.ok(shelved.length > 0);
+  assert.deepEqual(shelved.filter((art) => app.WALL_ARTWORKS.some(({ id }) => id === art.id) || app.findArtwork(art.id)?.src !== art.src || !exists(art.src)), []);
+});
+
+test("점을 줄여 다시 적은 선이 원래 자리에서 벗어나지 않고, 모서리와 닫힌 끝이 남는다", () => {
+  const count = 60;
+  const at = (angle, radius) => [200 + Math.cos(angle) * radius, 200 + Math.sin(angle) * radius];
+  // 반지름 100 인 원을 짧은 곡선 60개로 적고, 네모를 하나 붙인다.
+  const reach = 100 * 4 / 3 * Math.tan(Math.PI / count / 2);
+  const write = (point) => point.map((value) => value.toFixed(2)).join(" ");
+  const arc = Array.from({ length: count }, (_, i) => {
+    const [a, b] = [i, i + 1].map((step) => step / count * Math.PI * 2);
+    const [p, q] = [at(a, 100), at(b, 100)];
+    return `${write([p[0] - Math.sin(a) * reach, p[1] + Math.cos(a) * reach])} ${write([q[0] + Math.sin(b) * reach, q[1] - Math.cos(b) * reach])} ${write(q)}`;
+  });
+  const long = `M${write(at(0, 100))}C${arc.join(" ")}ZM10 10L50 10L50 50L10 50Z`;
+  const short = slimPath(long);
+  assert.ok(short.length < long.length / 4, short);
+  const [circle, square] = short.split("z");
+  const numbers = (text) => text.match(/-?(\d+\.?\d*|\.\d+)/g).map(Number);
+  let [x, y, ...rest] = numbers(circle);
+  assert.ok(Math.abs(Math.hypot(x - 200, y - 200) - 100) < 0.3);
+  for (let i = 0; i < rest.length; i += 6) {
+    const [a, b, c, d, dx, dy] = rest.slice(i, i + 6);
+    const middle = [x + (3 * a + 3 * c + dx) / 8, y + (3 * b + 3 * d + dy) / 8];
+    [x, y] = [x + dx, y + dy];
+    [[x, y], middle].forEach((point) => assert.ok(Math.abs(Math.hypot(point[0] - 200, point[1] - 200) - 100) < 0.4, `${point}`));
+  }
+  assert.equal(numbers(square).length, 2 + 3 * 6);
 });

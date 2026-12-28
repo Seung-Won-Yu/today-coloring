@@ -2,7 +2,7 @@
 // paint.js 가 만든 그림(pixels)에 바로 얹고, 얹은 자리는 touched 에 적어 채우기가 덮지 않게 한다.
 (function() {
   const { WHITE_LINE_ALPHA, UNDER_LINE_OFFSETS } = window.PaintPage;
-  const { CODES, TIPS } = window.Materials;
+  const { CODES, WASH, TIPS } = window.Materials;
   const RAMP = 64;
   const TILE = 64;
   // 블렌딩이 둘레의 색을 가져오는 거리 (붓 반지름에 대한 비율)
@@ -171,6 +171,7 @@
       const opened = isFree ? new Uint8Array(regions.length || 1).map((_, label) => label && allows(label) ? 1 : 0) : null;
       const isOpen = isFree ? (owner) => opened[owner] === 1 : (owner, label) => owner === label;
       const mix = name === "blend" ? createMixer(fill.w / 2, isOpen) : null;
+      const comb = tip.hasBristles ? window.Painterly.createComb(fill) : null;
       const between = ([low, high], p) => low + (high - low) * p;
       const radiusAt = (p) => Math.max(MIN_RADIUS, fill.w / 2 * between(tip.size, p));
       const join = (area, minX, minY, maxX, maxY) => area
@@ -189,6 +190,7 @@
           const maxX = Math.min(width - 1, Math.ceil(cx + radius));
           const minY = Math.max(0, Math.floor(cy - radius));
           const maxY = Math.min(height - 1, Math.ceil(cy + radius));
+          if (comb) comb.turn(print, cx, cy);
           if (minX > maxX || minY > maxY) continue;
           for (let y = minY; y <= maxY; y++) {
             const dy = y + 0.5 - cy;
@@ -199,7 +201,11 @@
               const far = Math.sqrt(dx * dx + dy * dy);
               if (far >= radius) continue;
               const t = far <= core ? 1 : (radius - far) / soft;
-              const strength = (tip.core === 0 && !tip.builds ? t : t * t * (3 - 2 * t)) * flow;
+              let strength = (tip.core === 0 && !tip.builds ? t : t * t * (3 - 2 * t)) * flow;
+              if (comb) {
+                mixed[pos] = comb.read(print, dx / radius, dy / radius, radius);
+                strength *= comb.load;
+              }
               const now = wet[pos];
               if (now === 0) {
                 before.colors[pos] = colors[pos];
@@ -224,7 +230,7 @@
           for (let x = area.minX, pos = y * width + area.minX; x <= area.maxX; x++, pos++) {
             const amount = wet[pos];
             if (amount === 0 || !isFree && owners[pos] !== print.label) continue;
-            const laid = materials.lay(pos, x, y, before.colors[pos], amount, ink, mix ? mix(pos, isFree ? 0 : print.label) : 0);
+            const laid = materials.lay(pos, x, y, before.colors[pos], amount, ink, mix ? mix(pos, isFree ? 0 : print.label) : mixed[pos]);
             if (code === CODES.blend) cover[pos] = before.cover[pos];
             else cover[pos] = code === CODES.erase ? before.cover[pos] * (1 - laid) : before.cover[pos] + (255 - before.cover[pos]) * laid;
             touched[pos] = 1;
@@ -288,7 +294,7 @@
     // 칸 하나를 두 색으로 잇는다. g 는 [시작 가로, 시작 세로, 끝 가로, 끝 세로], k 가 1 이면 시작 자리에서 둥글게 퍼진다.
     function layGradient(fill, { turn, label }) {
       const ramp = createRamp(fill.color, fill.to);
-      const code = CODES[fill.m] || 0;
+      const code = fill.m === "water" ? WASH : CODES[fill.m] || 0;
       const [a, b] = [turn(fill.g[0], fill.g[1]), turn(fill.g[2], fill.g[3])];
       const [dx, dy] = [b.x - a.x, b.y - a.y];
       const length = Math.max(1, dx * dx + dy * dy);
@@ -328,5 +334,5 @@
     return { owners, touched, imagesOf, openStroke, pastePatch, layGradient, clearCell, measureCover, around };
   }
 
-  window.Ink = { createInk, createTones, mixColors };
+  window.Ink = { openOwners, createInk, createTones, mixColors };
 })();

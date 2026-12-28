@@ -5,7 +5,7 @@
   const WARM_UP_DELAY = 60;
   const WARM_UP_GAP = 20;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
-  const COVERS_VERSION = "4";
+  const COVERS_VERSION = "5";
   // 고른 번호의 칸을 알려 주는 빗금. gap·width 는 그림 픽셀, line·ground 는 진하기(0~255)
   const HATCH = { gap: 16, width: 6, line: 62, ground: 20 };
 
@@ -96,11 +96,14 @@
     canvas.getContext("2d").drawImage(lines, view.x * width, view.y * height, view.width * width, view.height * height, 0, 0, canvas.width, canvas.height);
   }
 
+  const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
+
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
   // brush 는 { onFill, onRub, onMiss, onPick, isCalm }. 색칠 화면에서만 준다.
   // guide 는 { numberOf, number, left }. 번호 따라 칠할 때만 준다.
   // willPaint 는 곧 이 자리에서 칠해질 그림인지. 다 칠한 그림을 보여 주기만 할 때는 주지 않는다.
-  function CanvasArt({ art, fills, apiRef, brush, willPaint = Boolean(brush), guide, onDraw }) {
+  // finish 는 완성작의 화풍 (finish.js)
+  function CanvasArt({ art, fills, finish, apiRef, brush, willPaint = Boolean(brush), guide, onDraw }) {
     const canvasRef = React.useRef(null);
     const maskRef = React.useRef(null);
     const linesRef = React.useRef(null);
@@ -111,18 +114,24 @@
     const [failed, setFailed] = React.useState(false);
     const [attempt, setAttempt] = React.useState(0);
     const [trace, setTrace] = React.useState(null);
+    const shownArtRef = React.useRef(null);
+    const finishKey = finish ? window.Finish.keyOf(finish) : "";
 
     React.useEffect(() => {
       let cancelled = false;
-      setSession(null);
+      // 화풍만 바꿀 때는 새 그림이 준비될 때까지 지금 그림을 그대로 둔다.
+      if (shownArtRef.current !== art) setSession(null);
       setFailed(false);
       window.ArtworkAssets.loadPaintPage(art).then((page) => {
-        if (!cancelled) setSession(window.PaintEngine.createPaintSession(page));
+        if (cancelled) return;
+        shownArtRef.current = art;
+        if (canvasRef.current) delete canvasRef.current.dataset.drawn;
+        setSession(createSession(page, finish));
       }).catch(() => {
         if (!cancelled) setFailed(true);
       });
       return () => { cancelled = true; };
-    }, [art, attempt]);
+    }, [art, attempt, finishKey]);
 
     // 화면이 바뀌는 순간에 맞춰 바뀐 칸만 옮겨 그린다.
     React.useLayoutEffect(() => {
@@ -234,9 +243,9 @@
 
   // 칠한 그림을 화면 밖에서 그려 작은 그림으로 만든다. 여러 장이면 한 장씩 차례로 만들어 화면이 멈추지 않게 한다.
   let thumbQueue = Promise.resolve();
-  function createPaintedThumb(art, fills) {
+  function createPaintedThumb(art, fills, finish) {
     const result = thumbQueue.then(() => window.ArtworkAssets.loadPaintPage(art)).then((page) => {
-      const session = window.PaintEngine.createPaintSession(page);
+      const session = createSession(page, finish);
       session.applyFills(fills);
       const canvas = document.createElement("canvas");
       canvas.width = session.width;
@@ -249,14 +258,14 @@
   }
 
   // 색칠한 그림의 작은 모습. 만들어 둔 미리보기가 없을 때만 새로 만들고, 그 결과를 onCreate 로 넘긴다.
-  function PaintedThumb({ art, fills, src, sizes, onCreate }) {
+  function PaintedThumb({ art, fills, finish, src, sizes, onCreate }) {
     const [created, setCreated] = React.useState(null);
     const [ref, visible] = useInViewport("200px");
     const missing = visible && !src;
     React.useEffect(() => {
       if (!missing) return;
       let cancelled = false;
-      createPaintedThumb(art, fills).then((dataUrl) => {
+      createPaintedThumb(art, fills, finish).then((dataUrl) => {
         if (onCreate) onCreate(dataUrl);
         if (!cancelled) setCreated(dataUrl);
       }).catch(() => {});
@@ -290,10 +299,10 @@
   }
 
   // 크게 보는 칠한 그림. 목록용 작은 그림(preview)을 먼저 깔고, 선명한 그림이 준비되면 덮는다.
-  function PaintedPrint({ art, fills, preview }) {
+  function PaintedPrint({ art, fills, finish, preview }) {
     return e("div", { className: "painted-print" },
       preview && e(PreviewImage, { src: preview }),
-      e(CanvasArt, { art, fills })
+      e(CanvasArt, { art, fills, finish })
     );
   }
 

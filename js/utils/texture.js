@@ -171,6 +171,7 @@
     WATER_SIZE,
     TOOTH_SIZE,
     FOIL_SIZE,
+    createClouds,
     getPaperTile: once(() => createTooth([[256, 0.5], [128, 0.34], [47, 0.16]], 31)),
     getCrayonTile: once(() => createWax(47)),
     getFoilTile: once(() => createFoil(59)),

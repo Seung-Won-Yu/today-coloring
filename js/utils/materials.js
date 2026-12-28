@@ -4,8 +4,10 @@
   const { WATER_EDGE, SHADE_UNIT, measureEdge, measureShade } = window.PaintPage;
 
   // 저장된 기록의 m. 없으면 고르게 칠하는 마카다.
-  const CODES = { marker: 0, pencil: 1, water: 2, crayon: 3, air: 4, metal: 5, glitter: 6, erase: 7, blend: 8 };
-  const { pencil: PENCIL, water: WATER, crayon: CRAYON, air: AIR, metal: METAL, glitter: GLITTER } = CODES;
+  const CODES = { marker: 0, pencil: 1, water: 2, crayon: 3, air: 4, metal: 5, glitter: 6, oil: 7, erase: 8, blend: 9 };
+  const { pencil: PENCIL, water: WATER, crayon: CRAYON, air: AIR, metal: METAL, glitter: GLITTER, oil: OIL } = CODES;
+  // 물 번짐이 있는 수채. 기록의 m 은 water 그대로이고, v 를 보고 가른다 (paint.js).
+  const WASH = 10;
 
   // 채울 때 겹쳐 칠해 진해지는 정도. slope 는 빠르기, most 는 한계, least 는 가장 옅은 자리에 남는 색
   const LAYERING = {
@@ -26,6 +28,7 @@
     marker: { builds: false, core: 0.92, flow: 1, step: 0.05, size: [0.9, 1.05], force: [1, 1] },
     water: { builds: false, core: 0, flow: 1, step: 0.06, size: [0.55, 1.25], force: [0.8, 1] },
     air: { builds: true, core: 0, flow: 0.15, step: 0.07, size: [0.85, 1.1], force: [0.2, 1.1] },
+    oil: { builds: false, core: 0.8, flow: 1, step: 0.05, size: [0.7, 1.15], force: [0.55, 1], hasBristles: true },
     metal: { builds: false, core: 0.86, flow: 1, step: 0.05, size: [0.35, 1.2], force: [1, 1] },
     glitter: { builds: true, core: 0.2, flow: 0.24, step: 0.12, size: [0.7, 1.15], force: [0.5, 1] },
     erase: { builds: false, core: 0.7, flow: 1, step: 0.06, size: [0.7, 1.1], force: [1, 1] },
@@ -49,6 +52,12 @@
     if (value < 0.78) return channel * (0.7 + value * 0.44);
     return channel + (GLINT[index] - channel) * (0.45 + (value - 0.78) * 2.3);
   }
+
+  // 물감 밑에 깔린 선. 검은 잉크가 아니라 둘레의 색이 짙게 물든 선으로 보인다.
+  const LINE_DEPTH = { [OIL]: 0.34, [WASH]: 0.3 };
+  const SUNLIT = [255, 236, 190];
+  // 기름에 갠 물감은 색연필보다 색이 깊다.
+  const OIL_VIVID = 1.24;
 
   // page 한 장에 색을 얹는 도구. 결은 처음 쓸 때 한 번만 준비한다.
   function createMaterials(page, pixels) {
@@ -84,10 +93,54 @@
       return 1 + (paperTone(T.getPaperTile(), x, y) - 0.5) * 0.05;
     }
 
+    // 유화 물감 한 점. tone 은 밝기, warmth 는 빛깔의 기울기, relief 는 두께에 닿은 빛 (모두 -1~1)
+    function oilChannel(value, index, tone, warmth, relief) {
+      let paint = tone < 0 ? value * (1 + tone * 1.15) + value * value / 255 * -tone * 0.5 : value * (1 + tone * 0.34) + (SUNLIT[index] - value) * tone * 0.36;
+      paint += (index === 0 ? 17 : index === 2 ? -19 : 1) * warmth;
+      paint = paint < 0 ? 0 : paint > 255 ? 255 : paint;
+      return relief > 0 ? paint + (255 - paint) * relief * 0.55 : paint * (1 + relief * 0.55);
+    }
+    let oil = null;
+    let wash = null;
+    let film = null;
+
+    function tintOil(pos, r, g, b, paper) {
+      if (!oil) oil = window.Painterly.openOil(page);
+      const label = labels[pos] || owners()[pos];
+      if (!oil.done[label]) oil.paintCell(label);
+      const tone = (oil.tone[pos] - 128) / 127;
+      const warmth = (oil.warmth[pos] - 128) / 127;
+      const relief = (oil.relief[pos] - 128) / 127;
+      const keep = paper + (1 - paper) * LINE_DEPTH[OIL];
+      const idx = pos * 4;
+      const grey = (r * 0.3 + g * 0.59 + b * 0.11) * (1 - OIL_VIVID);
+      [r, g, b] = [r * OIL_VIVID + grey, g * OIL_VIVID + grey, b * OIL_VIVID + grey];
+      pixels[idx] = oilChannel(r, 0, tone, warmth, relief) * keep;
+      pixels[idx + 1] = oilChannel(g, 1, tone, warmth, relief) * keep;
+      pixels[idx + 2] = oilChannel(b, 2, tone, warmth, relief) * keep;
+    }
+
+    function tintWash(pos, x, y, r, g, b, paper) {
+      if (!wash) [wash, film] = [window.Painterly.openWash(page), window.Painterly.openFilm()];
+      const { DEPTHS, DEEPEST } = window.Painterly;
+      const level = (wash.depth(pos, x, y) / DEEPEST * (DEPTHS - 1) + 0.5 | 0) * 256;
+      // 물이 번진 쪽으로 빛깔이 조금 흐른다.
+      const drift = wash.drift(pos, x, y) * 13;
+      const keep = paper + (1 - paper) * LINE_DEPTH[WASH];
+      const idx = pos * 4;
+      const channel = (value) => film[level + (value < 0 ? 0 : value > 255 ? 255 : value | 0)] * keep;
+      pixels[idx] = channel(r + drift);
+      pixels[idx + 1] = channel(g);
+      pixels[idx + 2] = channel(b - drift);
+    }
+    const owners = () => page.owners || window.Ink.openOwners(page);
+
     // 칸을 채울 때의 픽셀 하나
     function tint(pos, x, y, r, g, b, medium, isShaded) {
       const idx = pos * 4;
       const paper = 1 - lineAlpha[pos] / 255;
+      if (medium === OIL) return tintOil(pos, r, g, b, paper);
+      if (medium === WASH) return tintWash(pos, x, y, r, g, b, paper);
       if (medium === METAL || medium === GLITTER) {
         const isFoil = medium === METAL;
         const value = Math.max(0, Math.min(1, isFoil ? foilTone(x, y) - openShade()[pos] / SHADE_UNIT * 0.4 : paperTone(T.getGlitterTile(), x, y)));
@@ -119,7 +172,8 @@
       pixels[idx + 2] = channel(b);
     }
 
-    // 붓이 지나간 픽셀 하나. below 는 붓질을 시작하기 전의 색, cover 는 붓이 묻힌 양(0~1), mixed 는 둘레를 섞은 색(블렌딩).
+    // 붓이 지나간 픽셀 하나. below 는 붓질을 시작하기 전의 색, cover 는 붓이 묻힌 양(0~1).
+    // mixed 는 둘레를 섞은 색(블렌딩), 유화면 붓털이 남긴 두께(아래 8비트)와 밝기(그 위 8비트)다.
     // 종이를 얼마나 가렸는지(0~1)를 돌려준다.
     function lay(pos, x, y, below, cover, { code, r, g, b, opacity }, mixed) {
       const idx = pos * 4;
@@ -152,6 +206,8 @@
       } else if (code === GLITTER) {
         amount = ease(0.05, 0.5, cover - paperTone(T.getPaperTile(), y, x) * 0.42);
       }
+      const isOil = code === OIL;
+      if (isOil) amount = ease(0.1, 0.62, cover) * 0.98;
       amount *= opacity;
       const keep = 1 - amount;
       let cr = r;
@@ -164,6 +220,13 @@
         cr = shine(r, 0, value, isFoil);
         cg = shine(g, 1, value, isFoil);
         cb = shine(b, 2, value, isFoil);
+      } else if (isOil) {
+        const relief = ((mixed & 255) - 128) / 127;
+        const tone = ((mixed >> 8 & 255) - 128) / 127;
+        cr = oilChannel(r, 0, tone, tone, relief);
+        cg = oilChannel(g, 1, tone, tone, relief);
+        cb = oilChannel(b, 2, tone, tone, relief);
+        light = paper + (1 - paper) * LINE_DEPTH[OIL];
       } else if (code === CODES.erase) {
         cr = base[idx];
         cg = base[idx + 1];
@@ -189,5 +252,5 @@
     return { tint, lay, preparations };
   }
 
-  window.Materials = { CODES, TIPS, createMaterials };
+  window.Materials = { CODES, WASH, TIPS, createMaterials };
 })();

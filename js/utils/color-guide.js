@@ -169,7 +169,7 @@
     const fills = cells.flatMap((cell) => {
       const point = window.PaintPage.findInside(page, cell);
       if (!point) return [];
-      const fill = { ...point, color: colors[numberOf[cell.label] - 1].c, v: 3 };
+      const fill = { ...point, color: colors[numberOf[cell.label] - 1].c, v: window.PaintEngine.LATEST };
       return [medium === "marker" ? fill : { ...fill, m: medium }];
     });
     return Array.from({ length: Math.ceil(fills.length / size) }, (_, index) => fills.slice(index * size, (index + 1) * size));

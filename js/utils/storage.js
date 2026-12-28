@@ -12,10 +12,11 @@
   const SETTINGS_KEY = "sori_settings_v1";
   const SINGLE_RECENT_KEY = "sori_single_recent_v1";
   const THUMB_PREFIX = "sori_thumb_v1_";
-  const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "air", "metal", "glitter"];
+  const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "oil", "air", "metal", "glitter"];
+  const FINISH_LOOKS = ["water", "oil"];
   const TOOL_OPTIONS = ["fill", "brush", "gradient", "blend", "erase"];
   // 처음 쓰는 사람의 붓 굵기 (그림 픽셀)
-  const DEFAULT_SIZES = { pencil: 22, crayon: 26, marker: 22, water: 34, air: 60, metal: 12, glitter: 26, blend: 44, erase: 30 };
+  const DEFAULT_SIZES = { pencil: 22, crayon: 26, marker: 22, water: 34, oil: 40, air: 60, metal: 12, glitter: 26, blend: 44, erase: 30 };
   const SIZE_RANGE = [2, 160];
   const RECENT_COLORS = 12;
 
@@ -219,8 +220,18 @@
     return rest;
   }
 
+  // 완성작의 화풍 { look, bare } (finish.js). 예전 작품에는 없는 값이고, 없으면 칠한 그대로 보여 준다.
+  function normalizeFinish(value) {
+    const look = isRecord(value) && FINISH_LOOKS.includes(value.look) ? value.look : null;
+    const bare = isRecord(value) && value.bare === true;
+    return look || bare ? { ...(look ? { look } : {}), ...(bare ? { bare } : {}) } : null;
+  }
+
   function createGalleryItem(item) {
-    const normalized = { ...withoutSnapshot(item), fills: normalizeFills(item.fills), artworkVersion: String(getArtworkById(item.artId).version) };
+    const { finish, ...rest } = withoutSnapshot(item);
+    const normalized = { ...rest, fills: normalizeFills(item.fills), artworkVersion: String(getArtworkById(item.artId).version) };
+    const shown = normalizeFinish(finish);
+    if (shown) normalized.finish = shown;
     if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(item.snapshotDataUrl || "")) normalized.snapshotDataUrl = item.snapshotDataUrl;
     return normalized;
   }
@@ -275,8 +286,9 @@
     return updateGallery((raw) => [item, ...raw.filter((other) => !replacedId || other && other.id !== replacedId)]);
   }
 
-  function setGallerySnapshot(itemId, snapshotDataUrl) {
-    return updateGallery((raw) => raw.map((item) => item && item.id === itemId ? { ...item, snapshotDataUrl } : item));
+  // 담아 둔 작품에서 바뀐 값만 고친다: 미리보기(snapshotDataUrl), 화풍(finish)
+  function updateGalleryItem(itemId, changes) {
+    return updateGallery((raw) => raw.map((item) => item && item.id === itemId ? { ...item, ...changes } : item));
   }
 
   function removeGalleryItem(itemId) {
@@ -338,7 +350,7 @@
     saveThumb,
     loadGallery,
     addGalleryItem,
-    setGallerySnapshot,
+    updateGalleryItem,
     removeGalleryItem,
     clearGallery,
     forgetArtwork,

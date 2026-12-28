@@ -1,8 +1,11 @@
 // 완성한 그림을 이미지로 만들고 기기에 저장한다.
 (function() {
-  async function renderArtwork(art, fills) {
+  // finish 는 완성작의 화풍. 완성 화면이 없는 곳(single.html)에서는 주지 않는다.
+  const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
+
+  async function renderArtwork(art, fills, finish) {
     const page = await window.ArtworkAssets.loadPaintPage(art);
-    const session = window.PaintEngine.createPaintSession(page);
+    const session = createSession(page, finish);
     session.applyFills(fills);
     const canvas = document.createElement("canvas");
     canvas.width = page.width;
@@ -87,8 +90,8 @@
   }
 
   // 결과: "saved" 저장함 · "shared" 공유 창으로 내보냄 · "cancelled" 사용자가 닫음
-  async function saveArtworkImage(art, fills) {
-    const canvas = await renderArtwork(art, fills);
+  async function saveArtworkImage(art, fills, finish) {
+    const canvas = await renderArtwork(art, fills, finish);
     if (postImageToNativeBridge(canvas, art)) return "saved";
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("이미지를 만들지 못했습니다");
@@ -107,10 +110,10 @@
     return VIDEO_TYPES.find((type) => window.MediaRecorder.isTypeSupported(type)) || null;
   }
 
-  async function makeReplayVideo(art, fills) {
+  async function makeReplayVideo(art, fills, finish) {
     const type = findVideoType();
     const page = await window.ArtworkAssets.loadPaintPage(art);
-    const session = window.PaintEngine.createPaintSession(page);
+    const session = createSession(page, finish);
     const paper = document.createElement("canvas");
     paper.width = page.width;
     paper.height = page.height;

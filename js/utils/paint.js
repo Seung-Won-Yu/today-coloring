@@ -7,10 +7,10 @@
 //   붓질        { x, y, color, m, v, s, w, o, f } s 는 점들(stroke.js), w 는 굵기, o 는 진하기(%), f 1 은 선을 넘어 칠하기
 //   함께 쓰는 것  r [돌리는 수, 뒤집는지]  짝이 되는 자리에도 똑같이 칠한다 (symmetry.js)
 //   m  재료 (materials.js). 없으면 고르게 칠하는 마카다. erase 는 지우개, blend 는 블렌딩.
-//   v  칠하는 방식. 3 부터 결이 있는 재료에 명암이 들어간다. 2 로 저장된 그림은 예전처럼 고르게 칠한다.
+//   v  칠하는 방식. 3 부터 결이 있는 재료에 명암이 들어가고, 4 부터 수채가 물처럼 번진다. 그보다 앞의 번호로 저장된 그림은 예전 모습 그대로 칠한다.
 (function() {
   const { MIN_CELL_PIXELS, WHITE_LINE_ALPHA, UNDER_LINE_OFFSETS, findInner, findInside } = window.PaintPage;
-  const { CODES } = window.Materials;
+  const { CODES, WASH } = window.Materials;
   const UNDER_LINE_ALPHA = 18;
   const SIMILAR_COLOR_DISTANCE = 42;
   const HOLE_NEIGHBORS = 5;
@@ -23,7 +23,11 @@
   const MEDIUM_MASK = 7;
   const SHADED = 1 << 28;
   const BLENDED = 1 << 29;
+  const WASHED = 1 << 30;
   const SHADED_SINCE = 3;
+  const WASHED_SINCE = 4;
+  // 새로 칠하는 칸에 적는 v
+  const LATEST = WASHED_SINCE;
   // 다른 번호의 칸을 눌렀을 때 고른 번호의 칸을 찾아 보는 거리 (화면 px)
   const NEARBY = 8;
   // 붓으로 이만큼 채운 칸은 칠한 칸으로 센다.
@@ -52,7 +56,7 @@
     const color = packColor(fill.to ? window.Ink.mixColors(fill.color, fill.to) : fill.color);
     if (!color) return 0;
     const medium = CODES[fill.m] || 0;
-    return color | medium << MEDIUM_SHIFT | (medium && fill.v >= SHADED_SINCE ? SHADED : 0) | (fill.to ? BLENDED : 0);
+    return color | medium << MEDIUM_SHIFT | (medium && fill.v >= SHADED_SINCE ? SHADED : 0) | (medium === CODES.water && fill.v >= WASHED_SINCE ? WASHED : 0) | (fill.to ? BLENDED : 0);
   }
 
   function colorDistance(a, b) {
@@ -86,7 +90,7 @@
       return parts;
     });
     return list.sort((a, b) => a.distance - b.distance).map(({ points }, index) => points.map((point) => {
-      const fill = { ...point, color: colors[index * 3 % colors.length], v: SHADED_SINCE };
+      const fill = { ...point, color: colors[index * 3 % colors.length], v: LATEST };
       return CODES[medium] ? { ...fill, m: medium } : fill;
     }));
   }
@@ -227,7 +231,7 @@
             pixels[idx + 2] = base[idx + 2];
             continue;
           }
-          materials.tint(pos, x, y, color >> 16 & 255, color >> 8 & 255, color & 255, color >>> MEDIUM_SHIFT & MEDIUM_MASK, (color & SHADED) !== 0);
+          materials.tint(pos, x, y, color >> 16 & 255, color >> 8 & 255, color & 255, color & WASHED ? WASH : color >>> MEDIUM_SHIFT & MEDIUM_MASK, (color & SHADED) !== 0);
         }
       }
     }
@@ -578,5 +582,5 @@
     return { page, width, height, pixels, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { createPaintSession, suggestFills, countPaint };
+  window.PaintEngine = { LATEST, createPaintSession, suggestFills, countPaint };
 })();

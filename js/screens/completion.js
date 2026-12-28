@@ -24,23 +24,23 @@
   }
 
   function ReplayTools({ onReplay, onSaveVideo, videoState }) {
-    return e("div", { className: "replay-tools" },
-      e("button", { type: "button", className: "view-btn", onClick: onReplay }, e(Icon, { name: "replay", size: 20 }), "과정 다시 보기"),
+    return e(React.Fragment, null,
+      e("button", { type: "button", className: "view-btn", onClick: onReplay }, e(Icon, { name: "replay", size: 20 }), "다시 보기"),
       onSaveVideo && window.SaveImage.canSaveVideo() && e("button", { type: "button", className: "view-btn", onClick: onSaveVideo, disabled: videoState === "making" },
         e(Icon, { name: "film", size: 20 }), VIDEO_LABELS[videoState])
     );
   }
 
-  function CompletionScreen({ art, fills, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack }) {
+  function CompletionScreen({ art, fills, finish, onFinishChange, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack }) {
     const [playKey, setPlayKey] = React.useState(() => calm || prefersCalm() ? 0 : 1);
     return e(Stage, { fills },
       e("div", { className: "completion__art" },
-        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills, playKey }), e(Shine, { art, fills, delay: playKey === 1 ? getReplayTime(fills.length) + SHINE_REST : 0 }))
+        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills, finish, playKey }), e(Shine, { art, fills, delay: playKey === 1 ? getReplayTime(fills.length) + SHINE_REST : 0 }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
         e("p", null, saved ? "내 작품에 담았어요" : "완성했어요"),
-        e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState })
+        e(window.FinishPicker, { fills, finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
       ),
       e("div", { className: "completion__actions" },
         saved ? e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장") : e(BigButton, { icon: "frame", onClick: onKeep }, "내 작품에 담기"),

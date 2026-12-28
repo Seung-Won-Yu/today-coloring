@@ -30,23 +30,23 @@
         items.length > 0 && e(Section, { title: "완성", count: items.length }, items.map((item) => {
           const art = findArtwork(item.artId);
           return e(Tile, { key: item.id, art, state: formatDate(item.date, { month: "long", day: "numeric" }), onPick: () => onView(item) },
-            e(PaintedThumb, { art, fills: item.fills, src: item.snapshotDataUrl, sizes: TILE_SIZES }));
+            e(PaintedThumb, { art, fills: item.fills, finish: item.finish, src: item.snapshotDataUrl, sizes: TILE_SIZES }));
         }))
       )
     );
   }
 
-  function ViewScreen({ item, videoState, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
+  function ViewScreen({ item, videoState, onFinishChange, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
     const [playKey, setPlayKey] = React.useState(0);
     const art = findArtwork(item.artId);
     return e(Stage, { fills: item.fills, className: "completion--view" },
       e("div", { className: "completion__art" },
-        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills: item.fills, preview: item.snapshotDataUrl, playKey }), e(Shine, { art, fills: item.fills }))
+        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills: item.fills, finish: item.finish, preview: item.snapshotDataUrl, playKey }), e(Shine, { art, fills: item.fills }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
         e("p", null, formatDate(item.date, { year: "numeric", month: "long", day: "numeric" })),
-        e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState })
+        e(window.FinishPicker, { fills: item.fills, finish: item.finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
       ),
       e("div", { className: "completion__actions" },
         e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장"),

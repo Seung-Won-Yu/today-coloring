@@ -108,5 +108,5 @@
     return e("span", { ref: ringRef, className: "brush-ring", hidden: true, "aria-hidden": "true" });
   }
 
-  window.ToolPanel = { ToolBar, ToolOptions, MediumList, BrushRing };
+  window.ToolPanel = { Toggle, ToolBar, ToolOptions, MediumList, BrushRing };
 })();

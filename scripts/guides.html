@@ -17,7 +17,9 @@
 <script src="../js/utils/stroke.js"></script>
 <script src="../js/utils/symmetry.js"></script>
 <script src="../js/utils/ink.js"></script>
+<script src="../js/utils/painterly.js"></script>
 <script src="../js/utils/paint.js"></script>
+<script src="../js/utils/finish.js"></script>
 <script src="../js/utils/assets.js"></script>
 <script src="../js/utils/color-guide.js"></script>
 <script src="../js/utils/pen.js"></script>
@@ -27,16 +29,18 @@
 <script src="../js/utils/glass-cuts.js"></script>
 <script src="../js/utils/photo-art.js"></script>
 <script type="module">
+  import { lookOf } from "./lineart/covers.mjs";
   import { GLASS } from "./lineart/glass.mjs";
   import { ITEMS } from "./lineart/items.mjs";
   import { createPage } from "./lineart/kit.mjs";
   import { chooseColors, packGuide } from "./lineart/guide.mjs";
+  import { engrave } from "./lineart/engrave.mjs";
+  import { SCENES } from "./lineart/scenes/index.mjs";
+  import { createStage } from "./lineart/stage.mjs";
 
   const { width: W, height: H } = LINE_ART_SIZE;
   const COVER_WIDTH = 480;
   const COVER_QUALITY = 0.72;
-  // 표지 한 장을 문지르는 횟수
-  const RUBS = 150;
 
   function createCanvas(width, height, draw) {
     const canvas = Object.assign(document.createElement("canvas"), { width, height });
@@ -66,29 +70,8 @@
 
   function paintAll({ page, picks, points }, medium = "pencil") {
     const session = PaintEngine.createPaintSession(page);
-    session.applyFills(points.flatMap((point, index) => point ? [{ ...point, color: picks[index].color, v: 3, ...(medium === "marker" ? {} : { m: medium }) }] : []));
+    session.applyFills(points.flatMap((point, index) => point ? [{ ...point, color: picks[index].color, v: PaintEngine.LATEST, ...(medium === "marker" ? {} : { m: medium }) }] : []));
     return createCanvas(W, H, (context) => context.putImageData(new ImageData(session.pixels, W, H), 0, 0));
-  }
-
-  // 왼쪽 위에서부터 비스듬히 문질러 내려오다 만 자국. 어디까지 칠했는지는 도안마다 조금씩 다르다.
-  function drawRubbing(context, id) {
-    let seed = [...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 2147483647, 7);
-    const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
-    random();
-    const reach = 1.0 + random() * 0.1;
-    const slope = 0.56 + random() * 0.12;
-    context.lineCap = "round";
-    context.globalAlpha = 0.86;
-    for (let i = 0; i < RUBS; i++) {
-      const t = i / (RUBS - 1);
-      const y = -60 + t * H * 1.12;
-      const end = W * (reach - t * slope) + (random() - 0.5) * W * 0.2;
-      context.lineWidth = 15 + random() * 12;
-      context.beginPath();
-      context.moveTo(-40, y + 70);
-      context.quadraticCurveTo(end * 0.5, y + 30 + (random() - 0.5) * 20, end, y - 40 + (random() - 0.5) * 26);
-      context.stroke();
-    }
   }
 
   function shrink(full) {
@@ -98,18 +81,12 @@
     });
   }
 
-  function drawCover(item, made) {
-    const painted = createCanvas(W, H, (context) => {
-      drawRubbing(context, item.id);
-      context.globalAlpha = 1;
-      context.globalCompositeOperation = "source-in";
-      context.drawImage(paintAll(made), 0, 0);
-    });
-    const full = createCanvas(W, H, (context) => {
-      context.putImageData(new ImageData(new Uint8ClampedArray(made.page.base), W, H), 0, 0);
-      context.drawImage(painted, 0, 0);
-    });
-    return shrink(full);
+  // 목록에 거는 표지. 번호 색을 따라 끝까지 칠한 모습이다.
+  async function makeCover(art) {
+    const [page, packed] = await Promise.all([ArtworkAssets.loadPaintPage({ ...art, src: "../" + art.src }), fetch(`../assets/guides/${art.id}.json`).then((response) => response.json())]);
+    const session = PaintEngine.createPaintSession(page);
+    session.applyFills(ColorGuide.paintAll(page, ColorGuide.readGuide(page, packed), lookOf(art.id)).flat());
+    return shrink(createCanvas(W, H, (context) => context.putImageData(new ImageData(session.pixels, W, H), 0, 0)));
   }
 
   // ── 스테인드글라스 ──
@@ -176,7 +153,11 @@
 
   async function makeGlass(item) {
     const size = { width: W, height: H, style: "glass", limit: GLASS_COLORS, least: 170, ...item };
-    const { svg, plan } = PhotoArt.drawRegions(await readFaces(item), size);
+    return readPlanned(item, PhotoArt.drawRegions(await readFaces(item), size));
+  }
+
+  // 선(svg)과 칸마다의 색(plan)이 함께 나온 도안을 앱이 읽는 모양으로 바꾼다.
+  async function readPlanned(item, { svg, plan }) {
     const src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     const page = await ArtworkAssets.loadPaintPage({ id: item.id, src, isLineArt: true, version: "1" });
     const small = createCanvas(plan.width, plan.height, (context) => context.putImageData(new ImageData(plan.rgba, plan.width, plan.height), 0, 0));
@@ -189,33 +170,38 @@
     return { svg, page, picks, points, guide: packGuide(picks, points) };
   }
 
-  // 조각을 하나씩 끼워 가다 만 모습. 오른쪽 아래가 아직 비어 있다.
-  function drawGlassCover(item, { page, picks, points }) {
-    const isPlaced = ({ x, y }) => x / W + y / H * 0.9 < 1.5;
-    const placed = points.map((point, index) => ({ point, pick: picks[index] })).filter(({ point }) => point && isPlaced(point));
-    const full = paintAll({ page, points: placed.map(({ point }) => point), picks: placed.map(({ pick }) => pick) }, "marker");
-    return shrink(full);
+  // ── 무대에서 그린 장면 ──
+
+  async function makeScene(item) {
+    const stage = createStage(item.view);
+    item.draw(stage);
+    return readPlanned(item, engrave(stage.shoot(), item.engrave));
   }
 
   // 만든 파일을 하나씩 write(경로, 내용) 로 넘긴다. 경로는 assets 폴더 안에서의 자리다.
   async function makeFiles(write, items = ITEMS) {
+    for (const item of items) await writeGuide(write, item, await makeGuide(item));
+  }
+  const writeGuide = (write, { id }, { guide }) => write("guides/" + id + ".json", new Blob([JSON.stringify(guide) + "\n"], { type: "application/json" }));
+
+  // 스테인드글라스와 장면은 아직 그림이 없는 것만 만든다. 이미 있는 것을 다시 만들면 칸이 달라져 저장된 그림과 어긋난다.
+  const makeGlassFiles = (write, items = GLASS) => makePlannedFiles(write, items, makeGlass);
+  const makeSceneFiles = (write, items = SCENES) => makePlannedFiles(write, items, makeScene);
+
+  async function makePlannedFiles(write, items, make) {
     for (const item of items) {
-      const made = await makeGuide(item);
-      await write("guides/" + item.id + ".json", new Blob([JSON.stringify(made.guide) + "\n"], { type: "application/json" }));
-      const cover = await new Promise((resolve) => drawCover(item, made).toBlob(resolve, "image/webp", COVER_QUALITY));
-      await write("images/covers/" + item.id + ".webp", cover);
+      if ((await fetch(`../assets/images/lineart/${item.id}.svg`, { method: "HEAD" })).ok) continue;
+      const made = await make(item);
+      await write("images/lineart/" + item.id + ".svg", new Blob([made.svg + "\n"], { type: "image/svg+xml" }));
+      await writeGuide(write, item, made);
     }
   }
 
-  // 스테인드글라스는 아직 그림이 없는 것만 만든다. 이미 있는 것을 다시 만들면 조각이 달라진다.
-  async function makeGlassFiles(write) {
-    for (const item of GLASS) {
-      if ((await fetch(`../assets/images/lineart/${item.id}.svg`, { method: "HEAD" })).ok) continue;
-      const made = await makeGlass(item);
-      await write("images/lineart/" + item.id + ".svg", new Blob([made.svg + "\n"], { type: "image/svg+xml" }));
-      await write("guides/" + item.id + ".json", new Blob([JSON.stringify(made.guide) + "\n"], { type: "application/json" }));
-      const cover = await new Promise((resolve) => drawGlassCover(item, made).toBlob(resolve, "image/webp", COVER_QUALITY));
-      await write("images/covers/" + item.id + ".webp", cover);
+  // 벽에 거는 도안의 표지. 위에서 저장한 그림과 색을 읽어 칠하므로 맨 나중에 만든다.
+  async function makeCovers(write, arts = WALL_ARTWORKS) {
+    for (const art of arts) {
+      const cover = await makeCover(art);
+      await write("images/covers/" + art.id + ".webp", await new Promise((resolve) => cover.toBlob(resolve, "image/webp", COVER_QUALITY)));
     }
   }
 
@@ -239,9 +225,11 @@
       if (blob.type === "image/webp") document.getElementById("shelf").append(Object.assign(new Image(), { src: URL.createObjectURL(blob), alt: path }));
     };
     await makeGlassFiles(write);
+    await makeSceneFiles(write);
     await makeFiles(write);
+    await makeCovers(write);
     state.textContent = "모두 저장했어요. canvas-art.js 의 COVERS_VERSION 과 color-guide.js 의 GUIDES_VERSION 을 올려 주세요.";
   });
 
-  window.GuideTool = { ITEMS, makeGuide, makeGlass, drawGlassCover, paintAll, createCanvas, makeFiles, makeGlassFiles };
+  window.GuideTool = { ITEMS, SCENES, makeGuide, makeGlass, makeScene, makeCover, shrink, paintAll, createCanvas, makeFiles, makeGlassFiles, makeSceneFiles, makeCovers };
 </script>

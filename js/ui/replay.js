@@ -22,7 +22,7 @@
   }
 
   // playKey 가 바뀔 때마다 처음부터 다시 보여 준다. 0 이면 완성한 그림을 그대로 보여 준다.
-  function ReplayPrint({ art, fills, preview, playKey, onEnd }) {
+  function ReplayPrint({ art, fills, finish, preview, playKey, onEnd }) {
     const [count, setCount] = React.useState(playKey ? 0 : fills.length);
     const [isReady, setIsReady] = React.useState(false);
     React.useEffect(() => {
@@ -41,8 +41,8 @@
       return () => cancelAnimationFrame(frame);
     }, [playKey, isReady]);
     const shown = React.useMemo(() => count === fills.length ? fills : fills.slice(0, count), [fills, count]);
-    if (!playKey) return e(PaintedPrint, { art, fills, preview });
-    return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, willPaint: true, onDraw: () => setIsReady(true) }));
+    if (!playKey) return e(PaintedPrint, { art, fills, finish, preview });
+    return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, finish, willPaint: true, onDraw: () => setIsReady(true) }));
   }
 
   // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.

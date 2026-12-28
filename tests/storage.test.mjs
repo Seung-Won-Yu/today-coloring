@@ -184,7 +184,7 @@ test('도구와 색은 고른 대로 다시 열리고, 말이 안 되는 값은 
   const saved = load({ ...chosen, sizes: { metal: 7, pencil: 9000 } });
   Object.keys(chosen).forEach((key) => assert.deepEqual(saved[key], chosen[key], key));
   assert.deepEqual([saved.sizes.metal, saved.sizes.pencil], [7, 22]);
-  const wrong = load({ tool: 'saw', medium: 'oil', opacity: 0, second: 'red', recent: ['x', 3, '#abc'], guided: 'yes' });
+  const wrong = load({ tool: 'saw', medium: 'tempera', opacity: 0, second: 'red', recent: ['x', 3, '#abc'], guided: 'yes' });
   assert.deepEqual([wrong.tool, wrong.medium, wrong.opacity, wrong.second, wrong.recent, wrong.guided], ['fill', 'pencil', 100, '#FFF6EC', ['#AABBCC'], null]);
 });
 
@@ -206,4 +206,21 @@ test('붓질이 달라지면 작은 그림을 다시 만든다', () => {
   app.saveThumb('vertical-02', [stroke], SNAPSHOT);
   assert.equal(app.loadThumb('vertical-02', [stroke]), SNAPSHOT);
   assert.equal(app.loadThumb('vertical-02', [{ ...stroke, s: '0A0AzVVz' }]), null);
+});
+
+test('완성작의 화풍이 작품과 함께 남고, 화풍이 없던 옛 작품과 망가진 값은 칠한 그대로 열린다', () => {
+  const storage = createStorage();
+  const app = open(storage);
+  storage.setItem(GALLERY, JSON.stringify([
+    { id: 'a', artId: 'vertical-02', fills: makeFills(1), date: 5, artworkVersion: '1' },
+    { id: 'b', artId: 'vertical-02', fills: makeFills(2), date: 4, artworkVersion: '1', finish: { look: 'oil', bare: true } },
+    { id: 'c', artId: 'vertical-02', fills: makeFills(3), date: 3, artworkVersion: '1', finish: { look: 'laser', bare: 'yes' } },
+    { id: 'd', artId: 'vertical-02', fills: makeFills(4), date: 2, artworkVersion: '1', finish: 'water' }
+  ]));
+  const finishes = () => plain(open(storage).loadGallery()).map(({ id, finish }) => [id, finish || null]);
+  assert.deepEqual(finishes(), [['a', null], ['b', { look: 'oil', bare: true }], ['c', null], ['d', null]]);
+  app.updateGalleryItem('a', { finish: { look: 'water' } });
+  app.updateGalleryItem('b', { finish: null });
+  assert.deepEqual(finishes(), [['a', { look: 'water' }], ['b', null], ['c', null], ['d', null]]);
+  assert.equal(plain(open(storage).loadGallery())[0].fills.length, 1);
 });

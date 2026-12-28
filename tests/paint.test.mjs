@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { ENGINE, loadScripts, plain } from './helpers.mjs';
 
 const { PaintEngine, PaintPage } = loadScripts(ENGINE);
@@ -114,7 +115,8 @@ test('재료마다 결이 다르고, 모르는 재료는 고르게 칠한다', (
     return new Set(Array.from({ length: 400 }, (_, i) => colorAt(session, 5 + i % 20, 5 + Math.floor(i / 20)).join())).size;
   };
   assert.equal(shades(undefined), 1);
-  assert.equal(shades('oil'), 1);
+  assert.equal(shades('tempera'), 1);
+  assert.ok(shades('oil') > 5);
   assert.ok(shades('pencil') > 5);
   assert.ok(shades('water') > 5);
 });
@@ -277,4 +279,76 @@ test('채운 칸을 지우개로 조금 문질러도 칠한 칸으로 남고, �
 test('지우거나 섞기만 한 기록은 칠한 것으로 세지 않는다', () => {
   assert.equal(PaintEngine.countPaint([{ x: 1, y: 1, m: 'erase' }, { x: 1, y: 1, m: 'blend' }]), 0);
   assert.equal(PaintEngine.countPaint([{ x: 1, y: 1, color: '#E0584F' }, { x: 1, y: 1, m: 'erase' }]), 1);
+});
+
+// ── 옛 기록과 화풍 ──
+
+// 160x120 종이를 십자로 가른 네 칸
+function createQuarters() {
+  const [width, height] = [160, 120];
+  const base = new Uint8ClampedArray(width * height * 4).fill(255);
+  const lineAlpha = new Uint8Array(width * height);
+  const labels = new Uint16Array(width * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const pos = y * width + x;
+    if (x < 2 || y < 2 || x > 157 || y > 117 || (x >= 78 && x <= 81) || (y >= 58 && y <= 60)) {
+      lineAlpha[pos] = 255;
+      base.fill(0, pos * 4, pos * 4 + 3);
+    } else labels[pos] = 1 + (x > 80) + 2 * (y > 59);
+  }
+  return PaintPage.createPaintPage({ width, height, base, lineAlpha, labels });
+}
+const QUARTERS = [[20, 20, RED], [120, 20, BLUE], [20, 90, '#F2C14E'], [120, 90, '#7A5AA6']];
+const quarterFills = (extra) => QUARTERS.map(([x, y, color]) => ({ x, y, color, ...extra }));
+
+test('예전에 칠한 그림은 처음 공개했을 때와 픽셀까지 같은 모습으로 열린다', () => {
+  // 8d71478 의 엔진으로 그려 남긴 값. 달라지면 이미 저장된 그림의 모습이 바뀐다는 뜻이다.
+  const known = [
+    [{}, 'df267bbfdaee'], [{ v: 3 }, 'df267bbfdaee'],
+    [{ m: 'pencil' }, '7b22f72393aa'], [{ m: 'pencil', v: 2 }, '7b22f72393aa'], [{ m: 'pencil', v: 3 }, '4f6392a2c6d8'],
+    [{ m: 'water' }, 'dd46f4e8fff0'], [{ m: 'water', v: 2 }, 'dd46f4e8fff0'], [{ m: 'water', v: 3 }, '25b2fc7f4932']
+  ];
+  assert.deepEqual(known.map(([extra]) => {
+    const session = PaintEngine.createPaintSession(createQuarters());
+    session.applyFills(quarterFills(extra));
+    return createHash('sha1').update(session.pixels).digest('hex').slice(0, 12);
+  }), known.map(([, hash]) => hash));
+});
+
+test('유화와 번지는 수채는 조금씩 칠해도 한 번에 칠한 것과 같고, 지우면 흰 종이로 돌아온다', () => {
+  for (const m of ['oil', 'water']) {
+    const page = createQuarters();
+    const steps = [...quarterFills({ m, v: PaintEngine.LATEST }), { x: 20, y: 20, color: BLUE, m, v: PaintEngine.LATEST }];
+    const live = PaintEngine.createPaintSession(page);
+    steps.forEach((_, index) => live.applyFills(steps.slice(0, index + 1)));
+    const again = PaintEngine.createPaintSession(createQuarters());
+    again.applyFills(steps);
+    assert.deepEqual([...live.pixels], [...again.pixels], m);
+    live.applyFills([]);
+    assert.deepEqual([...live.pixels], [...page.base], m);
+  }
+});
+
+test('완성작의 화풍은 기록을 고치지 않고, 반짝이와 금속은 그대로 둔다', () => {
+  const { Finish, PaintEngine: engine } = loadScripts([...ENGINE, 'js/utils/finish.js']);
+  const fills = [fill(10, 10, RED), { ...fill(40, 30, BLUE), m: 'glitter' }, { ...fill(51, 6, RED), m: 'pencil' }];
+  const before = plain(fills);
+  const dressed = Finish.dress(fills, { look: 'oil' });
+  assert.deepEqual(plain(dressed).map(({ m, v }) => [m, v]), [['oil', engine.LATEST], ['glitter', 2], ['oil', engine.LATEST]]);
+  assert.equal(dressed[0], Finish.dress(fills, { look: 'oil' })[0]);
+  assert.deepEqual(plain(fills), before);
+  assert.equal(Finish.dress(fills, null), fills);
+  assert.equal(Finish.dress(fills, { bare: true }), fills);
+});
+
+test('윤곽선을 지운 종이는 칸을 그대로 두고 선이 있던 자리까지 색이 이어진다', () => {
+  const page = createQuarters();
+  const bare = PaintPage.removeLines(page);
+  assert.equal(bare.cells.length, page.cells.length);
+  assert.ok(page.labels.every((label, pos) => !label || bare.labels[pos] === label));
+  const session = PaintEngine.createPaintSession(bare);
+  session.applyFills(quarterFills({ v: 2 }));
+  const middle = Array.from({ length: 30 }, (_, i) => colorAt(session, 70 + i, 30).join());
+  assert.deepEqual([...new Set(middle)].sort(), [[0xE0, 0x58, 0x4F], [0x3E, 0x6F, 0xB0]].map((color) => color.join()).sort());
+  assert.equal(page.lineAlpha[30 * 160 + 79], 255);
 });

@@ -10,6 +10,19 @@
     const openedRef = React.useRef(null);
     openedRef.current = viewed;
 
+    // 목록에 거는 작은 그림. 그리는 사이에 화풍이 또 바뀌었으면 버린다.
+    const previewRef = React.useRef(0);
+    const renderPreview = (art, { id, fills, finish }) => {
+      const turn = ++previewRef.current;
+      window.SaveImage.renderArtwork(art, fills, finish).then((canvas) => {
+        if (turn !== previewRef.current) return;
+        const snapshot = AppStorage.updateGalleryItem(id, { snapshotDataUrl: window.SaveImage.toPreviewDataUrl(canvas, PREVIEW.width, PREVIEW.quality) });
+        setItems(snapshot.value);
+        if (snapshot.snapshotsTrimmed) flash("저장 공간 보호를 위해 오래된 미리보기를 줄였어요");
+      }).catch(() => {});
+    };
+    const findKept = (artId, fills) => items.find((item) => item.artId === artId && ProgressRules.sameFills(item.fills, fills));
+
     return {
       items,
       viewed,
@@ -20,9 +33,9 @@
         setViewed(item);
       },
       // 보관한 뒤 이어 칠한 그림이면 그 작품을 새 모습으로 바꾸고, 새로 칠한 그림이면 따로 보관한다.
-      keep(art, fills) {
+      keep(art, fills, finish) {
         const now = Date.now();
-        const item = { id: "g" + now, artId: art.id, fills, date: now };
+        const item = { id: "g" + now, artId: art.id, fills, date: now, ...(finish ? { finish } : {}) };
         const before = items.find((other) => other.artId === art.id && ProgressRules.isContinuation(other.fills, fills));
         const result = AppStorage.addGalleryItem(item, before && before.id);
         setItems(result.value);
@@ -30,13 +43,17 @@
           flash(STORAGE_FULL_MESSAGE);
           return;
         }
-        window.SaveImage.renderArtwork(art, fills).then((canvas) => {
-          const snapshot = AppStorage.setGallerySnapshot(item.id, window.SaveImage.toPreviewDataUrl(canvas, PREVIEW.width, PREVIEW.quality));
-          setItems(snapshot.value);
-          if (snapshot.snapshotsTrimmed) flash("저장 공간 보호를 위해 오래된 미리보기를 줄였어요");
-        }).catch(() => {});
+        renderPreview(art, item);
       },
-      isKept: (artId, fills) => items.some((item) => item.artId === artId && ProgressRules.sameFills(item.fills, fills)),
+      findKept,
+      // 담아 둔 작품의 화풍을 바꾼다. 칠한 기록은 그대로다.
+      changeFinish(item, finish) {
+        const next = { ...item, finish: finish || undefined, snapshotDataUrl: undefined };
+        const result = AppStorage.updateGalleryItem(item.id, { finish: next.finish, snapshotDataUrl: undefined });
+        setItems(result.value);
+        if (openedRef.current && openedRef.current.id === item.id) setViewed(next);
+        if (result.saved) renderPreview(findArtwork(item.artId), next);
+      },
       // 보고 있던 작품을 지운다. 지웠으면 true
       removeViewed() {
         const result = AppStorage.removeGalleryItem(viewed.id);

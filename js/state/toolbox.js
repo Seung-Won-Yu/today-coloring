@@ -13,6 +13,7 @@
     { id: "crayon", name: "크레용" },
     { id: "marker", name: "마카" },
     { id: "water", name: "수채" },
+    { id: "oil", name: "유화" },
     { id: "air", name: "에어브러시" },
     { id: "metal", name: "금속" },
     { id: "glitter", name: "반짝이" }

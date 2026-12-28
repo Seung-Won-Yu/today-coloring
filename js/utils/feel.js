@@ -13,6 +13,7 @@
     glitter: { frequency: 6400, q: 1.6, level: 0.05 },
     erase: { frequency: 900, q: 0.6, level: 0.055 },
     blend: { frequency: 640, q: 0.7, level: 0.03 },
+    oil: { frequency: 780, q: 0.8, level: 0.045 },
     water: { frequency: 520, q: 0.6, level: 0.05 }
   };
   let audio = null;

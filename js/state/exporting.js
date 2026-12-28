@@ -1,17 +1,17 @@
 // 완성한 그림을 이미지나 영상으로 내보내기
 (function() {
-  // screen 이 바뀌면 만들어 둔 영상을 버린다.
-  function useExport(flash, screen) {
+  // scene(화면과 화풍)이 바뀌면 만들어 둔 영상을 버린다.
+  function useExport(flash, scene) {
     const [videoState, setVideoState] = React.useState("idle");
     const madeRef = React.useRef(null);
     React.useEffect(() => {
       madeRef.current = null;
       setVideoState("idle");
-    }, [screen]);
+    }, [scene]);
 
-    const saveImage = async (art, fills) => {
+    const saveImage = async (art, fills, finish) => {
       try {
-        const result = await window.SaveImage.saveArtworkImage(art, fills);
+        const result = await window.SaveImage.saveArtworkImage(art, fills, finish);
         if (result === "saved") flash("이미지를 저장했어요");
       } catch (_) {
         flash("저장에 실패했어요");
@@ -19,7 +19,7 @@
     };
 
     // 영상은 만드는 데 몇 초가 걸린다. 아이폰의 공유 창은 누른 직후에만 열리므로, 다 만든 뒤 한 번 더 누르게 한다.
-    const saveVideo = async (art, fills) => {
+    const saveVideo = async (art, fills, finish) => {
       const { SaveImage } = window;
       const made = madeRef.current;
       if (made && made.fills === fills) {
@@ -28,7 +28,7 @@
       }
       setVideoState("making");
       try {
-        const file = await SaveImage.makeReplayVideo(art, fills);
+        const file = await SaveImage.makeReplayVideo(art, fills, finish);
         if (SaveImage.canShareFile(file)) {
           madeRef.current = { fills, file };
           setVideoState("ready");
