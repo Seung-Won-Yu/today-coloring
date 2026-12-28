@@ -26,6 +26,8 @@
   const WASHED = 1 << 30;
   const SHADED_SINCE = 3;
   const WASHED_SINCE = 4;
+  // 명암이 없던 때의 v
+  const FLAT = 2;
   // 새로 칠하는 칸에 적는 v
   const LATEST = WASHED_SINCE;
   // 다른 번호의 칸을 눌렀을 때 고른 번호의 칸을 찾아 보는 거리 (화면 px)
@@ -48,6 +50,12 @@
   }
 
   const isErasing = (fill) => fill.m === "erase";
+  // 이 그림을 이어 칠할 때 쓸 v. 예전에 칠하던 그림의 느낌이 중간에 바뀌지 않게, 채운 칸들이 쓰던 방식을 따른다.
+  // 붓질, 그러데이션, 지우개는 예전 그림에서도 늘 새 방식으로 적히므로 보지 않는다.
+  function pickLook(fills) {
+    const plain = fills.filter((fill) => !fill.s && !fill.to && !isErasing(fill));
+    return plain.length === 0 ? LATEST : Math.max(FLAT, ...plain.map((fill) => fill.v || 0));
+  }
   // 색을 얹은 기록의 수. 지우거나 섞기만 한 것은 칠한 것으로 치지 않는다.
   const countPaint = (fills) => fills.filter((fill) => !isErasing(fill) && fill.m !== "blend").length;
 
@@ -96,7 +104,7 @@
   }
 
   function createPaintSession(page) {
-    const { width, height, base, lineAlpha, labels, regions, cells } = page;
+    const { width, height, base, lineAlpha, labels, regions, cells, anchors = labels } = page;
     const pixels = new Uint8ClampedArray(base);
     const colors = new Uint32Array(regions.length || 1);
     const inner = page.inner || (page.inner = findInner(page));
@@ -248,7 +256,7 @@
     const reaches = new WeakMap();
     function labelsOf(fill) {
       if (!reaches.has(fill)) {
-        const found = fill.r || fill.s ? openInk().imagesOf(fill).map(({ label }) => label) : [labelAt(fill.x, fill.y)];
+        const found = fill.r || fill.s ? openInk().imagesOf(fill).map(({ label }) => label) : [fill.x < 0 || fill.y < 0 || fill.x >= width || fill.y >= height ? 0 : anchors[fill.y * width + fill.x]];
         reaches.set(fill, fill.f ? findCrossed(fill) : [...new Set(found)].filter(isCell));
       }
       return reaches.get(fill);
@@ -300,6 +308,29 @@
       return last.patch.map(({ area }) => area);
     }
 
+    // 긋기 전 모습은 네모난 조각이라 둘레의 다른 칸도 들어 있다. 그 자리를 다시 그렸으면 그 조각과 그보다 앞의 조각은 버린다.
+    function dropPatches(areas) {
+      const isTouched = ({ patch }) => patch.some(({ area }) => areas.some((other) => area.minX <= other.maxX && other.minX <= area.maxX && area.minY <= other.maxY && other.minY <= area.maxY));
+      for (let index = patches.length - 1; index >= 0; index--) {
+        if (!isTouched(patches[index])) continue;
+        patches.splice(0, index + 1);
+        return;
+      }
+    }
+
+    // 선을 넘어 섞은 자리는 옆 칸의 색도 가져다 쓴다. 한 칸을 다시 그리면 함께 섞은 칸들도 다시 그려야 한다.
+    function joinBlended(drawn, next) {
+      const found = new Set(drawn);
+      // 도는 동안 늘어난 칸도 이어서 본다.
+      for (const label of found) {
+        for (const fill of [...(layers.get(label) || NONE), ...(next.get(label) || NONE)]) {
+          if (!fill.f || fill.m !== "blend") continue;
+          labelsOf(fill).forEach((other) => { if ((next.get(other) || NONE).includes(fill)) found.add(other); });
+        }
+      }
+      return [...found];
+    }
+
     // fills 전체를 받아 달라진 칸만 다시 그린다. 칠하기·되돌리기·처음부터가 모두 이 길을 쓴다.
     // 돌려주는 값은 다시 그린 범위이고, 바뀐 것이 없으면 null.
     function applyFills(fills) {
@@ -312,12 +343,14 @@
       const changed = [...new Set([...layers.keys(), ...next.keys()])].filter((label) => !isSame(layers.get(label) || NONE, next.get(label) || NONE));
       // 같은 색으로 다시 채운 칸처럼, 기록은 달라도 모습이 같은 칸은 그리지 않는다.
       const isPlain = (stack) => stack.length === 0 || stack.length === 1 && isBase(stack[0]) && !stack[0].to;
-      const drawn = changed.filter((label) => {
+      const altered = changed.filter((label) => {
         const [now, then] = [layers.get(label) || NONE, next.get(label) || NONE];
         return !(isPlain(now) && isPlain(then) && colors[label] === (then[0] ? packFill(then[0]) : 0));
       });
-      const undone = drawn.length > 0 && ink ? undoStroke(drawn, next) : null;
+      const undone = altered.length > 0 && ink ? undoStroke(altered, next) : null;
+      const drawn = undone || !ink ? altered : joinBlended(altered, next);
       const areas = undone || redraw(drawn, next, fills);
+      if (!undone && areas.length > 0) dropPatches(areas);
       layers = next;
       drawn.forEach(countCell);
       return areas.length > 0 ? areas.reduce(joinBounds) : null;
@@ -582,5 +615,5 @@
     return { page, width, height, pixels, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { LATEST, createPaintSession, suggestFills, countPaint };
+  window.PaintEngine = { LATEST, FLAT, createPaintSession, suggestFills, countPaint, pickLook };
 })();

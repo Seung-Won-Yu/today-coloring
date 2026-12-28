@@ -43,8 +43,10 @@
   }
 
   // finish { look, bare } 또는 null. 수채화와 유화는 윤곽선을 지운 모습에서 시작한다. children 은 윤곽선 스위치 옆에 놓는 단추들
-  function FinishPicker({ fills, finish, onChange, children }) {
+  // 다 그려진 그림 위에 칠하는 도안은 윤곽선을 지울 수 없다 (finish.js).
+  function FinishPicker({ art, fills, finish, onChange, children }) {
     const { look = null, bare = false } = finish || {};
+    const canBare = Boolean(art.isLineArt);
     const change = (next) => onChange(next.look || next.bare ? next : null);
     return e("div", { className: "finish" },
       e("div", { className: "finish__looks", role: "group", "aria-label": "화풍" }, LOOKS.map((item) => e("button", {
@@ -52,9 +54,9 @@
         type: "button",
         className: "finish__look" + (item.look === look ? " is-on" : ""),
         "aria-pressed": item.look === look,
-        onClick: () => { if (item.look !== look) change({ look: item.look, bare: Boolean(item.look) }); }
-      }, e(Swatch, { look: item.look, fills, bare: item.look === look ? bare : Boolean(item.look) }), e("span", null, item.name)))),
-      e("div", { className: "finish__tools" }, e(Toggle, { label: "윤곽선", checked: !bare, onChange: (isShown) => change({ look, bare: !isShown }) }), children)
+        onClick: () => { if (item.look !== look) change({ look: item.look, bare: canBare && Boolean(item.look) }); }
+      }, e(Swatch, { look: item.look, fills, bare: canBare && (item.look === look ? bare : Boolean(item.look)) }), e("span", null, item.name)))),
+      e("div", { className: "finish__tools" }, canBare && e(Toggle, { label: "윤곽선", checked: !bare, onChange: (isShown) => change({ look, bare: !isShown }) }), children)
     );
   }
 

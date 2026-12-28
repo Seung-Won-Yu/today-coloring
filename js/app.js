@@ -63,7 +63,7 @@
     const painting = window.Painting.usePainting(flash);
     const gallery = window.GalleryState.useGallery(flash);
     // 완성 화면에서 고른 화풍. 아직 내 작품에 담지 않은 그림의 것이고, 담은 뒤에는 작품과 함께 저장된다.
-    const [finishLook, setFinishLook] = React.useState(null);
+    const [draftLook, setDraftLook] = React.useState(null);
     const reloadRecords = () => {
       painting.reload();
       gallery.reload();
@@ -83,7 +83,7 @@
     const { viewed } = gallery;
     // 완성 화면의 그림을 이미 담아 두었으면 그 작품
     const kept = screen === "done" && art ? gallery.findKept(art.id, paint.fills) : null;
-    const shownFinish = screen === "view" ? viewed && viewed.finish : kept ? kept.finish : finishLook;
+    const shownFinish = screen === "view" ? viewed && viewed.finish : kept ? kept.finish : draftLook && draftLook.finish;
     const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, screen + window.Finish.keyOf(shownFinish));
     const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
@@ -179,7 +179,10 @@
     const finish = () => {
       if (window.PaintEngine.countPaint(paint.fills) === 0) flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
       else {
-        setFinishLook(null);
+        const origin = gallery.findOrigin(art.id, paint.fills);
+        const originId = origin && origin.id;
+        // 더 칠하고 돌아와도 고른 화풍을 지킨다. 담아 둔 작품을 이어 칠했으면 그 작품의 화풍에서 시작한다.
+        if (!draftLook || draftLook.artId !== art.id || draftLook.originId !== originId) setDraftLook({ artId: art.id, originId, finish: origin ? origin.finish : null });
         go("done");
       }
     };
@@ -318,8 +321,8 @@
         fills: paint.fills,
         finish: shownFinish,
         onFinishChange: (next) => {
-          setFinishLook(next);
           if (kept) gallery.changeFinish(kept, next);
+          else setDraftLook({ ...draftLook, finish: next });
         },
         saved: Boolean(kept),
         calm: !settings.paintFeedback,

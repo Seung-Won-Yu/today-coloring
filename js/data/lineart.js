@@ -193,7 +193,7 @@ window.ART_BOOKS = [
   {"id":"wild","title":"살아 있는 것","arts":["wild-01","wild-06","wild-03","wild-04","wild-02","wild-05"]},
   {"id":"quiet","title":"빛과 그림자","arts":["quiet-08","quiet-06","quiet-04","quiet-01","quiet-05","quiet-07","quiet-03","quiet-02"]},
   {"id":"glass","title":"스테인드글라스","arts":["glass-01","glass-07","glass-14","glass-03","glass-12","glass-29","glass-02","glass-28","glass-11","glass-21","glass-04","glass-30","glass-13","glass-10","glass-27","glass-08","glass-31","glass-16","glass-05"]},
-  {"id":"portrait","title":"동물 초상","arts":["portrait-02","portrait-03","portrait-06","portrait-05","portrait-04","portrait-01"]},
+  {"id":"portrait","title":"동물 초상","arts":["portrait-02","portrait-03","portrait-05","portrait-04","portrait-01"]},
   {"id":"garden","title":"펜화 정원","arts":["garden-04","garden-02","garden-03","garden-06","garden-05","garden-01"]},
   {"id":"endless","title":"끝없는 무늬","arts":["endless-07","endless-05","endless-06","endless-04","endless-08","endless-01","endless-02","endless-03"]},
   {"id":"vista","title":"겹겹 풍경","arts":["vista-01","vista-02","vista-04","vista-03","vista-06","vista-05"]},

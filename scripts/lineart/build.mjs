@@ -22,7 +22,7 @@ const BOOKS = [
   { id: "wild", title: "살아 있는 것", order: [1, 6, 3, 4, 2, 5] },
   { id: "quiet", title: "빛과 그림자", order: [8, 6, 4, 1, 5, 7, 3, 2] },
   { id: "glass", title: "스테인드글라스", order: [1, 7, 14, 3, 12, 29, 2, 28, 11, 21, 4, 30, 13, 10, 27, 8, 31, 16, 5] },
-  { id: "portrait", title: "동물 초상", order: [2, 3, 6, 5, 4, 1] },
+  { id: "portrait", title: "동물 초상", order: [2, 3, 5, 4, 1] },
   { id: "garden", title: "펜화 정원", order: [4, 2, 3, 6, 5, 1] },
   { id: "endless", title: "끝없는 무늬", order: [7, 5, 6, 4, 8, 1, 2, 3] },
   { id: "vista", title: "겹겹 풍경", order: [1, 2, 4, 3, 6, 5] },

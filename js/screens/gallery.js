@@ -46,7 +46,7 @@
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
         e("p", null, formatDate(item.date, { year: "numeric", month: "long", day: "numeric" })),
-        e(window.FinishPicker, { fills: item.fills, finish: item.finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
+        e(window.FinishPicker, { art, fills: item.fills, finish: item.finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
       ),
       e("div", { className: "completion__actions" },
         e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장"),

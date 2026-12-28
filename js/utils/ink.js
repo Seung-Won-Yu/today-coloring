@@ -69,7 +69,8 @@
   }
 
   function createInk(page, pixels, materials) {
-    const { width, height, labels, lineAlpha, regions } = page;
+    // anchors 는 기록이 가리키는 칸을 찾는 번호표. 윤곽선을 지운 도안에만 따로 있다.
+    const { width, height, labels, lineAlpha, regions, anchors = labels } = page;
     const owners = openOwners(page);
     const total = width * height;
     const colors = new Uint32Array(pixels.buffer, pixels.byteOffset, total);
@@ -95,7 +96,7 @@
           // 칸을 채운 기록의 자리는 픽셀 번호라서 그 한가운데를 옮긴다.
           const { x, y } = turn(fill.x + 0.5, fill.y + 0.5);
           const [px, py] = [Math.floor(x), Math.floor(y)];
-          return { turn, x: px, y: py, label: px >= 0 && py >= 0 && px < width && py < height ? labels[py * width + px] : 0 };
+          return { turn, x: px, y: py, label: px >= 0 && py >= 0 && px < width && py < height ? anchors[py * width + px] : 0 };
         }));
       }
       return images.get(fill);
@@ -263,8 +264,9 @@
           dry();
           return { areas, patch };
         },
-        // 긋던 것을 없던 일로 한다.
+        // 긋던 것을 없던 일로 한다. 끝까지 그어 보고 거두므로, 그 뒤의 labels 는 이 붓질이 닿는 칸 전부다.
         cancel() {
+          path.end();
           const areas = prints.filter(({ area }) => area).map(({ area }) => area);
           areas.forEach((area) => rowsOf(area, (from, to) => {
             for (let pos = from; pos < to; pos++) if (wet[pos] > 0) {

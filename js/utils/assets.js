@@ -1,6 +1,6 @@
 // 그림 파일을 불러와 색칠 엔진이 쓰는 형태(page)로 바꾼다.
 (function() {
-  // page 하나가 약 8MB라서, 방금 본 도안만 들고 있는다.
+  // page 하나가 7MB에서, 화풍까지 다 입혀 보면 40MB까지 커진다. 방금 본 도안만 들고 있는다.
   const PAGE_CACHE_LIMIT = 2;
   const pages = new Map();
 
@@ -48,13 +48,15 @@
     const [base, line, region] = await Promise.all([art.src, art.lineLayerSrc, art.regionMapSrc].map(loadImage));
     const { width, height } = base;
     if ([line, region].some((image) => image.width !== width || image.height !== height)) throw new Error("도안 파일의 크기가 서로 다릅니다: " + art.id);
-    return window.PaintPage.createPaintPage({
+    const page = window.PaintPage.createPaintPage({
       width,
       height,
       base: readPixels(base),
       lineAlpha: window.PaintPage.decodeLineAlpha(readPixels(line)),
       labels: window.PaintPage.decodeLabels(readPixels(region))
     });
+    page.isPicture = true;
+    return page;
   }
 
   function loadPaintPage(art) {

@@ -201,19 +201,69 @@
   }
 
   // 칸과 칸 사이의 윤곽선을 지우고 두 칸을 맞붙인다. 한 칸 안에 그은 선(수염, 잎맥)과 까맣게 칠한 자리(눈동자)는 남긴다.
-  // 칸의 번호와 자리는 그대로라 같은 기록으로 칠할 수 있다.
+  // 칸의 번호는 그대로이고, 기록이 가리키는 칸은 넓히기 전의 번호표(anchors)로 찾으므로 같은 기록으로 칠할 수 있다.
   const LINE_REACH = 7;
   // 윤곽선을 지우고 남은 토막. 이만큼 길게 이어졌거나(LONG) 점처럼 도톰할 때만(DOT) 그림의 일부로 보고 남긴다.
   const LONG = 240;
   const DOT = { size: 40, depth: 3 };
-  function removeLines({ width, height, base, lineAlpha, labels }) {
+  // 선보다 두껍게(BLOT) 까맣게 메운 자리. 한 칸 안에 있거나(inside), 칸에 걸쳤어도 동그랗거나(눈동자), 아주 크면(huge) 그림의 일부라 둥글게 다듬어 남기고,
+  // 칸과 칸 사이의 틈이면 둘레의 색이 그 자리까지 번지게 한다. tiny 보다 작은 칸은 눈동자의 반짝임 같은 것이라 이웃으로 치지 않는다.
+  const BLOT = { depth: 7, huge: 20, tiny: 600, inside: 0.8, mostly: 0.6, round: 5 };
+  // kept 는 남길 자리까지의 거리(없으면 null), gaps 는 틈에 든 픽셀들
+  function findBlots({ width, height, lineAlpha, regions }, joined) {
+    const thick = measureOpenness(Uint8Array.from(lineAlpha, (alpha) => alpha > 60 ? 1 : 0), width, height);
+    const isFar = new Uint8Array(thick.length).fill(1);
+    // 마지막으로 다녀간 덩어리의 번호
+    const seen = new Uint16Array(thick.length);
+    const gaps = [];
+    let isEmpty = true;
+    let turn = 0;
+    for (let start = 0; start < thick.length; start++) {
+      if (thick[start] <= BLOT.depth || seen[start]) continue;
+      turn++;
+      const core = [start];
+      seen[start] = turn;
+      // 두꺼운 자리는 종이 끝에 닿지 않으므로 줄이 바뀌는 것을 따로 보지 않는다.
+      const visit = (list, pos, least) => {
+        for (const to of [pos + 1, pos - 1, pos + width, pos - width]) if (thick[to] > least && seen[to] !== turn) {
+          seen[to] = turn;
+          list.push(to);
+        }
+      };
+      for (let at = 0; at < core.length; at++) visit(core, core[at], BLOT.depth);
+      const blot = core.slice();
+      for (let ring = 0, from = 0; ring < BLOT.depth * 2.5; ring++) {
+        const end = blot.length;
+        for (; from < end; from++) visit(blot, blot[from], 0);
+      }
+      const counts = new Map();
+      let total = 0;
+      blot.forEach((pos) => {
+        const region = regions[joined[pos]];
+        if (!region || region.size < BLOT.tiny) return;
+        total++;
+        counts.set(region, (counts.get(region) || 0) + 1);
+      });
+      const deepest = core.reduce((most, pos) => Math.max(most, thick[pos]), 0);
+      const share = Math.max(0, ...counts.values()) / Math.max(1, total);
+      // 원이면 3.1, 세모나 뾰족한 틈이면 5를 넘는다.
+      const isRound = core.length < BLOT.round * (deepest - BLOT.depth) ** 2;
+      if (deepest > BLOT.huge || share >= BLOT.inside || share >= BLOT.mostly && isRound) {
+        isEmpty = false;
+        core.forEach((pos) => { isFar[pos] = 0; });
+      } else gaps.push(...blot);
+    }
+    return { kept: isEmpty ? null : measureOpenness(isFar, width, height), gaps };
+  }
+
+  function removeLines({ width, height, base, lineAlpha, labels, regions }) {
     const joined = Uint16Array.from(labels);
     const next = { base: Uint8ClampedArray.from(base), lineAlpha: Uint8Array.from(lineAlpha) };
     const isNear = (pos, to) => to >= 0 && to < joined.length && Math.abs(to % width - pos % width) <= 1;
     const steps = [1, -1, width, -width];
     let edge = [];
     for (let pos = 0; pos < joined.length; pos++) if (joined[pos] && steps.some((step) => isNear(pos, pos + step) && !joined[pos + step])) edge.push(pos);
-    for (let far = 0; far < LINE_REACH && edge.length > 0; far++) {
+    for (let far = 0; far < LINE_REACH + BLOT.huge && edge.length > 0; far++) {
       const fresh = [];
       edge.forEach((pos) => steps.forEach((step) => {
         const to = pos + step;
@@ -244,7 +294,18 @@
       next.lineAlpha[pos] = 0;
       next.base.fill(255, pos * 4, pos * 4 + 3);
     };
-    for (let pos = 0; pos < joined.length; pos++) if (lineAlpha[pos] && joined[pos] && isBetween(pos)) erase(pos);
+    const { kept, gaps } = findBlots({ width, height, lineAlpha, regions }, joined);
+    gaps.forEach((pos) => { if (joined[pos]) erase(pos); });
+    for (let pos = 0; pos < joined.length; pos++) {
+      if (!next.lineAlpha[pos] || !joined[pos] || !isBetween(pos)) continue;
+      const ink = kept ? Math.min(lineAlpha[pos], Math.max(0, Math.min(1, BLOT.depth + 1 - kept[pos])) * 255 | 0) : 0;
+      if (ink === 0) erase(pos);
+      else if (ink < lineAlpha[pos]) {
+        next.lineAlpha[pos] = ink;
+        next.base.fill(255 - ink, pos * 4, pos * 4 + 3);
+      }
+    }
+    if (kept) kept.forEach((far, pos) => { if (far < BLOT.depth && lineAlpha[pos] === 255) joined[pos] = 0; });
     const isLeft = Uint8Array.from(next.lineAlpha, (alpha) => alpha > 60 ? 1 : 0);
     const thick = measureOpenness(isLeft, width, height);
     const stack = [];
@@ -264,7 +325,7 @@
     }
     // 남긴 선에 닿지 않은 흐린 테두리도 함께 지운다.
     for (let pos = 0; pos < joined.length; pos++) if (next.lineAlpha[pos] && !isLeft[pos] && joined[pos] && !steps.some((step) => isNear(pos, pos + step) && isLeft[pos + step])) erase(pos);
-    return createPaintPage({ width, height, ...next, labels: joined });
+    return { ...createPaintPage({ width, height, ...next, labels: joined }), anchors: labels };
   }
 
   // 칸 가장자리에서 얼마나 들어왔는지 (0 ~ WATER_EDGE). 물감이 가장자리에 고이는 모습에 쓴다.

@@ -4,7 +4,10 @@
   function useExport(flash, scene) {
     const [videoState, setVideoState] = React.useState("idle");
     const madeRef = React.useRef(null);
+    // 장면이 바뀐 횟수. 만드는 사이에 바뀌었으면 그 영상은 지금 보는 그림이 아니다.
+    const turnRef = React.useRef(0);
     React.useEffect(() => {
+      turnRef.current++;
       madeRef.current = null;
       setVideoState("idle");
     }, [scene]);
@@ -27,9 +30,12 @@
         return;
       }
       setVideoState("making");
+      const turn = turnRef.current;
+      const isCurrent = () => turn === turnRef.current;
       try {
         const file = await SaveImage.makeReplayVideo(art, fills, finish);
         if (SaveImage.canShareFile(file)) {
+          if (!isCurrent()) return;
           madeRef.current = { fills, file };
           setVideoState("ready");
           return;
@@ -39,7 +45,7 @@
       } catch (_) {
         flash("영상을 만들지 못했어요");
       }
-      setVideoState("idle");
+      if (isCurrent()) setVideoState("idle");
     };
 
     return { videoState, saveImage, saveVideo };

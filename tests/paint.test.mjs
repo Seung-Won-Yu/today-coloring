@@ -352,3 +352,52 @@ test('윤곽선을 지운 종이는 칸을 그대로 두고 선이 있던 자리
   assert.deepEqual([...new Set(middle)].sort(), [[0xE0, 0x58, 0x4F], [0x3E, 0x6F, 0xB0]].map((color) => color.join()).sort());
   assert.equal(page.lineAlpha[30 * 160 + 79], 255);
 });
+
+test('윤곽선을 지워도 대칭으로 칠한 기록이 다른 칸을 칠하지 않는다', () => {
+  const page = createQuarters();
+  // 좌우로 뒤집은 자리가 선 위에 떨어지는 기록. 그림이 정확한 대칭이 아니면 생긴다.
+  const width = page.width;
+  const labels = Uint16Array.from(page.labels);
+  const lineAlpha = Uint8Array.from(page.lineAlpha);
+  const mirror = 20 * width + (width - 1 - 20);
+  labels[mirror] = 0;
+  lineAlpha[mirror] = 255;
+  const lined = PaintPage.createPaintPage({ width, height: page.height, base: page.base, lineAlpha, labels });
+  const bare = PaintEngine.createPaintSession(PaintPage.removeLines(lined));
+  bare.applyFills([{ x: 20, y: 20, color: RED, v: 2, r: [1, 1] }]);
+  assert.deepEqual(colorAt(bare, 40, 30), [0xE0, 0x58, 0x4F]);
+  assert.deepEqual(colorAt(bare, 120, 30), [255, 255, 255]);
+});
+
+test('까맣게 메운 자리는 윤곽선을 지워도 통째로 남고, 다 그려진 그림의 선은 지우지 않는다', () => {
+  const { Finish, PaintPage: pages } = loadScripts([...ENGINE, 'js/utils/finish.js']);
+  const { width, height, base, lineAlpha, labels } = createQuarters();
+  // 네 칸이 만나는 가운데를 지름 48 의 까만 원으로 메운다.
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (Math.hypot(x - 79.5, y - 59) > 24) continue;
+    const pos = y * width + x;
+    lineAlpha[pos] = 255;
+    labels[pos] = 0;
+    base.fill(0, pos * 4, pos * 4 + 3);
+  }
+  const page = pages.createPaintPage({ width, height, base, lineAlpha, labels });
+  const bare = pages.removeLines(page);
+  for (let turn = 0; turn < 24; turn++) {
+    const at = (far) => Math.round(59 + Math.sin(turn * Math.PI / 12) * far) * width + Math.round(79.5 + Math.cos(turn * Math.PI / 12) * far);
+    assert.equal(bare.lineAlpha[at(20)], 255, `원 안 ${turn}`);
+    assert.equal(bare.lineAlpha[at(30)], 0, `원 밖 ${turn}`);
+  }
+  page.isPicture = true;
+  assert.equal(Finish.createSession(page, { look: 'oil', bare: true }).page, page);
+});
+
+test('예전 그림은 붓이나 지우개를 써도 채우는 방식이 바뀌지 않는다', () => {
+  const { pickLook, LATEST, FLAT } = PaintEngine;
+  const stroke = { x: 20, y: 20, color: RED, v: 4, w: 10, s: '00000' };
+  const wipe = { x: 20, y: 20, color: '#FFFFFF', m: 'erase', v: 4 };
+  assert.equal(pickLook([]), LATEST);
+  assert.equal(pickLook([stroke]), LATEST);
+  assert.equal(pickLook([{ x: 20, y: 20, color: RED }, stroke, wipe]), FLAT);
+  assert.equal(pickLook([{ x: 20, y: 20, color: RED, m: 'water', v: 3 }, wipe, { ...stroke, s: undefined, to: BLUE, g: [0, 0, 1, 1] }]), 3);
+  assert.equal(pickLook([{ x: 20, y: 20, color: RED, v: LATEST }]), LATEST);
+});

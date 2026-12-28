@@ -22,6 +22,8 @@
       }).catch(() => {});
     };
     const findKept = (artId, fills) => items.find((item) => item.artId === artId && ProgressRules.sameFills(item.fills, fills));
+    // 이 기록이 이어 칠한 것이면, 그 바탕이 된 작품
+    const findOrigin = (artId, fills) => items.find((item) => item.artId === artId && ProgressRules.isContinuation(item.fills, fills));
 
     return {
       items,
@@ -36,7 +38,7 @@
       keep(art, fills, finish) {
         const now = Date.now();
         const item = { id: "g" + now, artId: art.id, fills, date: now, ...(finish ? { finish } : {}) };
-        const before = items.find((other) => other.artId === art.id && ProgressRules.isContinuation(other.fills, fills));
+        const before = findOrigin(art.id, fills);
         const result = AppStorage.addGalleryItem(item, before && before.id);
         setItems(result.value);
         if (!result.saved) {
@@ -46,6 +48,7 @@
         renderPreview(art, item);
       },
       findKept,
+      findOrigin,
       // 담아 둔 작품의 화풍을 바꾼다. 칠한 기록은 그대로다.
       changeFinish(item, finish) {
         const next = { ...item, finish: finish || undefined, snapshotDataUrl: undefined };
@@ -53,6 +56,7 @@
         setItems(result.value);
         if (openedRef.current && openedRef.current.id === item.id) setViewed(next);
         if (result.saved) renderPreview(findArtwork(item.artId), next);
+        else flash(STORAGE_FULL_MESSAGE);
       },
       // 보고 있던 작품을 지운다. 지웠으면 true
       removeViewed() {

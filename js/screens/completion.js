@@ -40,7 +40,7 @@
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
         e("p", null, saved ? "내 작품에 담았어요" : "완성했어요"),
-        e(window.FinishPicker, { fills, finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
+        e(window.FinishPicker, { art, fills, finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
       ),
       e("div", { className: "completion__actions" },
         saved ? e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장") : e(BigButton, { icon: "frame", onClick: onKeep }, "내 작품에 담기"),

@@ -18,8 +18,6 @@
   const TOUR_LIMIT = 12;
   const REMAINING_COLOR = "#F2A33A";
   const ZOOM_STEP = 1.5;
-  // 명암 없이 고르게 칠하는 방식 (paint.js 의 v)
-  const FLAT = 2;
 
   // 남은 칸 찾기. 많이 남았으면 전체를 반짝이고, 적게 남았으면 한 칸씩 찾아가 확대한다.
   function useRemainingTour({ apiRef, boxRef, allows, focus, measure }) {
@@ -154,8 +152,7 @@
     const tool = isGuided && box.tool === "pick" ? "fill" : box.tool;
     const canMirror = React.useMemo(() => Boolean(symmetry) && (!isGuided || apiRef.current.isSymmetricBy(symmetry, guide.numberOf)), [symmetry, isGuided]);
     const spin = canMirror && settings.symmetric ? symmetry : undefined;
-    // 새 방식은 새로 시작한 그림에만 쓴다. 예전에 칠하던 그림의 느낌이 중간에 바뀌지 않게 한다.
-    const look = !shaded ? FLAT : fills.length === 0 ? window.PaintEngine.LATEST : Math.max(FLAT, ...fills.map((fill) => fill.v || 0));
+    const look = React.useMemo(() => shaded ? window.PaintEngine.pickLook(fills) : window.PaintEngine.FLAT, [shaded, fills]);
     // 지우개와 블렌딩은 이미 칠한 자리를 다루므로 번호를 가리지 않는다.
     const isMending = tool === "erase" || tool === "blend";
 

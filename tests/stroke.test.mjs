@@ -181,3 +181,37 @@ test('자리의 색을 집는다', () => {
   assert.match(session.colorNear(40, 40), /^#[0-9A-F]{6}$/);
   assert.notEqual(session.colorNear(40, 40), BLUE);
 });
+
+test('붓질한 칸을 톡 지워도 그 뒤에 칠한 옆 칸은 그대로다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const fills = [draw(session, { m: 'pencil', w: 40 }, [[60, 30], [74, 50]])];
+  fills.push({ x: 120, y: 40, color: BLUE, v: 2 });
+  session.applyFills(fills);
+  fills.push({ x: 60, y: 30, color: '#FFFFFF', m: 'erase', v: 4 });
+  session.applyFills(fills);
+  assert.deepEqual(colorAt(session, 84, 40), [0x3E, 0x6F, 0xB0]);
+  assert.deepEqual(session.pixels, again(page, fills).pixels);
+});
+
+test('긋고 채우고 지우고 되돌리기를 아무렇게나 섞어도 다시 연 그림과 같다', () => {
+  const page = createPage();
+  let seed = 20261228;
+  const random = (size) => (seed = seed * 48271 % 2147483647) % size;
+  const pick = (list) => list[random(list.length)];
+  const spot = () => [4 + random(152), 4 + random(152), 0.2 + random(80) / 100];
+  const session = PaintEngine.createPaintSession(page);
+  let fills = [];
+  for (let step = 0; step < 160; step++) {
+    const inside = { x: 10 + random(2) * 80 + random(60), y: 10 + random(2) * 80 + random(60) };
+    const kind = random(10);
+    if (kind < 5) {
+      const points = [[inside.x, inside.y, 0.5], ...Array.from({ length: 1 + random(4) }, spot)];
+      fills = [...fills, draw(session, { m: pick(['pencil', 'water', 'oil', 'erase', 'blend', 'blend']), w: 8 + random(40), color: pick([RED, BLUE]), ...(random(2) ? { f: 1 } : {}) }, points)];
+    } else if (kind < 7) fills = [...fills, { ...inside, color: pick([RED, BLUE, '#F6C84C']), m: pick(['pencil', 'oil']), v: 4 }];
+    else if (kind < 8) fills = [...fills, { ...inside, color: '#FFFFFF', m: 'erase', v: 4 }];
+    else fills = fills.slice(0, Math.max(0, fills.length - 1 - random(2)));
+    session.applyFills(fills);
+    assert.deepEqual(session.pixels, again(page, fills).pixels, `${step}번째`);
+  }
+});
