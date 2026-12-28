@@ -296,7 +296,7 @@
       e("header", { className: "studio-bar" },
         e("button", { type: "button", className: "icon-btn", onClick: onExit, "aria-label": exitLabel }, e(Icon, { name: "back", size: 26 })),
         e("h1", { className: "studio-bar__title" }, art.title, progress && e("small", null, progress.percent + "%")),
-        guide && e(ModeSwitch, { guided: isGuided, onGuided: (guided) => onSettings({ guided }) }),
+        guide && e(ModeSwitch, { guided: isGuided, onGuided: (guided) => { setCovered(null); onSettings({ guided }); } }),
         e("div", { className: "studio-bar__tools" },
           hasPhoto && isWide && e("button", { type: "button", className: "photo-btn", onClick: () => toggleCover("photo"), "aria-label": "원래 사진 보기", "aria-pressed": showsPhoto }, e("img", { src: art.photoSrc, alt: "" })),
           e("button", { type: "button", className: "icon-btn", onClick: undo, disabled: undoDepth === 0, "aria-label": "되돌리기", title: "되돌리기 (⌘Z)" }, e(Icon, { name: "undo", size: 23 })),

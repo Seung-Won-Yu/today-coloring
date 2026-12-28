@@ -39,9 +39,27 @@
     if (samples.size > 60) samples.delete(samples.keys().next().value);
     return image;
   }
+  // 견본은 한 번에 하나씩 그린다. 화면을 열거나 색을 바꿀 때 재료 수만큼 멈칫하지 않는다.
+  const waiting = new Set();
+  let timer = 0;
+  function drawNext() {
+    const [draw] = waiting;
+    waiting.delete(draw);
+    timer = waiting.size ? window.setTimeout(drawNext) : 0;
+    if (draw) draw();
+  }
+  function drawInTurn(draw) {
+    waiting.add(draw);
+    timer = timer || window.setTimeout(drawNext);
+    return () => waiting.delete(draw);
+  }
   function StrokeSample({ medium, color }) {
     const canvasRef = React.useRef(null);
-    React.useEffect(() => { canvasRef.current.getContext("2d").putImageData(drawSample(medium, color), 0, 0); }, [medium, color]);
+    React.useEffect(() => {
+      const draw = () => canvasRef.current.getContext("2d").putImageData(drawSample(medium, color), 0, 0);
+      if (samples.has(medium + color)) draw();
+      else return drawInTurn(draw);
+    }, [medium, color]);
     return e("canvas", { ref: canvasRef, className: "stroke-sample", width: SAMPLE.width, height: SAMPLE.height, "aria-hidden": "true" });
   }
 

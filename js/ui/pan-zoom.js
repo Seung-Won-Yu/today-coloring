@@ -98,6 +98,12 @@
         }
         applyView(clampView(view, gesture.box, gesture.area));
       };
+      // 끌어 옮긴 뒤 손을 떼면 브라우저가 누른 것으로도 알려 준다. 그림 위에서는 그 한 번을 넘긴다.
+      let hasPanned = false;
+      const skipClickAfterPan = (event) => {
+        if (hasPanned && boxRef.current.contains(event.target)) event.stopPropagation();
+        hasPanned = false;
+      };
       const handleDown = (event) => {
         const isWheelButton = event.pointerType === "mouse" && event.button === 1;
         if (event.pointerType === "mouse" && event.button !== 0 && !isWheelButton) return;
@@ -112,6 +118,7 @@
         pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         // 두 번째 손가락이 닿으면 칠하기가 아니라 확대다. 모두 뗄 때까지 칠하지 않는다.
         const isFirst = pointers.size === 1;
+        if (isFirst) hasPanned = false;
         const options = optionsRef.current;
         const isMover = isWheelButton || hasPen && event.pointerType === "touch";
         tap = isFirst ? { x: event.clientX, y: event.clientY } : null;
@@ -134,6 +141,7 @@
         if (tap) {
           if (Math.hypot(point.x - tap.x, point.y - tap.y) <= DRAG_THRESHOLD) return;
           tap = null;
+          hasPanned = true;
           area.classList.add("is-panning");
         }
         moveGesture();
@@ -172,6 +180,7 @@
       sizes.observe(area);
       sizes.observe(boxRef.current);
       area.addEventListener("pointerdown", handleDown);
+      area.addEventListener("click", skipClickAfterPan, true);
       window.addEventListener("pointermove", handleMove);
       window.addEventListener("pointerup", handleUp);
       window.addEventListener("pointercancel", handleUp);
@@ -180,6 +189,7 @@
         window.clearTimeout(settleTimerRef.current);
         sizes.disconnect();
         area.removeEventListener("pointerdown", handleDown);
+        area.removeEventListener("click", skipClickAfterPan, true);
         window.removeEventListener("pointermove", handleMove);
         window.removeEventListener("pointerup", handleUp);
         window.removeEventListener("pointercancel", handleUp);

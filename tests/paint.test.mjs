@@ -386,6 +386,16 @@ test('유리와 고르게 칠하는 마카는 같은 색이어도 서로 다른 
   assert.deepEqual(session.pixels, lit);
 });
 
+test('스테인드글라스 도안은 다른 재료로 칠한 칸이 생기기 전까지 유리로 연다', () => {
+  const { Toolbox } = loadScripts(['js/state/toolbox.js'], { React: {} });
+  const starts = (category, ...mediums) => Toolbox.startsWithGlass({ category }, mediums.map((m) => ({ m })));
+  assert.equal(starts('스테인드글라스'), true);
+  assert.equal(starts('스테인드글라스', 'glass', 'blend', 'erase'), true);
+  assert.equal(starts('스테인드글라스', 'glass', 'pencil'), false);
+  assert.equal(starts('스테인드글라스', undefined), false, '유리가 없던 때 마카로 칠하던 그림');
+  assert.equal(starts('꽃과 식물'), false);
+});
+
 test('완성작의 화풍은 기록을 고치지 않고, 반짝이와 금속은 그대로 둔다', () => {
   const { Finish, PaintEngine: engine } = loadScripts([...ENGINE, 'js/utils/finish.js']);
   const fills = [fill(10, 10, RED), { ...fill(40, 30, BLUE), m: 'glitter' }, { ...fill(51, 6, RED), m: 'pencil' }];

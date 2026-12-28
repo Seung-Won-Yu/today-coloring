@@ -237,18 +237,32 @@
     if (panes) return panes;
     const { createClouds } = window.PaintTexture;
     const [wide, middle, fine, bump] = [[4, 311], [8, 317], [16, 331], [34, 337]].map(([cells, seed]) => createClouds(PANE, cells, seed));
-    const read = (tile, x, y) => tile[(y & PANE - 1) * PANE + (x & PANE - 1)];
-    const at = (pos) => [pos % PANE, pos / PANE | 0];
-    const streaks = Float32Array.from(wide, (_, pos) => {
-      const [x, y] = at(pos);
-      const bent = x + (wide[pos] - 0.5) * 150 | 0;
-      return clamp(((read(middle, bent * 3, y) * 0.62 + read(fine, bent * 5, y) * 0.38) - 0.2) / 0.6, 0, 1);
-    });
-    const ripples = Float32Array.from(wide, (_, pos) => { const [x, y] = at(pos); return bump[pos] * 0.7 + read(fine, x + 90, y + 40) * 0.3; });
-    // 왼쪽 위에서 온 빛이 결의 비탈에 닿은 정도
-    const slopeOf = (tile, reach, strength) => Float32Array.from(tile, (_, pos) => { const [x, y] = at(pos); return clamp((read(tile, x + reach, y + reach) - read(tile, x - reach, y - reach)) * strength, -1, 1); });
-    const pack = (tile, slope) => Uint16Array.from(tile, (value, pos) => Math.round(clamp(value, 0, 1) * 255) << 8 | Math.round((slope[pos] + 1) * 127));
-    panes = [pack(streaks, slopeOf(streaks, 1, 6)), pack(ripples, slopeOf(ripples, 2, 3.2))];
+    const LAST = PANE - 1;
+    const streaks = new Float32Array(PANE * PANE);
+    const ripples = new Float32Array(PANE * PANE);
+    for (let y = 0, pos = 0; y < PANE; y++) {
+      const row = y * PANE;
+      const lower = (y + 40 & LAST) * PANE;
+      for (let x = 0; x < PANE; x++, pos++) {
+        const bent = x + (wide[pos] - 0.5) * 150 | 0;
+        streaks[pos] = clamp((middle[row + (bent * 3 & LAST)] * 0.62 + fine[row + (bent * 5 & LAST)] * 0.38 - 0.2) / 0.6, 0, 1);
+        ripples[pos] = bump[pos] * 0.7 + fine[lower + (x + 90 & LAST)] * 0.3;
+      }
+    }
+    // 높이(위 8비트)와, 왼쪽 위에서 온 빛이 결의 비탈에 닿은 정도(아래 8비트)를 한 값에 담는다.
+    const pack = (tile, reach, strength) => {
+      const packed = new Uint16Array(PANE * PANE);
+      for (let y = 0, pos = 0; y < PANE; y++) {
+        const below = (y + reach & LAST) * PANE;
+        const above = (y - reach & LAST) * PANE;
+        for (let x = 0; x < PANE; x++, pos++) {
+          const slope = clamp((tile[below + (x + reach & LAST)] - tile[above + (x - reach & LAST)]) * strength, -1, 1);
+          packed[pos] = Math.round(clamp(tile[pos], 0, 1) * 255) << 8 | Math.round((slope + 1) * 127);
+        }
+      }
+      return packed;
+    };
+    panes = [pack(streaks, 1, 6), pack(ripples, 2, 3.2)];
     return panes;
   }
 

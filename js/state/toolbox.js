@@ -35,8 +35,8 @@
     return last ? last.color : listSets(art)[0].colors[FIRST_COLOR_INDEX].c;
   }
 
-  // 스테인드글라스 도안은 유리로 칠하기 시작한다. 다른 재료를 고르기 전까지만이고, 다른 도안에서 쓰던 재료는 그대로 남는다.
-  const startsWithGlass = (art, fills) => art.category === "스테인드글라스" && fills.every((fill) => fill.m === "glass" || fill.m === "erase");
+  // 스테인드글라스 도안은 다른 재료로 칠한 칸이 생기기 전까지 유리로 연다. 다른 도안에서 쓰던 재료는 그대로 남는다.
+  const startsWithGlass = (art, fills) => art.category === "스테인드글라스" && fills.every((fill) => ["glass", "erase", "blend"].includes(fill.m));
 
   // settings  { tool, medium, sizes, opacity, second, recent, symmetric, free, round }
   function useToolbox({ art, fills, settings, onSettings }) {
@@ -87,5 +87,5 @@
     };
   }
 
-  window.Toolbox = { TOOLS, MEDIA, listSets, useToolbox };
+  window.Toolbox = { TOOLS, MEDIA, listSets, startsWithGlass, useToolbox };
 })();

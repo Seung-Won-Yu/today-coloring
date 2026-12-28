@@ -74,7 +74,7 @@
     const gallery = window.GalleryState.useGallery(flash);
     // 완성 화면에서 고른 화풍. 아직 내 작품에 담지 않은 그림의 것이고, 담은 뒤에는 작품과 함께 저장된다.
     const [draftLook, setDraftLook] = React.useState(null);
-    const [paintedPercent, setPaintedPercent] = React.useState(null);
+    const [measured, setMeasured] = React.useState(null);
     const reloadRecords = () => {
       painting.reload();
       gallery.reload();
@@ -201,7 +201,7 @@
         // 더 칠하고 돌아와도 고른 화풍을 지킨다. 담아 둔 작품을 이어 칠했으면 그 작품의 화풍에서 시작한다.
         if (!draftLook || draftLook.artId !== art.id || draftLook.originId !== originId) setDraftLook({ artId: art.id, originId, finish: origin ? origin.finish : null });
         // 저장된 값은 한 칸 더 칠하기 전까지 비어 있을 수 있어, 지금 종이에서 잰다.
-        setPaintedPercent(painting.artApiRef.current ? painting.artApiRef.current.getProgress().percent : null);
+        setMeasured(painting.artApiRef.current && { fills: paint.fills, percent: painting.artApiRef.current.getProgress().percent });
         go("done");
       }
     };
@@ -351,7 +351,7 @@
           if (kept) gallery.changeFinish(kept, next);
           else setDraftLook({ ...draftLook, finish: next });
         },
-        percent: paintedPercent,
+        percent: measured && measured.fills === paint.fills ? measured.percent : progress[art.id]?.percent,
         saved: Boolean(kept),
         calm: !settings.paintFeedback,
         videoState,
