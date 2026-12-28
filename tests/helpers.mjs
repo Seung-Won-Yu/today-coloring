@@ -8,8 +8,10 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 
 export function loadScripts(files, globals = {}) {
-  const context = vm.createContext({ console, ...globals });
+  const context = vm.createContext({ console, atob, ...globals });
   context.window = context;
+  // vm 안에서는 전역 이름을 찾는 값이 비싸다. 계산에 자주 쓰는 것을 렉시컬 이름으로 두면 열 배쯤 빨라진다.
+  vm.runInContext(['Math', 'Float32Array', 'Float64Array', 'Int32Array', 'Uint8Array', 'Uint8ClampedArray'].map((name) => `const ${name} = globalThis.${name};`).join('\n'), context);
   files.forEach((file) => vm.runInContext(read(file), context, { filename: file }));
   return context;
 }

@@ -16,6 +16,14 @@
 .is-drawn > .maker__line { clip-path:inset(0); transition:clip-path .9s cubic-bezier(.5, 0, .2, 1); }
 .maker__failed { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:var(--sheet); text-align:center; font-weight:600; }
 .maker__paper--sample { cursor:pointer; }
+/* 얼굴 자리: 사진을 조금 눌러 두고 동그라미 안만 환하게 둔다. */
+.face-marks { position:absolute; inset:0; overflow:hidden; touch-action:none; cursor:crosshair; }
+.face-marks__ring { position:absolute; min-width:44px; min-height:44px; padding:0; border:2.5px solid #fff; border-radius:50%; background:none; box-shadow:0 0 0 1px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(0, 0, 0, .3); cursor:pointer; }
+.face-marks__ring.is-draft { border-style:dashed; pointer-events:none; }
+.face-marks__off { position:absolute; top:7%; right:7%; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0, 0, 0, .4); }
+.face-marks__off::before,
+.face-marks__off::after { content:""; position:absolute; inset:12px 7px auto; height:2px; border-radius:1px; background:#1D1D1F; transform:rotate(45deg); }
+.face-marks__off::after { transform:rotate(-45deg); }
 
 /* 새 무늬가 앞의 무늬 위로 떠오른다. 첫 화면의 견본도 같이 쓴다. */
 .patterns { position:absolute; inset:0; display:block; background:#fff; }

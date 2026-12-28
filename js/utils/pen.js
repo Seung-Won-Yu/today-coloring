@@ -23,28 +23,85 @@
   // 선으로 그린 그림인지 보는 기준: 선이 차지하는 넓이(ink), 선에서 떨어질 거리(away)와 그러고도 남아야 할 넓이(open),
   // 고르다고 볼 밝기 차이(step)와 그 비율(flat)
   const DRAWN = { ink: [0.012, 0.3], away: 5, open: 0.3, step: 0.012, flat: 0.93 };
+  // 그린 그림에서 새까맣게 칠한 눈동자와 코는 선보다 넓어도 먹이다. 둘레보다 이만큼(drop) 어둡고 이 밝기(light)보다 검어야 한다.
+  const PUPIL = { radius: 22, drop: 0.4, light: 0.46 };
   // 옅은 연필 선은 숲이나 잔디의 결과 헷갈리기 쉬워 더 까다롭게 본다.
   const PENCIL = { drop: 0.07, share: 0.9, ink: [0.008, 0.09], away: 5, open: 0.6, step: 0.012, flat: 0.97 };
 
+  // 이보다 넓은 흐림은 네모난 평균으로 갈음한다.
+  const WIDE = 3;
+
   const toLight = (rgba, i) => Math.cbrt((rgba[i * 4] * 0.299 + rgba[i * 4 + 1] * 0.587 + rgba[i * 4 + 2] * 0.114) / 255);
 
+  // 가로로 한 번, 세로로 한 번 흐린다. 양옆의 무게가 같으므로 짝지어 더하고, 세로는 한 줄씩 통째로 더해 메모리를 차례로 읽는다.
   function blur(plane, w, h, sigma) {
+    if (sigma >= WIDE) return blurWide(plane, w, h, sigma);
     const r = Math.ceil(sigma * 2.5);
-    const kernel = Float32Array.from({ length: r * 2 + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
-    const total = kernel.reduce((a, b) => a + b);
-    const pass = (source, step, line, length, lines) => {
-      const next = new Float32Array(source.length);
-      for (let k = 0; k < lines; k++) for (let i = 0; i < length; i++) {
-        let value = 0;
-        for (let d = -r; d <= r; d++) {
-          const at = i + d;
-          value += kernel[d + r] * source[k * line + (at < 0 ? 0 : at >= length ? length - 1 : at) * step];
-        }
-        next[k * line + i * step] = value / total;
+    const bell = Array.from({ length: r + 1 }, (_, d) => Math.exp(-(d * d) / (2 * sigma * sigma)));
+    const total = bell.reduce((sum, value) => sum + value * 2, -bell[0]);
+    const kernel = Float64Array.from(bell, (value) => value / total);
+    const across = new Float32Array(w * h);
+    // 줄의 양 끝을 r 만큼 늘려 두면 가장자리인지 묻지 않아도 된다.
+    const line = new Float64Array(w + r * 2);
+    for (let y = 0; y < h; y++) {
+      const start = y * w;
+      for (let x = 0; x < w; x++) line[x + r] = plane[start + x];
+      line.fill(plane[start], 0, r).fill(plane[start + w - 1], w + r);
+      for (let x = 0; x < w; x++) {
+        let value = kernel[0] * line[x + r];
+        for (let d = 1; d <= r; d++) value += kernel[d] * (line[x + r - d] + line[x + r + d]);
+        across[start + x] = value;
       }
-      return next;
-    };
-    return pass(pass(plane, 1, w, w, h), w, 1, h, w);
+    }
+    const next = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const start = y * w;
+      for (let x = 0; x < w; x++) next[start + x] = kernel[0] * across[start + x];
+      for (let d = 1; d <= r; d++) {
+        const [above, below] = [Math.max(0, y - d) * w, Math.min(h - 1, y + d) * w];
+        const weight = kernel[d];
+        for (let x = 0; x < w; x++) next[start + x] += weight * (across[above + x] + across[below + x]);
+      }
+    }
+    return next;
+  }
+
+  // 넓게 흐릴 때는 네모난 평균을 세 번 겹친다. 종 모양과 거의 같고, 앞의 합에서 하나를 더하고 빼기만 하므로 아무리 넓어도 걸리는 시간이 같다.
+  function blurWide(plane, w, h, sigma) {
+    const reach = Math.sqrt(sigma * sigma * 4 + 1);
+    const odd = Math.floor((reach - 1) / 2);
+    const more = Math.round((sigma * sigma * 12 - 3 * (odd * 2 + 1) ** 2) / (8 * odd + 8));
+    const radii = [0, 1, 2].map((k) => k < 3 - more ? odd : odd + 1);
+    let [now, next] = [Float32Array.from(plane), new Float32Array(w * h)];
+    radii.forEach((r) => {
+      for (let y = 0; y < h; y++) {
+        const [start, end] = [y * w, y * w + w - 1];
+        let sum = now[start] * r;
+        for (let x = 0; x < r; x++) sum += now[Math.min(end, start + x)];
+        for (let x = 0; x < w; x++) {
+          sum += now[Math.min(end, start + x + r)];
+          next[start + x] = sum / (r * 2 + 1);
+          sum -= now[Math.max(start, start + x - r)];
+        }
+      }
+      [now, next] = [next, now];
+    });
+    const sums = new Float64Array(w);
+    radii.forEach((r) => {
+      const row = (y) => Math.min(h - 1, Math.max(0, y)) * w;
+      for (let x = 0; x < w; x++) sums[x] = now[x] * r;
+      for (let y = 0; y < r; y++) for (let x = 0, at = row(y); x < w; x++) sums[x] += now[at + x];
+      for (let y = 0; y < h; y++) {
+        const [start, enter, leave] = [y * w, row(y + r), row(y - r)];
+        for (let x = 0; x < w; x++) {
+          sums[x] += now[enter + x];
+          next[start + x] = sums[x] / (r * 2 + 1);
+          sums[x] -= now[leave + x];
+        }
+      }
+      [now, next] = [next, now];
+    });
+    return now;
   }
 
   // 점마다 둘레 r 안의 가장 큰 값(sign 1) 또는 작은 값(sign -1)
@@ -196,7 +253,8 @@
   function draw({ rgba, width: w, height: h, least = 1.1 }) {
     const light = blur(Float32Array.from({ length: w * h }, (_, i) => toLight(rgba, i)), w, h, 0.9);
     // 가늘고 검은 것: 둘레의 밝은 빛으로 메웠을 때 크게 밝아지는 자리
-    const closed = reach(reach(light, w, h, BLACK.radius, 1), w, h, BLACK.radius, -1);
+    const close = (radius) => reach(reach(light, w, h, radius, 1), w, h, radius, -1);
+    const closed = close(BLACK.radius);
     const readBlack = ({ drop, share }) => light.map((value, i) => Math.min(closed[i] - value - drop, closed[i] * share - value) * 0.25);
     const black = readBlack(BLACK);
     // 먹선이 없으면 옅은 연필 선으로 그린 그림인지도 본다.
@@ -204,6 +262,10 @@
     // 선으로 그린 그림은 원래 선만 쓴다. 색이 갈리는 자리에 선을 덧긋지 않는다.
     const field = drawn || followStrokes(light, readFlow(light, w, h), w, h).map((value, i) => Math.max(value - INK.weak, black[i]));
     const isDrawn = Boolean(drawn);
+    if (isDrawn) {
+      const around = close(PUPIL.radius);
+      light.forEach((value, i) => { field[i] = Math.max(field[i], Math.min(around[i] - value - PUPIL.drop, PUPIL.light - value) * 0.25); });
+    }
     return { field: keepLinked(field, w, h, isDrawn ? { strong: 0.004, size: 10 } : { strong: INK.strong - INK.weak, least }), isDrawn };
   }
 

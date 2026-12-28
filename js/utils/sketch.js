@@ -279,17 +279,18 @@
   // 사진이나 그림 한 장을 도안으로 바꾼다.
   //   kind    outline 일반 도안 · glass 유리 조각 · lines 손그림의 선. 비워 두면 outline 과 lines 가운데 보고 정한다.
   //   detail  outline 과 glass 면 칸 크기(large·medium·small), lines 면 선을 어디까지 살릴지(bold·normal·faint)
+  //   faces   얼굴로 볼 자리 [{ x, y, size }] (0~1). 비워 두면 알아서 찾는다.
   // 돌려주는 것
-  //   outline·glass  { kind, cells, svg, lines, ink, plan, colors }. 색 없는 선 그림이면 plan 과 colors 가 null 이다.
+  //   outline·glass  { kind, cells, svg, lines, ink, plan, colors, faces }. 색 없는 선 그림이면 plan 과 colors 가, 이미 외곽선이 있는 그림이면 faces 가 null 이다.
   //   lines          { kind, cells, rgba }
-  function convert({ rgba, width, height, kind, detail }) {
+  function convert({ rgba, width, height, kind, detail, faces: wanted }) {
     const shape = kind || (looksLikeLines(rgba, width, height) ? "lines" : "outline");
     if (shape === "lines") {
       const lines = drawLines(rgba, width, height, detail);
       return { kind: shape, cells: countCells(lines, width, height), rgba: lines };
     }
-    const { svg, lines, ink, plan, colors, isPlain } = root.PhotoArt.draw({ rgba, width, height, style: shape, detail });
-    return { kind: shape, cells: countDrawn({ lines, ink }, width, height), svg, lines, ink, plan: isPlain ? null : plan, colors: isPlain ? null : colors };
+    const { svg, lines, ink, plan, colors, faces, isDrawn, isPlain } = root.PhotoArt.draw({ rgba, width, height, style: shape, detail, faces: wanted });
+    return { kind: shape, cells: countDrawn({ lines, ink }, width, height), svg, lines, ink, faces: isDrawn ? null : faces, plan: isPlain ? null : plan, colors: isPlain ? null : colors };
   }
 
   root.Sketch = { convert, countDrawn, looksLikeLines };
@@ -298,7 +299,7 @@
 // 워커로 열렸을 때
 if (typeof window === "undefined" && typeof importScripts === "function") {
   self.window = self;
-  importScripts(...["paint-page.js", "pen.js", "faces.js", "regions.js", "tracing.js", "glass-cuts.js", "photo-art.js"].map((file) => file + self.location.search));
+  importScripts(...["paint-page.js", "pen.js", "../data/face-model.js", "face-finder.js", "mouth.js", "features.js", "faces.js", "regions.js", "tracing.js", "glass-cuts.js", "photo-art.js"].map((file) => file + self.location.search));
   self.onmessage = ({ data: { id, ...request } }) => {
     try {
       const made = self.Sketch.convert(request);

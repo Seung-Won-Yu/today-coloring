@@ -3,6 +3,7 @@
   const e = React.createElement;
   const { BigButton } = window.UIComponents;
   const { CoverImage } = window.ArtworkView;
+  const { FaceMarks, toPicture, toPaper } = window.MakerFaces;
 
   const PAPER = window.LINE_ART_SIZE;
   const PHOTO_WIDTH = 448;
@@ -71,10 +72,10 @@
   }
 
   // 바꾸는 계산은 이 화면에서만 쓰므로 여기서 불러온다. 주소는 index.html 에 적혀 있다.
-  const srcOf = (file) => document.getElementById("late-files").content.querySelector(`script[src*='utils/${file}']`).getAttribute("src");
-  const SKETCH_SRC = srcOf("sketch.js");
+  const srcOf = (file) => document.getElementById("late-files").content.querySelector(`script[src*='${file}']`).getAttribute("src");
+  const SKETCH_SRC = srcOf("utils/sketch.js");
   // 워커를 못 열 때 여기서 직접 부를 파일. 워커는 sketch.js 가 같은 것을 스스로 부른다.
-  const HELPERS = ["pen.js", "faces.js", "regions.js", "tracing.js", "glass-cuts.js", "photo-art.js"];
+  const HELPERS = ["data/face-model", ...["pen", "face-finder", "mouth", "features", "faces", "regions", "tracing", "glass-cuts", "photo-art"].map((name) => "utils/" + name)].map((name) => name + ".js");
   const loadScript = (src) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = src;
@@ -333,6 +334,9 @@
     const [isSaving, setIsSaving] = React.useState(false);
     const [title, setTitle] = React.useState(defaultTitle);
     const [look, setLook] = React.useState(LOOKS.colored[0].id);
+    // 사람이 손본 얼굴의 자리 (사진의 픽셀). 손대기 전에는 비워 두고 알아서 찾는다.
+    const [marks, setMarks] = React.useState(null);
+    const [isMarking, setIsMarking] = React.useState(false);
     const shownKind = kind || result && result.kind || "outline";
     const looks = shownKind !== "lines" && (!result || result.plan) ? LOOKS.colored : LOOKS.plain;
     // 선 그림에는 정해 둔 색이 없어 칠한 모습도 없다.
@@ -351,6 +355,8 @@
       setFailed(false);
       setResult(null);
       setKind(null);
+      setMarks(null);
+      setIsMarking(false);
       openPicture(file).then((opened) => {
         if (cancelled) return;
         setPicture(opened);
@@ -371,7 +377,7 @@
         const { width, height } = PAPER;
         const rgba = photoRef.current.getContext("2d").getImageData(0, 0, width, height).data;
         try {
-          const made = await converterRef.current.convert({ rgba, width, height, kind, detail });
+          const made = await converterRef.current.convert({ rgba, width, height, kind, detail, faces: marks ? toPaper(marks, view) : undefined });
           if (made.cells === null) made.cells = (await loadSketch()).countDrawn(made, width, height);
           if (id !== requestRef.current) return;
           setFailed(false);
@@ -381,7 +387,7 @@
         }
       }, 60);
       return () => window.clearTimeout(timer);
-    }, [picture, isMoving, isMoving ? null : view, kind, kind ? detail : details]);
+    }, [picture, isMoving, isMoving ? null : view, kind, kind ? detail : details, marks]);
 
     React.useLayoutEffect(() => {
       if (!result || result.isOld) return undefined;
@@ -399,7 +405,8 @@
     };
     const optionsRef = React.useRef({});
     optionsRef.current = {
-      picture,
+      // 얼굴을 짚는 동안에는 사진이 움직이지 않는다.
+      picture: isMarking ? null : picture,
       view,
       onMove: (next) => {
         optionsRef.current.view = next;
@@ -412,7 +419,7 @@
 
     const isFilled = Boolean(picture && view) && view.scale >= fillScale(picture) * 0.999;
     const handleKey = (event) => {
-      if (!picture) return;
+      if (!picture || isMarking) return;
       const steps = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
       const zooms = { "+": 1.15, "=": 1.15, "-": 1 / 1.15 };
       if (steps[event.key]) place(keepOnPaper(picture, { ...view, x: view.x + steps[event.key][0], y: view.y + steps[event.key][1] }));
@@ -422,6 +429,7 @@
     };
     const rotate = () => {
       const turned = turn(picture);
+      setMarks(null);
       setPicture(turned);
       place(placeCenter(turned, isFilled ? fillScale(turned) : fitScale(turned)));
     };
@@ -460,13 +468,18 @@
       }
     };
 
+    // 다시 긋는 동안에는 방금 짚은 자리를 먼저 보여 준다.
+    const faces = marks && !isReady ? toPaper(marks, view) : result && result.faces || [];
+    const canMark = shownKind !== "lines" && Boolean(result && result.faces);
+    const missed = marks && isReady && result.faces && toPaper(marks, view).length > result.faces.length;
+    const markHint = missed ? "거기서는 얼굴을 못 찾았어요. 끌어서 크기를 맞춰 보세요" : "얼굴을 누르면 더하고, 동그라미를 누르면 빼요";
     const { label, options } = DETAILS[shownKind];
     const status = isReady ? result.cells > 0 ? `칠할 칸 ${result.cells}개` : "칠할 칸을 찾지 못했어요. 다른 그림을 골라 주세요." : "선을 긋는 중";
     return e(React.Fragment, null,
       e("div", { className: "maker__stage" },
         e("div", {
           ref: paperRef,
-          className: "print maker__paper" + (isReady && shownLook !== "photo" ? " is-drawn" : "") + (isMoving ? " is-moving" : ""),
+          className: "print maker__paper" + (isReady && !isMarking && shownLook !== "photo" ? " is-drawn" : "") + (isMoving ? " is-moving" : ""),
           tabIndex: 0,
           role: "group",
           "aria-label": "그림 자리. 화살표로 옮기고 더하기, 빼기로 크기를 바꿔요.",
@@ -474,14 +487,16 @@
         },
           e("canvas", { ref: photoRef, width: PAPER.width, height: PAPER.height, "aria-hidden": "true" }),
           e("canvas", { ref: lineRef, className: "maker__line", width: PAPER.width, height: PAPER.height, "aria-hidden": "true" }),
+          isMarking && canMark && e(FaceMarks, { faces, onChange: (next) => setMarks(toPicture(next, view)) }),
           failed && e("p", { className: "maker__failed", role: "alert" }, "이 그림은 열 수 없어요. JPG나 PNG 그림을 골라 주세요.")
         )
       ),
       e("div", { className: "maker__panel" },
         e("div", { className: "maker__place" },
-          e("p", { role: "status" }, failed ? "" : status),
-          e("button", { type: "button", className: "chip", disabled: !picture, onClick: () => place(placeCenter(picture, isFilled ? fitScale(picture) : fillScale(picture))) }, isFilled ? "전체 담기" : "꽉 채우기"),
-          e("button", { type: "button", className: "chip", disabled: !picture, onClick: rotate }, "돌리기")
+          e("p", { role: "status" }, failed ? "" : isMarking && canMark ? markHint : status),
+          canMark && e("button", { type: "button", className: "chip", "aria-pressed": isMarking, onClick: () => setIsMarking(!isMarking) }, isMarking ? "다 됐어요" : faces.length > 0 ? `얼굴 ${faces.length}` : "얼굴 짚기"),
+          !isMarking && e("button", { type: "button", className: "chip", disabled: !picture, onClick: () => place(placeCenter(picture, isFilled ? fitScale(picture) : fillScale(picture))) }, isFilled ? "전체 담기" : "꽉 채우기"),
+          !isMarking && e("button", { type: "button", className: "chip", disabled: !picture, onClick: rotate }, "돌리기")
         ),
         e(Segment, { label: "미리 보기", options: looks, value: shownLook, onSelect: setLook }),
         e(Segment, { label: "도안 모양", options: KINDS, value: shownKind, onSelect: setKind }),

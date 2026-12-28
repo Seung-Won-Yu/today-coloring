@@ -23,17 +23,25 @@
   // 색이 같은 두 면 사이라도 이만큼 뛰면 윤곽이다.
   const SHAPE_STEP = 0.07;
   const WALL = 0.16;
+  // 입의 테두리는 살빛과 아무리 달라도 이만큼만 또렷하게 친다. 굵게 두르면 립스틱을 칠한 듯하다.
+  const SOFT_STEP = 0.095;
   // 경계의 또렷함 = 경계에서 뛰는 색 × step + 두 면의 평균 색 차이 × gap
   const WEAK = { step: 0.8, gap: 0.3 };
   // 이보다 짙은 색이 하나도 없는 선 그림은 색을 정해 두지 않은 도안으로 본다.
   const PLAIN = 0.055;
   // 가장 작은 면의 이 배보다 작으면 부스러기로 본다.
   const CRUMB = 3;
+  // 결로 볼 칸의 크기(size)와 합친 뒤의 크기(piece, 둘 다 가장 작은 면의 배수), 모인 수, 서로의 밝기·색감 차이, 넓게 흐렸을 때의 색 차이
+  const TEXTURE = { size: 8, piece: 13, count: 8, light: 0.3, tint: 0.075, around: 0.13, blur: 7, round: 5 };
+  // 잔무늬를 볼 둘레(reach)와, 무늬로 칠 만큼 출렁이는 정도(least), 오르내림이 지워지는 정도(even), 덩이로 볼 넓이(wide)와 전체에서의 비율(size), 고르게 할 넓이(blur),
+  // 찾은 옷감에서 이어 갈 때 봐줄 색 차이(alike)와 거리(spill)
+  const WEAVE = { reach: 4, least: 0.03, even: 0.3, wide: 7, size: 0.03, blur: 6, alike: 0.17, spill: 130 };
   // 경계를 옮길 수 있는 거리 (격자의 px)
   const SETTLE = 3;
 
   // ── 색 ──
 
+  const clamp = (value) => value < 0 ? 0 : value > 1 ? 1 : value;
   const toLinear = (value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   const toGamma = (value) => value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055;
   // OKLab. 사람 눈에 비슷한 색일수록 가깝다.
@@ -151,6 +159,49 @@
       for (let c = 0; c < 3; c++) output[c][y * w + x] = mixed[c] / total;
     }
     return output;
+  }
+
+  // 사람 옷의 잔 체크무늬나 뜨개질처럼 밝고 어두움이 촘촘히 되풀이되는 자리를 찾아 0~1 로 돌려준다.
+  // 나뭇잎이나 물결도 무늬로 잡히지만 풍경에서는 그 결이 곧 볼거리라, 얼굴(spots) 아래의 넓은 옷감만 고른다.
+  // 무늬에서는 오르내림이 서로 지워져 합이 거의 0이고, 물건의 윤곽에서는 한쪽으로만 뛰어 그대로 남는다 (Xu 2012).
+  function findWeave(source, w, h, spots) {
+    const { blur } = root.Pen;
+    const [L] = source;
+    const steps = [1, w].map((step) => L.map((value, pos) => (step === 1 ? pos % w < w - 1 : pos + w < L.length) ? L[pos + step] - value : 0));
+    const [net, all] = [steps, steps.map((plane) => plane.map(Math.abs))].map((planes) => planes.map((plane) => blur(plane, w, h, WEAVE.reach)));
+    const busy = L.map((_, pos) => all[0][pos] + all[1][pos]);
+    const found = L.map((_, pos) => {
+      const sum = busy[pos];
+      return clamp((sum - WEAVE.least) / WEAVE.least) * clamp((WEAVE.even - Math.hypot(net[0][pos], net[1][pos]) / (sum + 1e-6)) / 0.12);
+    });
+    const isCloth = (x, y) => spots.some((spot) => (y / h - spot.y) * h / w > spot.size * 0.35 && Math.abs(x / w - spot.x) < spot.size * 2);
+    // 가는 선 하나도 오르내림이 지워진다. 넓게 퍼진 자리만 남겨 단추나 꽃줄기를 무늬로 보지 않게 한다.
+    const spread = blur(found, w, h, WEAVE.reach * 0.6).map((value) => value > 0.5 ? 1 : 0);
+    const core = blur(spread, w, h, WEAVE.wide).map((value) => value > 0.8 ? 1 : 0);
+    const around = blur(core, w, h, WEAVE.wide);
+    const cloth = Uint8Array.from(spread, (value, pos) => value && around[pos] > 0.12 && isCloth(pos % w, Math.floor(pos / w)) ? 1 : 0);
+    const sure = root.Faces.keepLarge(cloth, w, h, w * h * WEAVE.size);
+    // 접히거나 당겨진 데서는 체크가 줄무늬로 보여 오르내림이 지워지지 않는다. 찾은 옷감에 맞닿고 색이 이어지면 같은 옷감으로 본다.
+    const wide = source.map((plane) => blur(plane, w, h, WEAVE.wide));
+    const from = Int32Array.from(sure, (value, pos) => value ? pos : -1);
+    const queue = [...from.keys()].filter((pos) => sure[pos]);
+    for (const pos of queue) for (const to of [pos % w > 0 ? pos - 1 : -1, pos % w < w - 1 ? pos + 1 : -1, pos - w, pos + w]) {
+      if (to < 0 || to >= L.length || from[to] >= 0 || busy[to] < WEAVE.least || !isCloth(to % w, Math.floor(to / w))) continue;
+      const start = from[pos];
+      if (Math.hypot(...wide.map((plane) => plane[to] - plane[start])) > WEAVE.alike || Math.hypot(to % w - start % w, Math.floor(to / w) - Math.floor(start / w)) > WEAVE.spill) continue;
+      from[to] = start;
+      queue.push(to);
+    }
+    return blur(Float32Array.from(from, (start) => start >= 0 ? 1 : 0), w, h, 1);
+  }
+
+  // 무늬가 있는 자리를 그 무늬만의 평균 색으로 바꾼다. 무늬 밖의 색은 섞지 않아 윤곽이 번지지 않는다.
+  function calmWeave(planes, weave, w, h) {
+    const share = root.Pen.blur(weave, w, h, WEAVE.blur);
+    planes.forEach((plane) => {
+      const wide = root.Pen.blur(plane.map((value, pos) => value * weave[pos]), w, h, WEAVE.blur);
+      plane.forEach((value, pos) => { if (weave[pos] > 0) plane[pos] = value + (wide[pos] / Math.max(1e-4, share[pos]) - value) * weave[pos]; });
+    });
   }
 
   // ── 잘게 나누기 ──
@@ -306,6 +357,53 @@
       ({ labels: current, count: total } = renumber(current.map((label) => find(label))));
     }
     return { labels: current, count: total };
+  }
+
+  // 잔 체크무늬나 머릿결, 나뭇잎처럼 비슷한 색의 작은 칸이 떼로 모인 데는 결로 보고, 칠할 만한 크기가 될 때까지 서로 합친다.
+  // 넓게 흐린 그림에서 색이 가까운 것부터 합치므로 칸이 옷의 주름이나 나무의 큰 덩이를 따라 남는다.
+  function joinTexture({ labels, count }, planes, w, h, minSize) {
+    const wide = planes.map((plane) => root.Pen.blur(plane, w, h, TEXTURE.blur));
+    const pieces = averageColors(planes, labels, count).map(({ lab, size }) => ({ lab, size }));
+    averageColors(wide, labels, count).forEach(({ lab }, label) => { pieces[label].around = lab; });
+    const { parent, find } = createGroups(count);
+    const isAlike = (p, q) => Math.abs(p.lab[0] - q.lab[0]) < TEXTURE.light && Math.hypot(p.lab[1] - q.lab[1], p.lab[2] - q.lab[2]) < TEXTURE.tint && apart(p.around, q.around) < TEXTURE.around;
+    const pairs = [...readBorders(labels, count, () => 0, w, h).values()].filter(({ a, b }) => Math.max(pieces[a].size, pieces[b].size) < minSize * TEXTURE.size && isAlike(pieces[a], pieces[b]));
+    const crowds = createGroups(count);
+    pairs.forEach(({ a, b }) => { crowds.parent[crowds.find(a)] = crowds.find(b); });
+    const members = new Map();
+    pairs.forEach(({ a, b }) => [a, b].forEach((label) => { const id = crowds.find(label); (members.get(id) || members.set(id, new Set()).get(id)).add(label); }));
+    members.forEach((crowd, id) => {
+      if (crowd.size < TEXTURE.count) return;
+      const area = [...crowd].reduce((sum, label) => sum + pieces[label].size, 0);
+      const most = Math.max(1, Math.round(area / (minSize * TEXTURE.piece)));
+      let borders = pairs.filter(({ a }) => crowds.find(a) === id);
+      for (let left = crowd.size; left > most; left--) {
+        let best = null;
+        const lengths = new Map();
+        borders.forEach(({ a, b, length }) => {
+          const [one, other] = [Math.min(find(a), find(b)), Math.max(find(a), find(b))];
+          if (one !== other) lengths.set(one * count + other, (lengths.get(one * count + other) || 0) + length);
+        });
+        lengths.forEach((length, key) => {
+          const [one, other] = [Math.floor(key / count), key % count];
+          const [p, q] = [pieces[one], pieces[other]];
+          const cost = (apart(p.around, q.around) ** 2 + 0.3 * apart(p.lab, q.lab) ** 2 + 0.0004) * p.size * q.size / (p.size + q.size) / length;
+          if (!best || cost < best.cost) best = { one, other, cost };
+        });
+        if (!best) break;
+        const [p, q] = [pieces[best.one], pieces[best.other]];
+        const size = p.size + q.size;
+        ["lab", "around"].forEach((key) => { p[key] = p[key].map((value, k) => (value * p.size + q[key][k] * q.size) / size); });
+        p.size = size;
+        parent[best.other] = best.one;
+        borders = borders.filter(({ a, b }) => find(a) !== find(b));
+      }
+    });
+    // 무늬를 따라 들쭉날쭉한 테두리를 둥글린다. 합친 칸끼리의 경계만 옮기고 바깥 윤곽은 지킨다.
+    const inCrowd = Uint8Array.from(labels, (label) => { const crowd = members.get(crowds.find(label)); return crowd && crowd.size >= TEXTURE.count ? 1 : 0; });
+    const joined = labels.map((label) => find(label));
+    const rounded = smoothLabels(joined, w, h, TEXTURE.round, 3);
+    return { ...renumber(joined.map((label, pos) => inCrowd[pos] && crowds.find(rounded[pos]) === crowds.find(label) ? rounded[pos] : label)), inCrowd };
   }
 
   // 경계를 벽(relief)이 가장 높은 등성이로 옮긴다. 면의 속만 남기고 낮은 데서부터 다시 채우면 등성이에서 만난다 (Meyer 의 물 채우기).
@@ -568,38 +666,61 @@
     return result;
   }
 
-  // 사진 → { labels, count, colors, planes, clearness, whole, ink, isDrawn, face }. 면은 w×h 격자에 번호로 적힌다.
+  // 면마다 절반 넘게 덮은 얼굴 칸의 번호. 없으면 0
+  function readParts({ labels, count }, parts) {
+    const votes = Array.from({ length: count }, () => new Map());
+    labels.forEach((label, pos) => votes[label].set(parts[pos], (votes[label].get(parts[pos]) || 0) + 1));
+    return votes.map((list) => [...list].sort((p, q) => q[1] - p[1])[0][0]);
+  }
+
+  // 사진에서 한 번만 읽으면 되는 것: 펜 선과 고르게 편 색. 칸 크기나 도안 모양만 바꿔 다시 그릴 때는 바로 앞의 것을 쓴다.
+  // 받은 쪽에서 고쳐 쓰므로 늘 새로 베껴 준다.
+  let last = null;
+  function readPhoto(rgba, width, height, w, h) {
+    if (!last || last.rgba.length !== rgba.length || last.w !== w || last.rgba.some((value, i) => value !== rgba[i])) {
+      const { field: ink, isDrawn } = root.Pen.draw({ rgba, width, height });
+      const source = readPlanes(rgba, width, height, w, h);
+      const tone = Float32Array.from(source[0]);
+      stretch(source);
+      const near = flatten(source, w, h, 2);
+      const flat = [3, 2].reduce((planes, r) => flatten(planes, w, h, r), near);
+      last = { rgba: rgba.slice(), w, ink, isDrawn, source, tone, near, flat, color: brighten(flat) };
+    }
+    const copy = (planes) => planes.map((plane) => plane.slice());
+    return { ...last, ink: last.ink.slice(), near: copy(last.near), flat: copy(last.flat), color: copy(last.color) };
+  }
+
+  // 사진 → { labels, count, colors, planes, clearness, whole, ink, isDrawn, faces, touches }. 면은 w×h 격자에 번호로 적힌다.
   //   clear    칸으로 남길 경계의 또렷함. 클수록 물건의 윤곽만 남는다.
   //   clearness(면, 면)  두 면이 맞닿은 데서 색이 뛰는 정도. 물건의 윤곽은 크고 둥근 명암은 작다.
   //   isPlain  색을 칠하지 않은 선 그림인지
   //   whole    유리 조각으로 가르지 않을 면
   //   ink      펜 선의 세기 (width×height, 0보다 크면 먹)
+  //   touches  눈동자처럼 펜 선으로 둘러싸인 작은 자리의 색 [{ mask, color }]
   //   isDrawn  이미 검은 외곽선이 있는 그림인지. 그런 그림은 원래 선이 곧 칸의 경계다.
-  //   face     얼굴을 펜 선으로 그릴지. 비워 두면 눈까지 찾았을 때만 그린다.
-  //            돌려주는 것은 그렸으면 true, 얼굴 같은 것이 있지만 안 그렸으면 false, 아예 없으면 null
-  function fromPhoto({ rgba, width, height, w, h, count, minSize, limit, clear, face }) {
-    const { Pen, Faces } = root;
-    const { field: ink, isDrawn } = Pen.draw({ rgba, width, height });
-    const source = readPlanes(rgba, width, height, w, h);
-    stretch(source);
-    const near = flatten(source, w, h, 2);
-    const flat = [3, 2].reduce((planes, r) => flatten(planes, w, h, r), near);
-    const color = brighten(flat);
-    const { faces, features, isFound } = isDrawn ? { faces: new Uint8Array(w * h), features: null, isFound: false } : Faces.readFaces({ rgba, width, height }, color, [near, flat], w, h, face);
+  //   faces    얼굴로 볼 자리 [{ x, y, size }] (0~1). 비워 두면 알아서 찾는다. 돌려주는 것도 같은 꼴이다.
+  function fromPhoto({ rgba, width, height, w, h, count, minSize, limit, clear, faces: wanted }) {
+    const { Faces } = root;
+    const { ink, isDrawn, source, tone, near, flat, color } = readPhoto(rgba, width, height, w, h);
+    const least = Math.round(minSize * VIVID_SIZE);
+    const face = isDrawn ? { parts: new Int32Array(w * h), colors: [], lines: null, spots: [], touches: [], soft: new Set() } : Faces.readFaces({ rgba, width, height }, { color, near, flat, tone }, w, h, { least, wanted });
+    const weave = face.spots.length > 0 ? findWeave(source, w, h, face.spots) : null;
+    if (weave) [near, flat, color].forEach((planes) => calmWeave(planes, weave, w, h));
     const cells = mapCells(width, height, w, h);
     const wall = new Float32Array(w * h);
     ink.forEach((value, i) => {
       const cell = cells[i];
-      if (faces[cell]) ink[i] = features[i];
+      if (face.parts[cell]) ink[i] = face.lines[i];
+      else if (weave && weave[cell] > 0.5) ink[i] = -1;
       else if (value > 0) wall[cell] = Math.max(wall[cell], Math.min(1, 0.35 + value / 0.02));
     });
-    const least = Math.round(minSize * VIVID_SIZE);
     let regions;
     let nearInk = null;
     // 펜 선은 그 자체로 칸막이다. 처음 합칠 때만 벽으로 치고, 남길 경계를 고를 때는 색만 본다.
     const stepOf = createStep(near, new Float32Array(w * h), w, h);
     const merged = mergeRegions(flat, createStep(near, wall, w, h), w, h, splitFine(flat, w, h), { count, minSize, focus: findFocus(flat, w, h) });
-    const firm = dropWeak(merged, flat, stepOf, w, h, { clear, crumb: minSize * CRUMB });
+    const clean = dropWeak(merged, flat, stepOf, w, h, { clear, crumb: minSize * CRUMB });
+    const firm = isDrawn ? clean : joinTexture(clean, flat, w, h, minSize);
     if (isDrawn) {
       // 선 안은 통째로 한 칸이다. 선 없이 색만 또렷이 갈린 자리는 색을 따라 나눈다.
       const enclosed = readEnclosed(ink, width, height, w, h).labels;
@@ -611,20 +732,24 @@
       const { labels } = dropWeak(pieces, flat, stepInside, w, h, { clear: 0.09 }, { step: 1, gap: 0.12 });
       regions = separate(labels, w, h, least);
     } else {
-      const relief = Float32Array.from(wall, (value, pos) => Math.min(1, value * 0.6 + (pos % w < w - 1 && pos + w < w * h ? Math.hypot(...[1, w].map((step) => Math.hypot(...near.map((plane) => plane[pos + step] - plane[pos])))) / 0.12 : 0)));
-      regions = separate(smoothLabels(settleBorders(firm.labels, relief, w, h), w, h, 2, 1), w, h, least);
+      const relief = Float32Array.from(wall, (value, pos) => Math.min(1, value * 0.6 + (pos % w < w - 1 && pos + w < w * h ? Math.hypot(...[1, w].map((step) => Math.hypot(...near.map((plane) => plane[pos + step] - plane[pos])))) / 0.12 : 0)) * (firm.inCrowd[pos] ? 0.15 : 1));
+      const settled = smoothLabels(settleBorders(firm.labels, relief, w, h), w, h, 2, 1);
+      // 얼굴의 칸은 따로 정해 둔 모양 그대로 얹는다.
+      regions = separate(settled.map((label, pos) => face.parts[pos] ? firm.count + face.parts[pos] : label), w, h, least);
     }
     const averages = averageColors(color, regions.labels, regions.count, nearInk);
-    const isFace = new Int32Array(regions.count);
-    regions.labels.forEach((label, pos) => { isFace[label] += faces[pos] ? 1 : -1; });
-    const colors = limitColors(averages.map(({ lab, size }, label) => ({ size, lab: isFace[label] > 0 ? lab : enrich(lab) })), limit);
+    const mixed = limitColors(averages.map(({ lab, size }) => ({ size, lab: enrich(lab) })), limit);
+    const partOf = readParts(regions, face.parts);
+    const colors = mixed.map((lab, label) => partOf[label] ? face.colors[partOf[label] - 1] : lab);
     const joined = isDrawn ? { ...regions, colors } : joinAlike(regions, colors, stepOf, w, h);
-    const insides = new Int32Array(joined.count);
-    joined.labels.forEach((label, pos) => { insides[label] += faces[pos] ? 1 : -1; });
     const borders = readBorders(joined.labels, joined.count, stepOf, w, h);
-    const clearness = (one, other) => { const { step } = borders.get(Math.min(one, other) * joined.count + Math.max(one, other)) || { step: 0 }; return step; };
-    const whole = new Set(insides.reduce((list, value, label) => value > 0 ? [...list, label] : list, []));
-    return { ...joined, planes: color, clearness, whole, ink, isDrawn, isPlain: isDrawn && colors.every(([, a, b]) => Math.hypot(a, b) < PLAIN), face: features ? true : isFound ? false : null };
+    const partAt = readParts(joined, face.parts);
+    const clearness = (one, other) => {
+      const { step } = borders.get(Math.min(one, other) * joined.count + Math.max(one, other)) || { step: 0 };
+      return face.soft.has(partAt[one]) || face.soft.has(partAt[other]) ? Math.min(step, SOFT_STEP) : step;
+    };
+    const whole = new Set(partAt.flatMap((part, label) => part ? [label] : []));
+    return { ...joined, planes: color, clearness, whole, ink, isDrawn, isPlain: isDrawn && colors.every(([, a, b]) => Math.hypot(a, b) < PLAIN), faces: face.spots, touches: face.touches };
   }
 
   root.Regions = { fromPhoto, joinSameColors, brighten, separate, grow, mapCells, averageColors, limitColors, toLab, toRgb, toHex, apart };

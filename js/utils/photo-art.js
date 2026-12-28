@@ -13,9 +13,9 @@
       small: { count: 700, minSize: 48, limit: 24, clear: 0.058 }
     },
     glass: {
-      large: { count: 75, minSize: 170, limit: 12, clear: 0.115, piece: 3200 },
-      medium: { count: 150, minSize: 84, limit: 16, clear: 0.08, piece: 1700 },
-      small: { count: 280, minSize: 50, limit: 20, clear: 0.075, piece: 950 }
+      large: { count: 150, minSize: 170, limit: 12, clear: 0.115, piece: 3200 },
+      medium: { count: 300, minSize: 84, limit: 16, clear: 0.08, piece: 1700 },
+      small: { count: 560, minSize: 50, limit: 20, clear: 0.075, piece: 950 }
     }
   };
   // 색이 뚜렷이 뛰는 윤곽은 굵게, 둥근 물건의 명암을 나누는 선은 가늘게 긋는다 (도안의 px).
@@ -35,13 +35,14 @@
   //   planes    조각마다 명암을 읽을 원래 그림 (OKLab). glass 에서만 쓴다.
   //   whole     조각으로 가르지 않을 면의 번호
   //   ink       펜 선의 세기 (width×height, 0보다 크면 먹)
+  //   touches   펜 선으로 둘러싸인 작은 자리의 색 [{ mask, color }]
   // 돌려주는 것
   //   svg     흰 바탕에 검은 선만 있는 도안 (width × height)
   //   lines   [{ path, width }]  svg 에 그은 선
   //   ink     펜으로 칠한 자리의 테두리
   //   plan    { width, height, rgba }  칸마다 정해 둔 색을 펴 놓은 작은 그림
   //   colors  쓰인 색, 밝은 것부터
-  function drawRegions({ labels, count, colors, planes, clearness = (one, other) => root.Regions.apart(colors[one], colors[other]), whole, ink, w, h }, { style, piece, least = 260, limit, width, height }) {
+  function drawRegions({ labels, count, colors, planes, clearness = (one, other) => root.Regions.apart(colors[one], colors[other]), whole, ink, touches = [], w, h }, { style, piece, least = 260, limit, width, height }) {
     const { Regions, Tracing, GlassCuts } = root;
     const scale = width / w;
     const steps = LINES[style];
@@ -63,20 +64,21 @@
     const rgba = new Uint8ClampedArray(w * h * 4).fill(255);
     const known = palette.map(Regions.toRgb);
     painted.forEach((label, pos) => rgba.set(known[label], pos * 4));
+    touches.forEach(({ mask, color }) => { const dot = Regions.toRgb(color); mask.forEach((value, pos) => { if (value) rgba.set(dot, pos * 4); }); });
     return {
       svg: toSvg(width, height, shown, inkPath),
       lines: shown,
       ink: inkPath,
       plan: { width: w, height: h, rgba },
-      colors: [...new Set(palette)].sort((p, q) => q[0] - p[0]).map(Regions.toHex)
+      colors: [...new Set([...new Set([...palette, ...touches.map(({ color }) => color)])].sort((p, q) => q[0] - p[0]).map(Regions.toHex))]
     };
   }
 
-  // face 는 얼굴을 펜 선으로 그릴지. 비워 두면 보고 알아서 정한다 (regions.js 의 fromPhoto).
-  function draw({ rgba, width, height, style, detail, face }) {
+  // faces 는 얼굴로 볼 자리. 비워 두면 알아서 찾는다 (regions.js 의 fromPhoto).
+  function draw({ rgba, width, height, style, detail, faces }) {
     const step = STEPS[style][detail];
-    const regions = root.Regions.fromPhoto({ rgba, width, height, ...GRID, ...step, face });
-    return { face: regions.face, isDrawn: regions.isDrawn, isPlain: regions.isPlain, ...drawRegions({ ...GRID, ...regions }, { ...step, style, width, height }) };
+    const regions = root.Regions.fromPhoto({ rgba, width, height, ...GRID, ...step, faces });
+    return { faces: regions.faces, isDrawn: regions.isDrawn, isPlain: regions.isPlain, ...drawRegions({ ...GRID, ...regions }, { ...step, style, width, height }) };
   }
 
   root.PhotoArt = { draw, drawRegions };
