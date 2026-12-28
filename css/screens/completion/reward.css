@@ -60,7 +60,8 @@
 
 @media (max-width:359px) {
   .view-btn { padding-inline:12px; }
-  .view-btn svg { display:none; }
+  /* 아이콘은 display 를 제 몸에 적어 둔다. */
+  .view-btn svg { display:none !important; }
 }
 @media (min-width:600px) {
   .completion__actions { width:min(100%, 440px); margin-inline:auto; }
