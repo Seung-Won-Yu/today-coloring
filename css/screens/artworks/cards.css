@@ -2,7 +2,6 @@
 .home .cardgrid,
 .gallery .cardgrid {
   grid-template-columns:repeat(2, minmax(0, 1fr));
-  gap:16px 12px;
   padding:8px 14px calc(112px + env(safe-area-inset-bottom));
 }
 
@@ -15,10 +14,6 @@
   box-shadow:none;
 }
 
-.artcard:active {
-  transform:scale(.98);
-}
-
 .artcard__thumb canvas,
 .artcard__thumb img {
   width:100%;
@@ -26,7 +21,6 @@
   object-fit:contain;
   display:block;
 }
-
 
 .artcard__body {
   padding:0 2px 3px;
@@ -77,15 +71,10 @@
   min-height:60px;
   padding:6px;
   grid-template-columns:repeat(2, minmax(0, 1fr));
-  border-radius:24px;
-  background:#FFFDF8;
-  border-color:rgba(88,70,52,.1);
-  box-shadow:0 14px 34px rgba(75,55,35,.16), inset 0 1px 0 rgba(255,255,255,.9);
 }
 
 .bottom-nav__item {
   min-height:48px;
-  border-radius:18px;
 }
 
 .bottom-nav__label {
@@ -95,7 +84,6 @@
 @media (max-width: 340px) {
   .home .cardgrid,
   .gallery .cardgrid {
-    gap:14px 10px;
     padding-inline:10px;
   }
 }
@@ -103,17 +91,11 @@
 @media (max-height: 700px) {
   .home .cardgrid,
   .gallery .cardgrid {
-    gap:14px 12px;
     padding-bottom:calc(170px + env(safe-area-inset-bottom));
   }
 
   .artcard {
     gap:7px;
-    padding:7px;
-  }
-
-  .artcard__thumb {
-    border-radius:17px;
   }
 
   .bottom-nav {

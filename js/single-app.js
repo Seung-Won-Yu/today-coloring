@@ -1,28 +1,28 @@
+// 알람(?mode=alarm)·케어(?mode=care) 모드. 도안 한 장을 칠하고 호스트 앱으로 돌아간다.
+// 주소와 COLORING_SESSION_END 메시지 모양은 바깥 앱과의 약속이므로 바꾸지 않는다.
 (function() {
   if (window.COLORING_SINGLE_REDIRECTING) return;
 
   const e = React.createElement;
-  const { Icon, isLight, Confetti } = window.UIComponents;
-  const { ColoringScreen, CanvasArt, downloadCanvasPng, requestAppFullscreen } = window.ColoringRuntime;
-  const MODES = window.COLORING_MODES || {};
-  const RECENT_KEY = window.AppStorage && window.AppStorage.storageKeys ? window.AppStorage.storageKeys.singleRecent : "sori_single_recent_v1";
+  const { Icon, Confetti } = window.UIComponents;
+  const { CanvasArt } = window.ArtworkView;
+  const { ColoringScreen } = window;
+  const { enterAppDisplay } = window.AppDisplay;
+  const MODES = window.COLORING_MODES;
+  const RECENT_KEY = window.AppStorage.storageKeys.singleRecent;
+  const RECENT_LIMIT = 5;
   const VALID_DIFFICULTIES = ["easy", "normal", "hard"];
-
-  function getParams() {
-    return new URLSearchParams(window.location.search || "");
-  }
+  const params = new URLSearchParams(window.location.search);
 
   function getModeConfig() {
-    const mode = getParams().get("mode") || "alarm";
-    return MODES[mode] || MODES.alarm;
+    return MODES[params.get("mode") || "alarm"] || MODES.alarm;
   }
 
   function getHostContext() {
-    const params = getParams();
-    return ["session_id", "content_id", "game_key"].reduce((acc, key) => {
+    return ["session_id", "content_id", "game_key"].reduce((context, key) => {
       const value = params.get(key);
-      if (value) acc[key] = value;
-      return acc;
+      if (value) context[key] = value;
+      return context;
     }, {});
   }
 
@@ -35,58 +35,26 @@
     }
   }
 
-  function rememberRecentId(id, limit) {
+  function rememberRecentId(id) {
     try {
-      const next = [id].concat(readRecentIds().filter((item) => item !== id)).slice(0, limit);
-      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readRecentIds().filter((item) => item !== id)].slice(0, RECENT_LIMIT)));
     } catch (_) {
     }
   }
 
-  function chooseRandom(list) {
-    if (!list.length) return null;
-    return list[Math.floor(Math.random() * list.length)];
-  }
-
-  function createEmptyFills() {
-    return [];
-  }
-
-  function createEmptyHistory() {
-    return [];
-  }
-
-  function getAutoReturnSeconds(modeConfig) {
-    return Math.ceil((modeConfig.autoReturnMs || 25000) / 1000);
-  }
-
-  function getModeClassName(modeConfig) {
-    const modeId = modeConfig && modeConfig.id ? modeConfig.id : "alarm";
-    const toneClass = modeConfig && modeConfig.tone === "calm" ? " single-app--calm" : "";
-    return " single-app--" + modeId + toneClass;
-  }
-
   function chooseArtwork(modeConfig) {
-    const params = getParams();
-    const artworks = window.ARTWORKS || [];
+    const artworks = window.ARTWORKS;
     const requestedId = params.get("art") || params.get("artworkId");
     const requestedArt = artworks.find((art) => art.id === requestedId);
     if (requestedArt) return requestedArt;
 
     const requestedDifficulty = params.get("difficulty");
-    let pool = artworks.slice();
-    if (modeConfig.selectionPolicy === "care") {
-      pool = artworks.filter((art) => art.difficulty === "easy");
-    } else if (VALID_DIFFICULTIES.includes(requestedDifficulty)) {
-      pool = artworks.filter((art) => art.difficulty === requestedDifficulty);
-    } else {
-      pool = artworks.slice();
-    }
-    if (!pool.length) pool = artworks.slice();
-
+    const difficulty = modeConfig.selectionPolicy === "care" ? "easy" : VALID_DIFFICULTIES.includes(requestedDifficulty) ? requestedDifficulty : null;
+    const pool = difficulty ? artworks.filter((art) => art.difficulty === difficulty) : artworks;
     const recentIds = readRecentIds();
     const freshPool = pool.filter((art) => !recentIds.includes(art.id));
-    return chooseRandom(freshPool.length ? freshPool : pool);
+    const candidates = freshPool.length ? freshPool : pool;
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   function postHostMessage(type, payload) {
@@ -108,7 +76,7 @@
     return e("main", { className: "single-intro" },
       e("section", { className: "single-intro__panel", "aria-label": "게임방법" },
         e("div", { className: "single-intro__art" },
-          e("img", { src: art.thumbSrc || art.src, alt: art.title })
+          e("img", { src: art.thumbSrc, alt: art.title })
         ),
         e("div", { className: "single-intro__copy" },
           modeConfig.introBadge && e("span", { className: "single-pill" }, e(Icon, { name: "pencil", size: 18 }), modeConfig.introBadge),
@@ -129,16 +97,15 @@
   }
 
   function SingleCompletion({ art, fills, saved, remainingSeconds, returning, onSave, onMore, onReturn, onTimerInteract }) {
-    const fillCount = Array.isArray(fills) ? fills.length : 0;
     const handlePointerDown = (event) => {
       const target = event.target;
       if (target && target.closest && target.closest("[data-immediate-return='true']")) return;
       onTimerInteract();
     };
     return e("main", { className: "single-completion", onPointerDownCapture: handlePointerDown },
-      e(Confetti, null),
+      e(Confetti),
       e("div", { className: "single-completion__frame", "aria-label": "완성 작품" },
-        e(CanvasArt, { art, fills, interactive: false, frameMode: "paint" })
+        e(CanvasArt, { art, fills })
       ),
       e("section", { className: "single-completion__panel" },
       e("section", { className: "single-completion__copy" },
@@ -150,7 +117,7 @@
         e("div", { className: "single-completion__certificate" },
           e("span", null, "완성 작품"),
           e("strong", null, art.title),
-          e("small", null, fillCount, "번의 색칠 기록")
+          e("small", null, fills.length, "번의 색칠 기록")
         ),
         e("div", { className: "single-completion__actions" },
           e("button", { type: "button", className: "single-completion__primary", onClick: onSave, disabled: returning },
@@ -180,13 +147,12 @@
     const modeConfig = React.useMemo(getModeConfig, []);
     const [art] = React.useState(() => chooseArtwork(modeConfig));
     const [screen, setScreen] = React.useState("intro");
-    const [paintSessionKey] = React.useState(() => "single-" + modeConfig.id + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
-    // Alarm/care sessions are intentionally ephemeral. Do not restore AppStorage progress or gallery fills here.
-    const [fills, setFills] = React.useState(createEmptyFills);
-    const [history, setHistory] = React.useState(createEmptyHistory);
-    const [selected, setSelected] = React.useState((window.PALETTE && window.PALETTE[0] && window.PALETTE[0].c) || "#E0584F");
+    // 한 번 칠하고 끝나는 세션이라 진행 기록이나 갤러리를 불러오지도, 남기지도 않는다.
+    const [paint, setPaint] = React.useState({ fills: [], undoDepth: 0 });
+    const { fills } = paint;
+    const [selected, setSelected] = React.useState(window.PALETTE[0].c);
     const [saved, setSaved] = React.useState(false);
-    const autoReturnSeconds = React.useMemo(() => getAutoReturnSeconds(modeConfig), [modeConfig]);
+    const autoReturnSeconds = Math.ceil(modeConfig.autoReturnMs / 1000);
     const [remainingSeconds, setRemainingSeconds] = React.useState(autoReturnSeconds);
     const [autoReturnResetToken, setAutoReturnResetToken] = React.useState(0);
     const [returning, setReturning] = React.useState(false);
@@ -195,13 +161,15 @@
     const startedAtRef = React.useRef(Date.now());
     const playStartedAtRef = React.useRef(null);
 
+    const toastTimerRef = React.useRef(null);
     const flash = React.useCallback((message) => {
+      window.clearTimeout(toastTimerRef.current);
       setToast(message);
-      window.setTimeout(() => setToast(""), 1800);
+      toastTimerRef.current = window.setTimeout(() => setToast(""), 1800);
     }, []);
 
     const sendSessionEnd = React.useCallback((reason, patch) => {
-      if (sentRef.current || !art) return;
+      if (sentRef.current) return;
       sentRef.current = true;
       const endedAt = Date.now();
       postHostMessage("COLORING_SESSION_END", {
@@ -216,7 +184,7 @@
         completed: screen === "done",
         abandoned: screen !== "done",
         saved,
-        fillCount: Array.isArray(fills) ? fills.length : 0,
+        fillCount: fills.length,
         reason,
         ...(patch || {})
       });
@@ -235,8 +203,7 @@
     }, [autoReturnSeconds, returning, screen]);
 
     React.useEffect(() => {
-      if (!art) return;
-      rememberRecentId(art.id, 5);
+      rememberRecentId(art.id);
     }, [art]);
 
     React.useEffect(() => {
@@ -272,24 +239,14 @@
       return () => window.clearInterval(timer);
     }, [screen, returning, returnToHost, autoReturnResetToken]);
 
-    if (!art) {
-      return e("div", { className: "app single-app" + getModeClassName(modeConfig) },
-        e("main", { className: "single-returning" },
-          e("section", { className: "single-returning__panel" },
-            e("h1", null, "도안을 불러오지 못했어요"),
-            e("p", null, "잠시 후 다시 시도해주세요.")
-          )
-        )
-      );
-    }
-
     const startColoring = () => {
       playStartedAtRef.current = Date.now();
-      requestAppFullscreen().finally(() => setScreen("color"));
+      enterAppDisplay();
+      setScreen("color");
     };
 
     const finish = () => {
-      if ((fills || []).length < modeConfig.minPaintedToFinish) {
+      if (fills.length < modeConfig.minPaintedToFinish) {
         flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
         return;
       }
@@ -299,11 +256,11 @@
 
     const save = async () => {
       try {
-        await downloadCanvasPng(art, fills);
-        setSaved(true);
+        const result = await window.SaveImage.saveArtworkImage(art, fills);
+        if (result !== "cancelled") setSaved(true);
         setRemainingSeconds(autoReturnSeconds);
         setAutoReturnResetToken((token) => token + 1);
-        flash("이미지를 저장했어요");
+        if (result === "saved") flash("이미지를 저장했어요");
       } catch (_) {
         flash("저장에 실패했어요");
       }
@@ -314,22 +271,17 @@
       setScreen("color");
     };
 
-    return e("div", { className: "app single-app app--" + screen + getModeClassName(modeConfig) },
+    return e("div", { className: `app single-app app--${screen} single-app--${modeConfig.id}` + (modeConfig.tone === "calm" ? " single-app--calm" : "") },
       screen === "intro" && e(SingleIntro, { art, modeConfig, onStart: startColoring }),
       screen === "color" && e(ColoringScreen, {
-        key: paintSessionKey,
         art,
-        fills,
-        history,
+        paint,
         selected,
         onSelect: setSelected,
-        onPaint: setFills,
-        onHistoryChange: setHistory,
+        onPaintChange: setPaint,
         onExit: () => setScreen("intro"),
         onFinish: finish,
-        tweaks: { palettePos: "auto", paintFeedback: true },
-        exitLabel: "안내",
-        finishLabel: "완성하기"
+        exitLabel: "안내"
       }),
       screen === "done" && e(SingleCompletion, {
         art,
@@ -346,5 +298,5 @@
     );
   }
 
-  ReactDOM.createRoot(document.getElementById("root")).render(e(SingleApp, null));
+  ReactDOM.createRoot(document.getElementById("root")).render(e(SingleApp));
 })();

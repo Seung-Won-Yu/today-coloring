@@ -14,7 +14,6 @@
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:12px;
   z-index:2;
   margin:auto;
   padding:10px 0 0;
@@ -52,8 +51,21 @@
   overflow:hidden;
 }
 
-.completion__frame canvas {
+.completion__frame .canvas-art,
+.completion__frame .canvas-art-placeholder,
+.completion__frame .preview-image {
   padding:7px;
+}
+
+/* 보관한 작품: 작은 미리보기를 깔아 두고 선명한 그림이 준비되면 덮는다. */
+.completion__frame .preview-image {
+  position:absolute;
+  inset:0;
+}
+
+.preview-image + .canvas-art-shell .canvas-art-placeholder,
+.preview-image + .canvas-art-shell .canvas-art-status:not(.canvas-art-status--failed) {
+  display:none;
 }
 
 .completion__btns {

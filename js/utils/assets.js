@@ -1,81 +1,52 @@
+// 그림 파일을 불러와 색칠 엔진이 쓰는 형태(page)로 바꾼다.
 (function() {
-  const artworkImageCache = new Map();
-  const ARTWORK_IMAGE_CACHE_LIMIT = 48;
+  // page 하나가 약 8MB라서, 방금 본 도안만 들고 있는다.
+  const PAGE_CACHE_LIMIT = 2;
+  const pages = new Map();
 
-  function rememberArtworkImageCacheEntry(src, entry) {
-    if (!src) return;
-    if (artworkImageCache.has(src)) {
-      artworkImageCache.delete(src);
-    } else if (artworkImageCache.size >= ARTWORK_IMAGE_CACHE_LIMIT) {
-      const oldestKey = artworkImageCache.keys().next().value;
-      if (oldestKey !== undefined) artworkImageCache.delete(oldestKey);
-    }
-    artworkImageCache.set(src, entry);
-  }
-
-  function getArtworkImageCacheEntry(src) {
-    const cached = artworkImageCache.get(src);
-    if (!cached) return null;
-    artworkImageCache.delete(src);
-    artworkImageCache.set(src, cached);
-    return cached;
-  }
-
-  function loadArtworkBitmap(src) {
-    if (!src) return Promise.reject(new Error("Artwork image source is required"));
-    const cached = getArtworkImageCacheEntry(src);
-    if (cached?.image) return Promise.resolve(cached.image);
-    if (cached?.promise) return cached.promise;
-
-    const image = new Image();
-    image.decoding = "async";
-    const promise = new Promise((resolve, reject) => {
-      image.onload = () => {
-        rememberArtworkImageCacheEntry(src, { image });
-        resolve(image);
-      };
-      image.onerror = (error) => {
-        const cachedEntry = artworkImageCache.get(src);
-        if (cachedEntry?.promise === promise) artworkImageCache.delete(src);
-        reject(error);
-      };
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("이미지를 불러오지 못했습니다: " + src));
+      image.src = src;
     });
+  }
 
-    rememberArtworkImageCacheEntry(src, { promise });
-    image.src = src;
+  function readPixels(image) {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, image.width, image.height).data;
+  }
+
+  async function readPage(art) {
+    const [base, line, region] = await Promise.all([art.src, art.lineLayerSrc, art.regionMapSrc].map(loadImage));
+    const { width, height } = base;
+    if ([line, region].some((image) => image.width !== width || image.height !== height)) throw new Error("도안 파일의 크기가 서로 다릅니다: " + art.id);
+    return window.PaintEngine.createPaintPage({
+      width,
+      height,
+      base: readPixels(base),
+      lineAlpha: window.PaintEngine.decodeLineAlpha(readPixels(line)),
+      labels: window.PaintEngine.decodeLabels(readPixels(region))
+    });
+  }
+
+  function loadPaintPage(art) {
+    let promise = pages.get(art.id);
+    pages.delete(art.id);
+    if (!promise) {
+      promise = readPage(art);
+      promise.catch(() => { if (pages.get(art.id) === promise) pages.delete(art.id); });
+    }
+    pages.set(art.id, promise);
+    if (pages.size > PAGE_CACHE_LIMIT) pages.delete(pages.keys().next().value);
     return promise;
   }
 
-  function preloadArtworkBitmaps(sources, options = {}) {
-    const list = (sources || []).filter(Boolean);
-    const limit = Math.max(1, options.limit || 8);
-    const concurrency = Math.max(1, options.concurrency || 3);
-    const schedule = window.requestIdleCallback || ((callback) => window.setTimeout(callback, 80));
-    let cursor = 0;
-    let active = 0;
-
-    const pump = () => {
-      while (active < concurrency && cursor < Math.min(list.length, limit)) {
-        const src = list[cursor++];
-        active++;
-        loadArtworkBitmap(src).catch(() => {}).finally(() => {
-          active--;
-          if (cursor < Math.min(list.length, limit)) pump();
-        });
-      }
-    };
-
-    schedule(pump, { timeout: 900 });
-  }
-
-  window.AssetLoader = {
-    loadArtworkBitmap,
-    preloadArtworkBitmaps
-  };
-
-  if (window.__COLORING_TEST_HOOKS__) {
-    window.__COLORING_TEST_HOOKS__.getArtworkImageCacheLimit = () => ARTWORK_IMAGE_CACHE_LIMIT;
-    window.__COLORING_TEST_HOOKS__.getArtworkImageCacheSize = () => artworkImageCache.size;
-    window.__COLORING_TEST_HOOKS__.hasArtworkImageCacheEntry = (src) => artworkImageCache.has(src);
-  }
+  window.ArtworkAssets = { loadPaintPage };
 })();

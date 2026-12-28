@@ -1,0 +1,38 @@
+// 브라우저용 스크립트를 가짜 window 위에서 그대로 실행한다. 설치할 것 없이 `node --test` 로 돈다.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import vm from 'node:vm';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
+
+export function loadScripts(files, globals = {}) {
+  const context = vm.createContext({ console, ...globals });
+  context.window = context;
+  files.forEach((file) => vm.runInContext(read(file), context, { filename: file }));
+  return context;
+}
+
+// 용량 제한이 있는 localStorage
+export function createStorage(initial = {}, limit = Infinity) {
+  const map = new Map(Object.entries(initial));
+  const size = () => [...map].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+  return {
+    get length() { return map.size; },
+    key: (index) => [...map.keys()][index] ?? null,
+    getItem: (key) => map.get(key) ?? null,
+    setItem(key, value) {
+      const previous = map.get(key);
+      map.set(key, String(value));
+      if (size() <= limit) return;
+      if (previous === undefined) map.delete(key); else map.set(key, previous);
+      throw new Error('QuotaExceededError');
+    },
+    removeItem: (key) => { map.delete(key); },
+    json: (key) => JSON.parse(map.get(key) ?? 'null')
+  };
+}
+
+// vm 안에서 만든 객체는 원형이 달라 deepStrictEqual 이 실패하므로 값만 떼어 비교한다.
+export const plain = (value) => JSON.parse(JSON.stringify(value));

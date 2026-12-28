@@ -1,0 +1,775 @@
+/* ── 색칠 화면 조작부: 고른 색, 도구, 팔레트 ── */
+.color-controls {
+  min-width:0;
+  --paint-control-height:58px;
+  --paint-tool-width:52px;
+  --paint-tool-gap:5px;
+}
+
+.curcolor__brush {
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.curcolor__brush svg,
+.color-toolbelt__btn svg {
+  display:block;
+  flex:0 0 auto;
+}
+
+.curcolor__brush svg {
+  width:20px;
+  height:20px;
+}
+
+.color-toolbelt {
+  width:auto;
+  max-width:100%;
+  min-width:0;
+  display:grid;
+  align-items:stretch;
+  gap:var(--paint-tool-gap);
+  padding:6px;
+  border-radius:24px;
+  background:rgba(255,255,255,.96);
+  border:1px solid rgba(25, 28, 29, .1);
+  box-shadow:0 10px 24px rgba(25,28,29,.1);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+
+.color-toolbelt__btn,
+.color-toolbelt__btn:first-child,
+.color-toolbelt__btn:nth-child(2),
+.color-toolbelt__btn:nth-child(3) {
+  order:0;
+  width:100%;
+  min-width:0;
+  height:var(--paint-control-height);
+  display:grid;
+  grid-template-rows:22px auto;
+  place-items:center;
+  align-content:center;
+  gap:3px;
+  padding:6px 2px;
+  border-radius:17px;
+  background:#FFFDF8;
+  color:var(--ink);
+  border:1px solid rgba(63,52,39,.12);
+  box-shadow:0 7px 16px rgba(25,28,29,.08);
+}
+
+.color-toolbelt__btn svg {
+  width:21px;
+  height:21px;
+}
+
+.color-toolbelt__label {
+  display:block;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:inherit;
+  font-size:11px;
+  line-height:1.1;
+  font-weight:900;
+  letter-spacing:0;
+}
+
+.color-toolbelt__btn:disabled {
+  opacity:.42;
+  box-shadow:none;
+  background:#F3EFE7;
+}
+
+.color--bottom .canvaswrap {
+  padding-bottom:16px;
+}
+
+.color--bottom .canvaswrap::after {
+  bottom:18px;
+}
+
+.color--bottom .palettezone--bottom {
+  display:grid;
+  min-height:176px;
+  grid-template-columns:minmax(0, 1fr);
+  grid-template-rows:58px minmax(0, 98px);
+  gap:10px;
+  padding:11px 12px max(11px, env(safe-area-inset-bottom));
+  border-radius:24px 24px 0 0;
+}
+
+.color--bottom .color-controls {
+  grid-column:1;
+  grid-row:1;
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) auto;
+  align-items:center;
+  gap:10px;
+}
+
+.color--bottom .curcolor {
+  grid-column:auto;
+  grid-row:auto;
+  justify-self:stretch;
+  align-self:center;
+  width:100%;
+  min-width:0;
+  max-width:none;
+  height:var(--paint-control-height);
+  padding:8px 14px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:row;
+  gap:9px;
+  border-radius:26px;
+}
+
+.color--bottom .curcolor__brush {
+  width:24px;
+  height:24px;
+}
+
+.color--bottom .curcolor__brush svg {
+  width:20px;
+  height:20px;
+}
+
+.color--bottom .curcolor__name {
+  display:inline-flex;
+  align-items:center;
+  max-width:128px;
+  min-height:1em;
+  padding-bottom:1px;
+  font-size:20px !important;
+  line-height:1;
+}
+
+.color--bottom .color-toolbelt {
+  grid-template-columns:repeat(4, var(--paint-tool-width));
+  justify-self:end;
+}
+
+.color--bottom .color-toolbelt__btn {
+  height:var(--paint-control-height);
+}
+
+.color--bottom .palette {
+  grid-column:1 / -1;
+  grid-row:2;
+  align-self:stretch;
+  display:block;
+  position:relative;
+}
+
+.color--bottom .palette--bottom {
+  display:grid;
+  position:relative;
+  align-items:center;
+  grid-template-columns:40px minmax(0, 1fr) 40px;
+  gap:8px;
+}
+
+.color--bottom .palette__nav {
+  width:40px;
+  height:62px;
+  border-radius:20px;
+}
+
+.color--bottom .palette--bottom::before {
+  left:48px;
+}
+
+.color--bottom .palette--bottom::after {
+  right:48px;
+}
+
+.color--bottom .palette--bottom .palette__track {
+  min-height:98px;
+  grid-template-rows:repeat(2, 44px);
+  grid-auto-columns:50px;
+  gap:8px 9px;
+  padding:6px 12px;
+}
+
+.color--bottom .palette--bottom .swatch {
+  width:44px;
+  min-width:44px;
+  height:44px;
+}
+
+.color--side .palettezone--side {
+  width:var(--color-side-panel-width);
+  align-items:stretch;
+  gap:18px;
+  padding:24px 18px 22px;
+  overflow:hidden;
+}
+
+.color--side .color-controls {
+  flex:0 0 auto;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding:0 4px;
+}
+
+.color--side .curcolor {
+  width:100%;
+  min-height:86px;
+  height:86px;
+  padding:10px 14px;
+  flex-direction:row;
+  gap:12px;
+  border-radius:26px;
+}
+
+.color--side .curcolor__brush {
+  width:30px;
+  height:30px;
+}
+
+.color--side .curcolor__brush svg {
+  width:23px;
+  height:23px;
+}
+
+.color--side .curcolor__name {
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:center;
+  min-width:max-content;
+  min-height:1em;
+  max-width:calc(100% - 46px);
+  padding-inline:2px;
+  padding-bottom:1px;
+  overflow:visible;
+  text-overflow:clip;
+  white-space:nowrap;
+  font-size:24px !important;
+  line-height:1;
+}
+
+.color--side .color-toolbelt {
+  width:100%;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:8px;
+  padding:8px;
+}
+
+.color--side .color-toolbelt__btn {
+  height:64px;
+}
+
+.color--side .color-toolbelt__label {
+  font-size:12px;
+}
+
+.color--side .palette {
+  flex:1 1 auto;
+  min-height:0;
+}
+
+.color--side .palette--side .palette__track {
+  grid-template-columns:repeat(2, minmax(76px, 82px));
+  justify-content:center;
+  gap:16px;
+  padding:4px 4px 22px;
+}
+
+.color--side .palette--side .swatch {
+  width:72px;
+  min-width:72px;
+  height:72px;
+}
+
+@media (max-width: 360px) {
+  .color-controls {
+    --paint-control-height:54px;
+    --paint-tool-width:50px;
+    --paint-tool-gap:5px;
+  }
+
+  .color--bottom .palettezone--bottom {
+    grid-template-rows:56px minmax(0, 96px);
+    min-height:172px;
+    padding-inline:10px;
+    gap:8px;
+  }
+
+  .color--bottom .color-controls {
+    grid-template-columns:minmax(0, 1fr) auto;
+    gap:8px;
+  }
+
+  .color--bottom .curcolor {
+    padding-inline:10px;
+    gap:7px;
+  }
+
+  .color--bottom .curcolor__brush {
+    width:22px;
+    height:22px;
+  }
+
+  .color--bottom .curcolor__brush svg {
+    width:19px;
+    height:19px;
+  }
+
+  .color--bottom .curcolor__name {
+    max-width:84px;
+    font-size:17px !important;
+  }
+
+  .color--bottom .color-toolbelt {
+    grid-template-columns:repeat(4, var(--paint-tool-width));
+    padding:5px;
+  }
+
+  .color--bottom .color-toolbelt__btn {
+    padding-inline:4px;
+  }
+
+  .color-toolbelt__label {
+    font-size:9px;
+  }
+
+  .color--bottom .palette--bottom {
+    grid-template-columns:40px minmax(0, 1fr) 40px;
+    gap:6px;
+  }
+
+  .color--bottom .palette__nav {
+    width:40px;
+    height:58px;
+  }
+
+  .color--bottom .palette--bottom::before {
+    left:46px;
+  }
+
+  .color--bottom .palette--bottom::after {
+    right:46px;
+  }
+
+  .color--bottom .palette--bottom .palette__track {
+    min-height:94px;
+    grid-template-rows:repeat(2, 44px);
+    grid-auto-columns:46px;
+    gap:7px;
+    padding-inline:10px;
+  }
+
+  .color--bottom .palette--bottom .swatch {
+    width:44px;
+    min-width:44px;
+    height:44px;
+  }
+}
+
+@media (max-width: 330px) {
+  .color-controls {
+    --paint-control-height:52px;
+    --paint-tool-width:46px;
+    --paint-tool-gap:4px;
+  }
+
+  .color--bottom .color-toolbelt {
+    padding:4px;
+  }
+
+  .color--bottom .curcolor__name {
+    max-width:72px;
+    font-size:16px !important;
+  }
+
+  .color-toolbelt__label {
+    font-size:8.6px;
+  }
+}
+
+@media (max-width: 520px) and (orientation: portrait) {
+  .color--bottom .color-controls {
+    grid-template-rows:var(--paint-control-height);
+    align-items:center;
+  }
+
+  .color--bottom .curcolor {
+    grid-column:1;
+    grid-row:1;
+    justify-self:stretch;
+    width:100%;
+    border-radius:24px;
+  }
+
+  .color--bottom .curcolor__brush svg {
+    width:20px;
+    height:20px;
+  }
+
+  .color--bottom .curcolor__name {
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+
+  .color--bottom .color-toolbelt {
+    grid-column:2;
+    grid-row:1;
+    justify-self:end;
+    border-radius:22px;
+  }
+
+  .color--bottom .color-toolbelt__btn {
+    min-width:0;
+  }
+}
+
+@media (max-height: 430px) and (orientation: landscape) {
+  .color--side .palettezone--side {
+    gap:10px;
+    padding:14px 14px 12px;
+  }
+
+  .color--side .color-controls {
+    gap:8px;
+    padding-inline:2px;
+  }
+
+  .color--side .curcolor {
+    min-height:58px;
+    height:58px;
+    flex-direction:row;
+  }
+
+  .color--side .curcolor__name {
+    font-size:18px !important;
+  }
+
+  .color--side .color-toolbelt {
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:5px;
+    padding:5px;
+  }
+
+  .color--side .canvaswrap::after {
+    display:none;
+  }
+
+  .color--side .color-toolbelt__btn {
+    height:48px;
+  }
+
+  .color--side .color-toolbelt__label {
+    font-size:11px;
+  }
+
+  .color--side .palette--side .palette__track {
+    grid-template-columns:repeat(2, 62px);
+    gap:10px;
+    padding-bottom:14px;
+  }
+
+  .color--side .palette--side .swatch {
+    width:56px;
+    min-width:56px;
+    height:56px;
+  }
+}
+
+/* Mobile paint screen polish: keep title away from center camera without reducing art space. */
+@media (max-width: 520px) and (orientation: portrait) {
+  .appbar--color {
+    grid-template-columns:auto minmax(0, 1fr) auto;
+    grid-template-areas:"back title actions";
+    row-gap:0;
+    min-height:78px;
+    padding:calc(12px + env(safe-area-inset-top)) 12px 12px;
+  }
+
+  .appbar--color .appbar__back {
+    grid-area:back;
+    justify-self:start;
+    width:54px;
+    height:54px;
+    min-width:54px;
+    min-height:54px;
+  }
+
+  .appbar--color .appbar__center-txt {
+    grid-area:title;
+    position:static;
+    justify-self:start;
+    transform:none;
+    max-width:100%;
+    min-height:38px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:8px 12px;
+    font-size:15px;
+    line-height:1.12;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    box-shadow:0 6px 16px rgba(25, 28, 29, .06);
+  }
+
+  .appbar--color .appbar__tools--color {
+    grid-area:actions;
+    justify-self:end;
+  }
+
+  .appbar--color .appbar__save {
+    min-height:54px;
+    padding:0 16px;
+    border-radius:22px;
+    font-size:16px;
+    gap:8px;
+  }
+
+  .color--bottom .canvaswrap {
+    padding:10px 8px 16px;
+  }
+
+  .color--bottom .canvaswrap::after {
+    bottom:18px;
+  }
+
+  .color--bottom .palettezone--bottom {
+    min-height:184px;
+    grid-template-rows:56px minmax(0, 104px);
+    gap:9px;
+    padding:10px 12px max(12px, env(safe-area-inset-bottom));
+    border-radius:24px 24px 0 0;
+  }
+
+  .color--bottom .color-controls {
+    grid-template-columns:minmax(0, 1fr) auto;
+    gap:10px;
+  }
+
+  .color--bottom .curcolor {
+    min-width:0;
+    height:56px;
+    padding:8px 12px;
+    gap:8px;
+  }
+
+  .color--bottom .curcolor__brush {
+    width:24px;
+    height:24px;
+  }
+
+  .color--bottom .curcolor__name {
+    max-width:118px;
+    font-size:19px !important;
+    line-height:1;
+  }
+
+  .color--bottom .color-toolbelt {
+    grid-template-columns:repeat(4, var(--paint-tool-width));
+    padding:5px;
+  }
+
+  .color--bottom .color-toolbelt__btn {
+    height:56px;
+    padding:5px 2px;
+    grid-template-rows:21px auto;
+    gap:2px;
+  }
+
+  .color--bottom .palette--bottom {
+    grid-template-columns:40px minmax(0, 1fr) 40px;
+    gap:5px;
+  }
+
+  .color--bottom .palette__nav {
+    width:40px;
+    height:64px;
+    border-radius:18px;
+  }
+
+  .color--bottom .palette--bottom .palette__track {
+    min-height:104px;
+    grid-template-rows:repeat(2, 46px);
+    grid-auto-columns:56px;
+    gap:8px 10px;
+    padding:5px 8px;
+  }
+
+  .color--bottom .palette--bottom .swatch {
+    width:46px;
+    min-width:46px;
+    height:46px;
+  }
+}
+
+@media (max-width: 380px) and (orientation: portrait) {
+  .appbar--color {
+    grid-template-columns:auto minmax(0, 1fr) auto;
+    min-height:74px;
+    padding-inline:10px;
+    column-gap:8px;
+  }
+
+  .appbar--color .appbar__back {
+    width:50px;
+    height:50px;
+    min-width:50px;
+    min-height:50px;
+  }
+
+  .appbar--color .appbar__save {
+    min-height:50px;
+    padding:0 13px;
+    font-size:15px;
+  }
+
+  .appbar--color .appbar__center-txt {
+    min-height:36px;
+    padding-inline:10px;
+    font-size:14px;
+  }
+
+  .color-controls {
+    --paint-control-height:54px;
+    --paint-tool-width:48px;
+    --paint-tool-gap:4px;
+  }
+
+  .color--bottom .canvaswrap {
+    padding-bottom:16px;
+  }
+
+  .color--bottom .palettezone--bottom {
+    min-height:178px;
+    grid-template-rows:54px minmax(0, 100px);
+    padding-inline:10px;
+    gap:8px;
+  }
+
+  .color--bottom .color-controls {
+    grid-template-columns:minmax(0, 1fr) auto;
+    gap:8px;
+  }
+
+  .color--bottom .curcolor {
+    height:54px;
+    padding-inline:10px;
+  }
+
+  .color--bottom .curcolor__name {
+    max-width:88px;
+    font-size:18px !important;
+  }
+
+  .color--bottom .color-toolbelt {
+    padding:4px;
+  }
+
+  .color--bottom .color-toolbelt__btn {
+    height:54px;
+  }
+
+  .color--bottom .palette--bottom {
+    grid-template-columns:40px minmax(0, 1fr) 40px;
+    gap:4px;
+  }
+
+  .color--bottom .palette__nav {
+    width:40px;
+    height:60px;
+  }
+
+  .color--bottom .palette--bottom .palette__track {
+    min-height:100px;
+    grid-template-rows:repeat(2, 44px);
+    grid-auto-columns:52px;
+    gap:7px 8px;
+    padding-inline:7px;
+  }
+
+  .color--bottom .palette--bottom .swatch {
+    width:44px;
+    min-width:44px;
+    height:44px;
+  }
+}
+
+@media (max-width: 340px) and (orientation: portrait) {
+  .color-controls {
+    --paint-tool-width:44px;
+    --paint-tool-gap:3px;
+  }
+
+  .color--bottom .curcolor__brush {
+    display:none;
+  }
+
+  .color-toolbelt__label {
+    font-size:10px;
+  }
+}
+
+@media (min-width: 521px) and (max-width: 1024px) and (orientation: portrait) {
+  .appbar--color {
+    grid-template-columns:auto minmax(0, 1fr) auto;
+    grid-template-areas:"back title actions";
+    min-height:76px;
+    padding:12px 22px;
+    column-gap:14px;
+  }
+
+  .appbar--color .appbar__back {
+    grid-area:back;
+    justify-self:start;
+  }
+
+  .appbar--color .appbar__center-txt {
+    grid-area:title;
+    position:static;
+    justify-self:start;
+    transform:none;
+    max-width:min(34vw, 280px);
+    min-height:40px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:8px 18px;
+    font-size:17px;
+    line-height:1.12;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+    box-shadow:0 6px 16px rgba(25, 28, 29, .06);
+  }
+
+  .appbar--color .appbar__tools--color {
+    grid-area:actions;
+    justify-self:end;
+  }
+
+  .color--bottom .canvaswrap {
+    padding-top:10px;
+  }
+}
+
+.swatch--light {
+  box-shadow:inset 0 0 0 3px rgba(74, 56, 30, .3),
+    0 7px 16px rgba(25, 28, 29, .14);
+}
+
+.swatch--light.swatch--on {
+  box-shadow:inset 0 0 0 3px rgba(74, 56, 30, .34),
+    0 0 0 4px rgba(255, 210, 63, .58),
+    0 0 0 8px #FFF6C7,
+    0 9px 18px rgba(25, 28, 29, .18);
+}

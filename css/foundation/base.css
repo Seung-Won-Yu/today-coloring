@@ -1,80 +1,194 @@
 :root {
-  --bg:#FAF8F5; --surface:#FFFFFF; --paper:#FFFDF9;
-  --ink:#2D251E; --ink-soft:#7C7267;
-  --accent:#E0584F; --accent-d:#B83C34; --accent-soft:#FDECEB;
-  --gold:#F0B43C; --line:rgba(74, 56, 30, 0.08); --ok:#4FA85C;
-  --fs:1; --shadow:0 8px 24px rgba(74,56,30,.05); --shadow-lg:0 18px 48px rgba(74,56,30,.12);
+  --fs:1;
 }
+
 [data-theme="cool"] {
-  --bg:#F0F4F8; --surface:#FFFFFF; --paper:#F7FAFC;
-  --ink:#24323D; --ink-soft:#718096;
-  --accent:#3E7CB1; --accent-d:#25547D; --accent-soft:#EBF2F7;
-  --gold:#4FB0A4; --line:rgba(36, 50, 61, 0.08); --ok:#3EA88F;
+  --bg:#F0F4F8;
+  --surface:#FFFFFF;
+  --paper:#F7FAFC;
+  --ink:#24323D;
+  --ink-soft:#718096;
+  --accent:#3E7CB1;
+  --accent-d:#25547D;
+  --accent-soft:#EBF2F7;
+  --gold:#4FB0A4;
+  --line:rgba(36, 50, 61, 0.08);
+  --ok:#3EA88F;
 }
-[data-theme="contrast"] {
-  --bg:#FAF9F6; --surface:#FFFFFF; --paper:#FFFFFF;
-  --ink:#140F08; --ink-soft:#42372A;
-  --accent:#C9351C; --accent-d:#94210E; --accent-soft:#FCEDED;
-  --gold:#C28F0E; --line:#2A2116; --ok:#2F7A3E;
-  --shadow:0 4px 0 rgba(0,0,0,.15); --shadow-lg:0 6px 0 rgba(0,0,0,.18);
+
+* {
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
 }
-* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html,body,#root { margin:0; height:100%; min-height:100%; }
+
+html,
+body,
+#root {
+  margin:0;
+  height:100%;
+  min-height:100%;
+}
+
 @supports (height: 100dvh) {
-  html,body,#root { height:100dvh; min-height:100dvh; }
+  html,
+  body,
+  #root {
+    height:100dvh;
+    min-height:100dvh;
+  }
 }
-#root { display:flex; overflow:hidden; }
-body {
-  font-family:'Pretendard Variable','Pretendard','Outfit',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
-  color:var(--ink); background:var(--bg);
-  overscroll-behavior:none; -webkit-user-select:none; user-select:none;
-  font-weight:500;
-  word-break: keep-all;
-  overflow-wrap: break-word;
+
+#root {
+  display:flex;
   overflow:hidden;
 }
-button { font-family:inherit; cursor:pointer; border:none; background:none; color:inherit; }
-h1,h2,h3,p { margin:0; }
+
+body {
+  font-family:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+  overscroll-behavior:none;
+  -webkit-user-select:none;
+  user-select:none;
+  font-weight:500;
+  word-break:keep-all;
+  overflow-wrap:break-word;
+  overflow:hidden;
+}
+
+button {
+  font-family:inherit;
+  cursor:pointer;
+  border:none;
+  background:none;
+  color:inherit;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin:0;
+}
 
 /* Custom scrollbars */
-::-webkit-scrollbar { width:6px; height:6px; }
-::-webkit-scrollbar-track { background:transparent; }
-::-webkit-scrollbar-thumb { background:rgba(74,56,30,0.15); border-radius:99px; }
-::-webkit-scrollbar-thumb:hover { background:rgba(74,56,30,0.25); }
+::-webkit-scrollbar {
+  width:6px;
+  height:6px;
+}
 
-.app { flex:1; min-height:0; background:var(--bg); display:flex; flex-direction:column; overflow:hidden; position:relative; }
-.screen { flex:1; min-height:0; display:flex; flex-direction:column; }
+::-webkit-scrollbar-track {
+  background:transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background:rgba(74,56,30,0.15);
+  border-radius:99px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background:rgba(74,56,30,0.25);
+}
+
+.app {
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  position:relative;
+}
+
+.screen {
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+}
 
 /* ── 상단바 ── */
 .appbar {
-  display:flex; align-items:center; justify-content:space-between; gap:10px; flex:0 0 auto;
-  padding:14px 18px; background:rgba(255, 255, 255, 0.85);
-  border-bottom:1px solid var(--line); box-shadow:0 4px 20px rgba(74,56,30,.03); z-index:5;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex:0 0 auto;
+  padding:14px 18px;
+  z-index:5;
   padding-top:max(14px, env(safe-area-inset-top));
 }
-.appbar__brand { display:flex; align-items:center; gap:11px; }
-.appbar__logo { width:42px; height:42px; border-radius:14px; background:linear-gradient(135deg,var(--accent),var(--accent-d));
-  display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow); }
-.appbar h1 { font-size:calc(24px * var(--fs)); font-weight:900; letter-spacing:0; }
-.appbar__action {
-  display:flex; align-items:center; gap:8px; padding:10px 18px; border-radius:999px;
-  background:var(--accent-soft); color:var(--accent-d); font-weight:800; font-size:calc(15px * var(--fs));
-  border:2px solid transparent; transition:transform 0.15s ease;
+
+.appbar__brand {
+  display:flex;
+  align-items:center;
+  gap:11px;
 }
-.appbar__action:active { transform:scale(0.96); }
-.appbar__back { display:flex; align-items:center; gap:6px; padding:8px 16px 8px 10px; border-radius:999px;
-  background:var(--accent-soft); color:var(--accent-d); font-weight:800; font-size:calc(16px * var(--fs));
-  transition:transform 0.15s ease; }
-.appbar__back:active { transform:scale(0.96); }
+
+.appbar__logo {
+  width:42px;
+  height:42px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.appbar h1 {
+  font-size:calc(24px * var(--fs));
+  font-weight:900;
+  letter-spacing:0;
+  white-space:nowrap;
+}
+
+.appbar__action {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 18px;
+  font-weight:800;
+  font-size:calc(15px * var(--fs));
+}
+
+.appbar__action:active {
+  transform:scale(0.96);
+}
+
+.appbar__back {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 16px 8px 10px;
+  font-weight:800;
+  font-size:calc(16px * var(--fs));
+}
+
+.appbar__back:active {
+  transform:scale(0.96);
+}
+
 @media (max-width: 420px) {
   .appbar__back {
-    width: 42px;
-    height: 42px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 50%;
+    width:42px;
+    height:42px;
+    padding:0;
+    justify-content:center;
   }
 }
-.appbar__tools { display:flex; gap:10px; }
-.appbar__right { display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
-.appbar__settings { min-width:44px; min-height:44px; padding-inline:12px; }
+
+.appbar__tools {
+  display:flex;
+  gap:10px;
+}
+
+.appbar__right {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  min-width:0;
+}
+
+.appbar__settings {
+  min-width:44px;
+  min-height:44px;
+  padding-inline:12px;
+}

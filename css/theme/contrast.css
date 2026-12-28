@@ -1,0 +1,62 @@
+/* ── 고대비 테마 ── */
+[data-theme="contrast"] .settings-card,
+[data-theme="contrast"] .confirm-card,
+[data-theme="contrast"] .home-summary,
+[data-theme="contrast"] .home-library-strip,
+[data-theme="contrast"] .artcard,
+[data-theme="contrast"] .gallery-summary,
+[data-theme="contrast"] .gallery-card,
+[data-theme="contrast"] .completion__frame,
+[data-theme="contrast"] .empty--gallery {
+  border-color:#111111;
+  box-shadow:0 0 0 2px #111111;
+}
+
+[data-theme="contrast"] .settings-card__close,
+[data-theme="contrast"] .home-summary__eyebrow,
+[data-theme="contrast"] .appbar__center-txt,
+[data-theme="contrast"] .prompt em,
+[data-theme="contrast"] .bottom-nav__badge,
+[data-theme="contrast"] .gallery-summary__count {
+  background:#FFF3A8;
+  color:#111111;
+  border-color:#111111;
+}
+
+[data-theme="contrast"] .settings-segment__btn,
+[data-theme="contrast"] .settings-toggle,
+[data-theme="contrast"] .settings-reset,
+[data-theme="contrast"] .settings-preview,
+[data-theme="contrast"] .bigbtn--ghost,
+[data-theme="contrast"] .bigbtn--soft,
+[data-theme="contrast"] .appbar__action,
+[data-theme="contrast"] .appbar__back {
+  background:#FFFFFF;
+  color:#111111;
+  border-color:#111111;
+}
+
+[data-theme="contrast"] .settings-segment__btn--on,
+[data-theme="contrast"] .settings-toggle__input:checked + .settings-toggle__track,
+[data-theme="contrast"] .home-summary__start,
+[data-theme="contrast"] .appbar__save,
+[data-theme="contrast"] .bottom-nav__item--on,
+[data-theme="contrast"] .cat--on {
+  background:#111111;
+  color:#FFFFFF;
+  border-color:#111111;
+}
+
+/* 설정 창의 글씨 크기 미리보기 */
+.settings-preview {
+  min-height:54px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px 14px;
+  border-radius:18px;
+  background:#F7F1E8;
+  color:var(--ink);
+  font-size:calc(18px * var(--fs));
+  font-weight:900;
+}

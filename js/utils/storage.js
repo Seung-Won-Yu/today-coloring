@@ -1,3 +1,9 @@
+// 브라우저 저장소(localStorage)에 색칠 기록·갤러리·설정을 넣고 꺼낸다.
+//
+// 지키는 규칙
+//   - 저장할 때마다 저장소를 다시 읽어 해당 그림만 바꾼다. 다른 탭에서 칠한 기록을 덮지 않는다.
+//   - 도안 목록을 못 불러왔을 때는 아무것도 지우지 않는다.
+//   - 자리가 모자라면 다시 만들 수 있는 미리보기부터 지우고, 칠한 기록은 끝까지 지킨다.
 (function() {
   const STORAGE_VERSION = "v1";
   const MAX_GALLERY_ITEMS = 40;
@@ -5,13 +11,10 @@
   const PROGRESS_KEY = "sori_progress_" + STORAGE_VERSION;
   const SETTINGS_KEY = "sori_settings_v1";
   const SINGLE_RECENT_KEY = "sori_single_recent_v1";
+  const THUMB_PREFIX = "sori_thumb_v1_";
   const FONT_SCALE_OPTIONS = [1, 1.12, 1.24];
   const THEME_OPTIONS = ["따뜻", "차분", "고대비"];
-  const DEFAULT_SETTINGS = {
-    fontScale: 1,
-    theme: "따뜻",
-    paintFeedback: true
-  };
+  const DEFAULT_SETTINGS = { fontScale: 1, theme: "따뜻", paintFeedback: true };
 
   function readJson(key, fallback) {
     try {
@@ -21,366 +24,289 @@
     }
   }
 
-  function writeJson(key, value) {
+  function writeText(key, text) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem(key, text);
       return true;
     } catch (_) {
       return false;
     }
   }
 
-  function pruneLegacyKeys() {
+  function listKeys(prefix) {
     try {
-      const keepKeys = new Set([PROGRESS_KEY, GALLERY_KEY, SETTINGS_KEY, SINGLE_RECENT_KEY]);
-      const managedPrefixes = ["sori_progress_", "sori_gallery_", "sori_settings_", "sori_single_recent_"];
-      for (let index = localStorage.length - 1; index >= 0; index -= 1) {
-        const key = localStorage.key(index);
-        if (!key || keepKeys.has(key)) continue;
-        if (managedPrefixes.some((prefix) => key.indexOf(prefix) === 0)) {
-          localStorage.removeItem(key);
-        }
+      return Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key) => key && key.indexOf(prefix) === 0);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function removeKeys(keys) {
+    keys.forEach((key) => {
+      try {
+        localStorage.removeItem(key);
+      } catch (_) {
       }
-      return true;
+    });
+  }
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  }
+
+  // ── 도안 ──
+
+  function getCatalog() {
+    return window.ARTWORKS || [];
+  }
+
+  function getArtworkById(artId) {
+    return getCatalog().find((art) => art.id === artId) || null;
+  }
+
+  // 도안 그림이 바뀌면 예전 좌표가 맞지 않으므로, 저장 당시와 버전이 같은 기록만 쓴다.
+  // 버전이 없던 시절의 기록은 현재 기본 버전으로 본다.
+  function matchesArtworkVersion(saved, art) {
+    const savedVersion = isRecord(saved) && saved.artworkVersion ? String(saved.artworkVersion) : "";
+    if (savedVersion) return savedVersion === String(art.version);
+    return !art.requiresVersionedSave && String(art.version) === String(window.ARTWORK_SAVE_VERSION || art.version);
+  }
+
+  // ── 색칠 기록 ──
+
+  function normalizeColor(color) {
+    const match = typeof color === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color);
+    if (!match) return null;
+    const hex = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
+    return "#" + hex.toUpperCase();
+  }
+
+  function normalizeFills(fills) {
+    if (!Array.isArray(fills)) return [];
+    return fills.reduce((list, fill) => {
+      const color = fill && Number.isInteger(fill.x) && fill.x >= 0 && Number.isInteger(fill.y) && fill.y >= 0 ? normalizeColor(fill.color) : null;
+      if (color) list.push(fill.color === color ? fill : { ...fill, color });
+      return list;
+    }, []);
+  }
+
+  // 예전에는 되돌리기용으로 매 단계의 그림 전체를 저장해 기록이 칠한 횟수의 제곱으로 커졌다.
+  // 각 단계는 항상 "마지막 한 번을 뺀 것"이므로 되돌릴 수 있는 횟수만 남기면 된다.
+  function readUndoDepth(saved, fills) {
+    if (!isRecord(saved)) return 0;
+    if (Number.isInteger(saved.undoDepth)) return Math.max(0, Math.min(fills.length, saved.undoDepth));
+    if (!Array.isArray(saved.undoHistory)) return 0;
+    const steps = saved.undoHistory;
+    let depth = 0;
+    while (depth < steps.length && depth < fills.length) {
+      const step = steps[steps.length - 1 - depth];
+      if (!Array.isArray(step) || step.length !== fills.length - 1 - depth) break;
+      depth++;
+    }
+    return depth;
+  }
+
+  function createProgressEntry(art, saved) {
+    const fills = normalizeFills(Array.isArray(saved) ? saved : saved && saved.fills);
+    const entry = { fills, undoDepth: readUndoDepth(saved, fills), artworkVersion: String(art.version) };
+    if (isRecord(saved) && Number.isFinite(saved.updatedAt)) entry.updatedAt = saved.updatedAt;
+    if (isRecord(saved) && Number.isFinite(saved.percent)) entry.percent = saved.percent;
+    return entry;
+  }
+
+  function readProgress() {
+    const raw = readJson(PROGRESS_KEY, {});
+    return isRecord(raw) ? raw : {};
+  }
+
+  function toProgress(raw) {
+    return Object.keys(raw).reduce((map, artId) => {
+      const art = getArtworkById(artId);
+      if (!art || !matchesArtworkVersion(raw[artId], art)) return map;
+      const entry = createProgressEntry(art, raw[artId]);
+      if (entry.fills.length > 0) map[artId] = entry;
+      return map;
+    }, {});
+  }
+
+  // 옛 형식이 남아 있으면 한 번만 새 형식으로 바꿔 자리를 되찾는다. 모르는 도안의 기록은 그대로 둔다.
+  function loadProgress() {
+    const raw = readProgress();
+    const progress = toProgress(raw);
+    const outdated = Object.keys(progress).filter((artId) => Array.isArray(raw[artId]) || raw[artId].undoHistory);
+    if (outdated.length > 0) {
+      const next = { ...raw };
+      outdated.forEach((artId) => { next[artId] = progress[artId]; });
+      writeText(PROGRESS_KEY, JSON.stringify(next));
+    }
+    return progress;
+  }
+
+  function writeProgress(raw) {
+    const text = JSON.stringify(raw);
+    if (writeText(PROGRESS_KEY, text)) return true;
+    clearThumbs();
+    if (writeText(PROGRESS_KEY, text)) return true;
+    // 갤러리 미리보기는 칠한 기록으로 다시 그릴 수 있다.
+    writeText(GALLERY_KEY, JSON.stringify(readGallery().map(withoutSnapshot)));
+    return writeText(PROGRESS_KEY, text);
+  }
+
+  function saveProgressEntry(artId, { fills, undoDepth, percent }) {
+    const art = getArtworkById(artId);
+    if (!art) return { saved: false, value: loadProgress() };
+    const raw = { ...readProgress() };
+    if (fills.length === 0) {
+      delete raw[artId];
+      removeKeys([THUMB_PREFIX + artId]);
+    } else {
+      raw[artId] = createProgressEntry(art, { fills, undoDepth, percent, updatedAt: Date.now() });
+    }
+    return { saved: writeProgress(raw), value: toProgress(raw) };
+  }
+
+  function clearProgress() {
+    removeKeys([PROGRESS_KEY]);
+    clearThumbs();
+  }
+
+  // ── 진행 중인 그림의 작은 미리보기 (없으면 다시 그리면 되는 값) ──
+
+  function getFillsSignature(fills) {
+    let hash = 2166136261;
+    const text = fills.map((fill) => fill.x + "," + fill.y + "," + fill.color).join(";");
+    for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+    return fills.length + "-" + (hash >>> 0).toString(36);
+  }
+
+  function loadThumb(artId, fills) {
+    try {
+      const [signature, dataUrl] = (localStorage.getItem(THUMB_PREFIX + artId) || "").split("|");
+      return signature === getFillsSignature(fills) ? dataUrl : null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
-  function normalizeFontScale(value) {
-    const numeric = Number(value);
-    const matched = FONT_SCALE_OPTIONS.find((option) => Math.abs(option - numeric) < 0.001);
-    return matched || DEFAULT_SETTINGS.fontScale;
+  function saveThumb(artId, fills, dataUrl) {
+    return writeText(THUMB_PREFIX + artId, getFillsSignature(fills) + "|" + dataUrl);
   }
 
-  function normalizeTheme(value) {
-    return THEME_OPTIONS.includes(value) ? value : DEFAULT_SETTINGS.theme;
+  function clearThumbs() {
+    removeKeys(listKeys(THUMB_PREFIX));
   }
 
-  function normalizePaintFeedback(value) {
-    return value === false ? false : true;
+  // ── 갤러리 ──
+
+  function readGallery() {
+    const raw = readJson(GALLERY_KEY, []);
+    return Array.isArray(raw) ? raw : [];
   }
+
+  function withoutSnapshot(item) {
+    if (!item || !item.snapshotDataUrl) return item;
+    const { snapshotDataUrl, ...rest } = item;
+    return rest;
+  }
+
+  function createGalleryItem(item) {
+    const normalized = { ...withoutSnapshot(item), fills: normalizeFills(item.fills), artworkVersion: String(getArtworkById(item.artId).version) };
+    if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(item.snapshotDataUrl || "")) normalized.snapshotDataUrl = item.snapshotDataUrl;
+    return normalized;
+  }
+
+  function getGalleryTimestamp(item) {
+    if (Number.isFinite(item.date)) return item.date;
+    const savedAt = typeof item.savedAt === "string" ? Date.parse(item.savedAt) : item.savedAt;
+    if (Number.isFinite(savedAt)) return savedAt;
+    const idMatch = /^g(\d+)$/.exec(item.id || "");
+    return idMatch ? Number(idMatch[1]) : 0;
+  }
+
+  // 도안마다 가장 최근 작품 하나를, 최근 순으로 보관한다.
+  function toGallery(raw) {
+    const latest = new Map();
+    raw.forEach((item) => {
+      const art = item && getArtworkById(item.artId);
+      if (!art || !matchesArtworkVersion(item, art)) return;
+      const previous = latest.get(item.artId);
+      if (!previous || getGalleryTimestamp(item) > getGalleryTimestamp(previous)) latest.set(item.artId, item);
+    });
+    return Array.from(latest.values()).sort((a, b) => getGalleryTimestamp(b) - getGalleryTimestamp(a)).slice(0, MAX_GALLERY_ITEMS).map(createGalleryItem);
+  }
+
+  function loadGallery() {
+    return toGallery(readGallery());
+  }
+
+  function writeGallery(value) {
+    if (writeText(GALLERY_KEY, JSON.stringify(value))) return { saved: true, value, snapshotsTrimmed: false };
+    clearThumbs();
+    if (writeText(GALLERY_KEY, JSON.stringify(value))) return { saved: true, value, snapshotsTrimmed: false };
+    for (const keepNewest of [true, false]) {
+      const compact = value.map((item, index) => keepNewest && index === 0 ? item : withoutSnapshot(item));
+      if (writeText(GALLERY_KEY, JSON.stringify(compact))) return { saved: true, value: compact, snapshotsTrimmed: true };
+    }
+    return { saved: false, value: loadGallery(), snapshotsTrimmed: false };
+  }
+
+  // 모르는 도안의 작품은 화면에 보이지 않아도 저장소에는 남겨 둔다.
+  function updateGallery(change) {
+    const raw = readGallery();
+    const unknown = raw.filter((item) => item && !getArtworkById(item.artId));
+    const result = writeGallery([...toGallery(change(raw)), ...unknown]);
+    return { ...result, value: toGallery(result.value) };
+  }
+
+  function addGalleryItem(item) {
+    return updateGallery((raw) => [item, ...raw]);
+  }
+
+  function setGallerySnapshot(itemId, snapshotDataUrl) {
+    return updateGallery((raw) => raw.map((item) => item && item.id === itemId ? { ...item, snapshotDataUrl } : item));
+  }
+
+  function removeGalleryItem(itemId) {
+    return updateGallery((raw) => raw.filter((item) => item && item.id !== itemId));
+  }
+
+  function clearGallery() {
+    removeKeys([GALLERY_KEY]);
+  }
+
+  // ── 설정 ──
 
   function createSettings(settings) {
+    const source = settings || {};
     return {
-      fontScale: normalizeFontScale(settings && settings.fontScale),
-      theme: normalizeTheme(settings && settings.theme),
-      paintFeedback: normalizePaintFeedback(settings && settings.paintFeedback)
+      fontScale: FONT_SCALE_OPTIONS.find((option) => Math.abs(option - Number(source.fontScale)) < 0.001) || DEFAULT_SETTINGS.fontScale,
+      theme: THEME_OPTIONS.includes(source.theme) ? source.theme : DEFAULT_SETTINGS.theme,
+      paintFeedback: source.paintFeedback !== false
     };
   }
 
   function loadSettings() {
-    const saved = readJson(SETTINGS_KEY, DEFAULT_SETTINGS);
-    const normalized = createSettings(saved);
-    if (!saved || saved.fontScale !== normalized.fontScale || saved.theme !== normalized.theme || saved.paintFeedback !== normalized.paintFeedback) writeJson(SETTINGS_KEY, normalized);
-    return normalized;
+    return createSettings(readJson(SETTINGS_KEY, DEFAULT_SETTINGS));
   }
 
   function saveSettings(settings) {
-    return writeJson(SETTINGS_KEY, createSettings(settings));
+    return writeText(SETTINGS_KEY, JSON.stringify(createSettings(settings)));
   }
-
-  function normalizeFillColor(color) {
-    if (typeof color !== "string") return null;
-    const shortMatch = color.match(/^#([0-9a-f]{3})$/i);
-    if (shortMatch) {
-      return "#" + shortMatch[1].split("").map((char) => char + char).join("").toUpperCase();
-    }
-    const fullMatch = color.match(/^#([0-9a-f]{6})$/i);
-    return fullMatch ? "#" + fullMatch[1].toUpperCase() : null;
-  }
-
-  function normalizeFill(fill) {
-    if (!fill || !Number.isInteger(fill.x) || fill.x < 0 || !Number.isInteger(fill.y) || fill.y < 0) return null;
-    const color = normalizeFillColor(fill.color);
-    if (!color) return null;
-    return fill.color === color ? fill : { ...fill, color };
-  }
-
-  function normalizeFills(fills) {
-    if (!Array.isArray(fills)) return { value: [], changed: fills !== undefined };
-    let changed = false;
-    const next = [];
-    fills.forEach((fill) => {
-      const normalized = normalizeFill(fill);
-      if (!normalized) {
-        changed = true;
-        return;
-      }
-      next.push(normalized);
-      if (normalized !== fill) changed = true;
-    });
-    return {
-      value: changed ? next : fills,
-      changed
-    };
-  }
-
-  function getSavedFills(saved) {
-    if (Array.isArray(saved)) return normalizeFills(saved).value;
-    return normalizeFills(saved && saved.fills).value;
-  }
-
-  function normalizeUndoHistory(history) {
-    if (!Array.isArray(history)) return { value: [], changed: history !== undefined };
-    let changed = false;
-    const next = [];
-    history.forEach((item) => {
-      if (!Array.isArray(item)) {
-        changed = true;
-        return;
-      }
-      const normalized = normalizeFills(item);
-      next.push(normalized.value);
-      if (normalized.changed) changed = true;
-    });
-    return {
-      value: changed ? next : history,
-      changed
-    };
-  }
-
-  function getSavedHistory(saved) {
-    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return [];
-    return normalizeUndoHistory(saved.undoHistory).value;
-  }
-
-  function normalizeSnapshotDataUrl(value) {
-    if (typeof value !== "string") return undefined;
-    return /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value) ? value : undefined;
-  }
-
-  function getArtworkById(artId) {
-    const source = window.ARTWORKS || window.ALL_ARTWORKS || [];
-    return source.find((art) => art && art.id === artId) || null;
-  }
-
-  function getArtworkVersion(artId) {
-    const art = getArtworkById(artId);
-    return art && art.version ? String(art.version) : "";
-  }
-
-  function versionMatches(saved, artId) {
-    const art = getArtworkById(artId);
-    const currentVersion = art && art.version ? String(art.version) : "";
-    if (!currentVersion) return false;
-    const defaultVersion = window.ARTWORK_SAVE_VERSION ? String(window.ARTWORK_SAVE_VERSION) : "";
-    const acceptsLegacySave = !art.requiresVersionedSave && (!defaultVersion || currentVersion === defaultVersion);
-    if (Array.isArray(saved)) return acceptsLegacySave;
-    if (!saved || typeof saved !== "object") return true;
-    if (!saved.artworkVersion) return acceptsLegacySave;
-    return String(saved.artworkVersion) === currentVersion;
-  }
-
-  function createProgressEntry(artId, fills, undoHistory) {
-    const normalizedFills = normalizeFills(fills);
-    const normalizedHistory = normalizeUndoHistory(undoHistory);
-    return {
-      fills: normalizedFills.value,
-      undoHistory: normalizedHistory.value,
-      artworkVersion: getArtworkVersion(artId)
-    };
-  }
-
-  function createGalleryItem(item) {
-    if (!item || !item.artId) return item;
-    const normalizedFills = normalizeFills(item.fills);
-    const normalized = {
-      ...item,
-      fills: normalizedFills.value,
-      artworkVersion: getArtworkVersion(item.artId)
-    };
-    const snapshotDataUrl = normalizeSnapshotDataUrl(item.snapshotDataUrl);
-    if (snapshotDataUrl) normalized.snapshotDataUrl = snapshotDataUrl;
-    else delete normalized.snapshotDataUrl;
-    return normalized;
-  }
-
-  function normalizeProgress(progress) {
-    const next = {};
-    let changed = !progress || typeof progress !== "object" || Array.isArray(progress);
-    Object.keys(changed ? {} : progress).forEach((artId) => {
-      const saved = progress[artId];
-      const rawFills = Array.isArray(saved) ? saved : saved && saved.fills;
-      const normalizedFills = normalizeFills(rawFills);
-      const fills = normalizedFills.value;
-      const savedHistory = getSavedHistory(saved);
-      if (!getArtworkById(artId) || !versionMatches(saved, artId) || !Array.isArray(fills) || fills.length === 0) {
-        changed = true;
-        return;
-      }
-      const normalized = createProgressEntry(artId, fills, savedHistory);
-      next[artId] = normalized;
-      if (!saved || Array.isArray(saved) || saved.artworkVersion !== normalized.artworkVersion || saved.fills !== fills || normalizedFills.changed || !Array.isArray(saved.undoHistory) || saved.undoHistory !== savedHistory) changed = true;
-    });
-    return { value: next, changed };
-  }
-
-  function normalizeGallery(gallery) {
-    if (!Array.isArray(gallery)) return { value: [], changed: true };
-    const next = [];
-    let changed = false;
-    gallery.forEach((item) => {
-      if (!item || !item.artId || !getArtworkById(item.artId) || !versionMatches(item, item.artId)) {
-        changed = true;
-        return;
-      }
-      const normalized = createGalleryItem(item);
-      next.push(normalized);
-      if (!Array.isArray(item.fills) || item.fills !== normalized.fills || item.artworkVersion !== normalized.artworkVersion || item.snapshotDataUrl !== normalized.snapshotDataUrl) changed = true;
-    });
-    return { value: next, changed };
-  }
-
-  function limitGalleryItems(gallery) {
-    return Array.isArray(gallery) ? gallery.slice(0, MAX_GALLERY_ITEMS) : [];
-  }
-
-  function getGalleryDedupeKey(item) {
-    if (!item || !item.artId) return "";
-    return item.artId + ":" + (item.artworkVersion || getArtworkVersion(item.artId));
-  }
-
-  function getGalleryTimestamp(item) {
-    if (!item) return 0;
-    if (Number.isFinite(item.date)) return Number(item.date);
-    if (typeof item.savedAt === "number" && Number.isFinite(item.savedAt)) return item.savedAt;
-    if (typeof item.savedAt === "string") {
-      const parsed = Date.parse(item.savedAt);
-      if (Number.isFinite(parsed)) return parsed;
-    }
-    if (typeof item.id === "string") {
-      const idMatch = item.id.match(/^g(\d+)$/);
-      if (idMatch) return Number(idMatch[1]);
-    }
-    return 0;
-  }
-
-  function dedupeGalleryItems(gallery) {
-    if (!Array.isArray(gallery)) return [];
-    const latestByKey = new Map();
-    gallery.forEach((item, index) => {
-      const key = getGalleryDedupeKey(item);
-      if (!key) return;
-      const candidate = {
-        item,
-        timestamp: getGalleryTimestamp(item),
-        index
-      };
-      const previous = latestByKey.get(key);
-      if (!previous || candidate.timestamp > previous.timestamp || candidate.timestamp === previous.timestamp && candidate.index < previous.index) {
-        latestByKey.set(key, candidate);
-      }
-    });
-    return Array.from(latestByKey.values()).sort((a, b) => {
-      if (b.timestamp !== a.timestamp) return b.timestamp - a.timestamp;
-      return a.index - b.index;
-    }).map((entry) => entry.item);
-  }
-
-  function sameGalleryItems(a, b) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-    return a.every((item, index) => b[index] && item.id === b[index].id);
-  }
-
-  function stripGallerySnapshot(item) {
-    if (!item || !item.snapshotDataUrl) return item;
-    const next = { ...item };
-    delete next.snapshotDataUrl;
-    return next;
-  }
-
-  function compactGallerySnapshots(gallery, keepFirstSnapshot) {
-    let changed = false;
-    const value = gallery.map((item, index) => {
-      if (keepFirstSnapshot && index === 0) return item;
-      const compacted = stripGallerySnapshot(item);
-      if (compacted !== item) changed = true;
-      return compacted;
-    });
-    return { value, changed };
-  }
-
-  function loadProgress() {
-    const normalized = normalizeProgress(readJson(PROGRESS_KEY, {}));
-    if (normalized.changed) writeJson(PROGRESS_KEY, normalized.value);
-    return normalized.value;
-  }
-
-  function saveProgress(map) {
-    const value = normalizeProgress(map).value;
-    return {
-      saved: writeJson(PROGRESS_KEY, value),
-      value
-    };
-  }
-
-  function loadGallery() {
-    const normalized = normalizeGallery(readJson(GALLERY_KEY, []));
-    const deduped = dedupeGalleryItems(normalized.value);
-    const value = limitGalleryItems(deduped);
-    if (normalized.changed || !sameGalleryItems(deduped, normalized.value) || value.length !== deduped.length) writeJson(GALLERY_KEY, value);
-    return value;
-  }
-
-  function saveGallery(list) {
-    const normalized = normalizeGallery(list);
-    const deduped = dedupeGalleryItems(normalized.value);
-    let value = limitGalleryItems(deduped);
-    let saved = writeJson(GALLERY_KEY, value);
-    let snapshotsTrimmed = false;
-    if (!saved) {
-      const compactedOld = compactGallerySnapshots(value, true);
-      if (compactedOld.changed) {
-        saved = writeJson(GALLERY_KEY, compactedOld.value);
-        if (saved) {
-          value = compactedOld.value;
-          snapshotsTrimmed = true;
-        }
-      }
-    }
-    if (!saved) {
-      const compactedAll = compactGallerySnapshots(value, false);
-      if (compactedAll.changed) {
-        saved = writeJson(GALLERY_KEY, compactedAll.value);
-        if (saved) {
-          value = compactedAll.value;
-          snapshotsTrimmed = true;
-        }
-      }
-    }
-    return {
-      saved,
-      value,
-      capped: value.length !== deduped.length,
-      snapshotsTrimmed,
-      maxItems: MAX_GALLERY_ITEMS
-    };
-  }
-
-  pruneLegacyKeys();
 
   window.AppStorage = {
-    storageVersion: STORAGE_VERSION,
-    maxGalleryItems: MAX_GALLERY_ITEMS,
-    storageKeys: {
-      progress: PROGRESS_KEY,
-      gallery: GALLERY_KEY,
-      settings: SETTINGS_KEY,
-      singleRecent: SINGLE_RECENT_KEY
-    },
-    loadGallery,
-    saveGallery,
+    storageKeys: { progress: PROGRESS_KEY, gallery: GALLERY_KEY, settings: SETTINGS_KEY, singleRecent: SINGLE_RECENT_KEY },
     loadProgress,
-    saveProgress,
-    loadSettings,
-    saveSettings,
-    pruneLegacyKeys,
+    saveProgressEntry,
+    clearProgress,
+    loadThumb,
+    saveThumb,
+    loadGallery,
+    addGalleryItem,
+    setGallerySnapshot,
+    removeGalleryItem,
+    clearGallery,
     createSettings,
-    getSavedFills,
-    getSavedHistory,
-    getArtworkVersion,
-    createProgressEntry,
-    createGalleryItem
+    loadSettings,
+    saveSettings
   };
 })();

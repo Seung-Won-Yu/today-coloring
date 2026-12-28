@@ -1,7 +1,6 @@
 @media (min-width: 700px) and (min-height: 740px) {
   body {
-    background:
-      radial-gradient(circle at 50% 12%, rgba(255,255,255,.7), transparent 40%),
+    background:radial-gradient(circle at 50% 12%, rgba(255,255,255,.7), transparent 40%),
       linear-gradient(180deg, #F3EFE6 0%, #E7DECF 100%);
   }
 
@@ -277,8 +276,7 @@
 
   .app:not(.app--color) .lobby-screen {
     padding:clamp(44px, 7vh, 72px) clamp(56px, 6vw, 86px);
-    background:
-      radial-gradient(circle at 24% 18%, rgba(255,255,255,.82), transparent 32%),
+    background:radial-gradient(circle at 24% 18%, rgba(255,255,255,.82), transparent 32%),
       radial-gradient(circle at 84% 16%, rgba(220,232,220,.34), transparent 34%),
       linear-gradient(180deg, rgba(250,248,242,.92), rgba(239,232,219,.88));
   }
@@ -541,8 +539,7 @@
     min-height:auto;
     display:grid;
     grid-template-columns:minmax(340px, 520px) minmax(340px, 440px);
-    grid-template-areas:
-      "art header"
+    grid-template-areas:"art header"
       "art actions";
     align-content:center;
     align-items:center;
@@ -638,10 +635,6 @@
 
   .guide-palette-card {
     width:min(100%, 460px);
-  }
-
-  .guide-easel-demo {
-    width:min(100%, 430px);
   }
 
   .guide-info-card {

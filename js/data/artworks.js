@@ -1,4 +1,6 @@
-var ARTWORK_VERSION = '1';
+// 도안·선·칸 지도 파일을 바꾸면 올린다. 저장된 그림은 이 값과 상관없이 열린다.
+var ARTWORK_VERSION = '2';
+// 저장된 그림이 어느 도안 기준인지 나타낸다. 칸 모양이 달라져 옛 기록을 쓸 수 없을 때만 올린다.
 var ARTWORK_SAVE_VERSION = '1';
 var ARTWORK_IDS = [
   '01', '02', '03', '04', '05', '06', '07', '08', '09', '10',
@@ -6,7 +8,6 @@ var ARTWORK_IDS = [
   '21', '22', '23', '24', '25', '26', '27', '28', '29', '30',
   '31', '32', '33', '34', '35', '36', '37', '38', '39', '40'
 ];
-var ARTWORK_COUNT = ARTWORK_IDS.length;
 
 var CATEGORY_ORDER = ['꽃과 식물', '동물과 자연', '일상 소품', '전통과 공예', '풍경 여행'];
 
@@ -67,7 +68,7 @@ function padArtworkNumber(num) {
 
 function createVerticalArtwork(num) {
   var label = padArtworkNumber(num);
-  var file = 'vertical-' + label + '.webp';
+  var file = 'vertical-' + label + '.webp?v=' + ARTWORK_VERSION;
   var meta = ARTWORK_META[label] || { title: '작품 ' + label, category: '꽃과 식물' };
   var version = meta.version || ARTWORK_SAVE_VERSION;
   return {
@@ -77,21 +78,16 @@ function createVerticalArtwork(num) {
     difficulty: meta.difficulty || 'normal',
     version: version,
     requiresVersionedSave: Boolean(meta.requiresVersionedSave),
-    src: 'assets/images/artworks/' + file + '?v=' + (meta.version || ARTWORK_VERSION),
-    thumbSrc: 'assets/images/thumbs/' + file + '?v=' + (meta.version || ARTWORK_VERSION),
-    regionMapSrc: 'assets/regionmaps/paint/' + file.replace('.webp', '.png') + '?v=' + (meta.version || ARTWORK_VERSION),
-    lineLayerSrc: 'assets/linelayers/paint/' + file.replace('.webp', '.png') + '?v=' + (meta.version || ARTWORK_VERSION),
-    isCanvas: true,
-    layout: 'portrait',
-    guide: []
+    src: 'assets/images/artworks/' + file,
+    thumbSrc: 'assets/images/thumbs/' + file,
+    regionMapSrc: 'assets/regionmaps/paint/' + file,
+    lineLayerSrc: 'assets/linelayers/paint/' + file
   };
 }
 
 window.ARTWORKS = ARTWORK_IDS.map(function(label) {
   return createVerticalArtwork(Number(label));
 });
-window.ALL_ARTWORKS = window.ARTWORKS;
-window.ARTWORK_VERSION = ARTWORK_VERSION;
 window.ARTWORK_SAVE_VERSION = ARTWORK_SAVE_VERSION;
 
 window.CATEGORIES = ['전체'].concat(CATEGORY_ORDER);

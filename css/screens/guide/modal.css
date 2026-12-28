@@ -6,8 +6,7 @@
   display:block;
   padding:0;
   overflow:hidden;
-  background:
-    radial-gradient(circle at 16% 8%, rgba(255,255,255,.5), transparent 30%),
+  background:radial-gradient(circle at 16% 8%, rgba(255,255,255,.5), transparent 30%),
     radial-gradient(circle at 88% 16%, rgba(220,232,220,.24), transparent 32%),
     rgba(35,31,27,.5);
 }
@@ -92,8 +91,7 @@
   overflow:hidden;
   display:block;
   padding:0;
-  background:
-    linear-gradient(180deg, rgba(252,249,242,.08) 0%, rgba(252,249,242,.86) 62%, #F6F1E8 100%),
+  background:linear-gradient(180deg, rgba(252,249,242,.08) 0%, rgba(252,249,242,.86) 62%, #F6F1E8 100%),
     radial-gradient(circle at 18% 14%, rgba(255,255,255,.52), transparent 34%),
     radial-gradient(circle at 86% 18%, rgba(220,232,220,.32), transparent 32%),
     repeating-linear-gradient(0deg, rgba(51,40,26,.024) 0 1px, transparent 1px 18px),
@@ -101,8 +99,7 @@
 }
 
 .guide-slide--palette {
-  background:
-    linear-gradient(180deg, rgba(252,249,242,.08) 0%, rgba(252,249,242,.88) 62%, #F6F1E8 100%),
+  background:linear-gradient(180deg, rgba(252,249,242,.08) 0%, rgba(252,249,242,.88) 62%, #F6F1E8 100%),
     radial-gradient(circle at 20% 18%, rgba(216,91,69,.14), transparent 34%),
     radial-gradient(circle at 88% 18%, rgba(220,232,220,.26), transparent 32%),
     repeating-linear-gradient(0deg, rgba(51,40,26,.024) 0 1px, transparent 1px 18px),
@@ -110,8 +107,7 @@
 }
 
 .guide-slide--fill {
-  background:
-    linear-gradient(180deg, rgba(252,249,242,.08) 0%, rgba(252,249,242,.9) 62%, #F6F1E8 100%),
+  background:linear-gradient(180deg, rgba(252,249,242,.08) 0%, rgba(252,249,242,.9) 62%, #F6F1E8 100%),
     radial-gradient(circle at 20% 14%, rgba(45,143,134,.16), transparent 34%),
     radial-gradient(circle at 86% 18%, rgba(220,232,220,.28), transparent 32%),
     repeating-linear-gradient(0deg, rgba(51,40,26,.024) 0 1px, transparent 1px 18px),
@@ -151,9 +147,19 @@
   overflow:hidden;
 }
 
-.guide-art-card canvas,
 .guide-art-card img {
+  display:block;
+  width:100%;
+  height:100%;
   padding:7px;
+  object-fit:contain;
+}
+
+/* 왼쪽 절반만 칠해진 모습 */
+.guide-art-card__painted {
+  position:absolute;
+  inset:0;
+  clip-path:polygon(0 0, 58% 0, 42% 100%, 0 100%);
 }
 
 .guide-pointer {
@@ -175,8 +181,7 @@
   border-radius:50%;
   background:rgba(255,255,255,.42);
   border:2px solid rgba(216,91,69,.28);
-  box-shadow:
-    0 0 0 10px rgba(216,91,69,.08),
+  box-shadow:0 0 0 10px rgba(216,91,69,.08),
     inset 0 0 0 10px rgba(255,255,255,.22);
   animation:guidePointerPulse 2.2s ease-in-out infinite;
 }
@@ -251,8 +256,7 @@
 
 .guide-pointer--fill .guide-pointer__halo {
   border-color:rgba(45,143,134,.34);
-  box-shadow:
-    0 0 0 12px rgba(45,143,134,.1),
+  box-shadow:0 0 0 12px rgba(45,143,134,.1),
     inset 0 0 0 11px rgba(255,255,255,.2);
 }
 
@@ -270,33 +274,27 @@
 }
 
 @keyframes guidePointerFloat {
-  0%, 100% {
+  0%,
+  100% {
     transform:translate(-50%, -50%) scale(1);
   }
+
   50% {
     transform:translate(-50%, -54%) scale(.98);
   }
 }
 
 @keyframes guidePointerPulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity:.78;
     transform:scale(.92);
   }
+
   50% {
     opacity:1;
     transform:scale(1.08);
   }
-}
-
-.guide-phonebar {
-  position:absolute;
-  top:78px;
-  width:min(64vw, 250px);
-  height:54px;
-  border-radius:28px;
-  background:rgba(255,255,255,.72);
-  box-shadow:0 14px 30px rgba(75,55,35,.1);
 }
 
 .guide-palette-card {
@@ -353,65 +351,6 @@
   justify-content:center;
   padding:64px 24px 22px;
   background:transparent;
-}
-
-.guide-easel-demo {
-  position:relative;
-  z-index:2;
-  width:min(76vw, 294px);
-  aspect-ratio:3 / 4;
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:0;
-  overflow:hidden;
-  padding:8px;
-  border-radius:18px;
-  background:
-    linear-gradient(90deg, rgba(255,255,255,.08), transparent 18%, rgba(0,0,0,.16) 58%, rgba(255,255,255,.06)),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 2px, transparent 2px 8px),
-    linear-gradient(180deg, #5A3A32 0%, #4B2F28 48%, #2F211D 100%);
-  box-shadow:0 24px 54px rgba(25,28,29,.18), inset 0 2px 3px rgba(255,255,255,.18);
-}
-
-.guide-split {
-  height:100%;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  overflow:hidden;
-  background:#fff;
-}
-
-.guide-split > div {
-  width:100%;
-  height:100%;
-  transform:none;
-}
-
-.guide-split--plain {
-  border-right:3px dashed rgba(88,70,52,.16);
-  filter:grayscale(1);
-}
-
-.guide-split--colored {
-  background:rgba(45,143,134,.08);
-}
-
-.guide-paint-burst {
-  position:absolute;
-  left:50%;
-  top:38%;
-  z-index:3;
-  width:88px;
-  height:88px;
-  border-radius:50%;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  background:var(--secondary);
-  border:8px solid rgba(255,255,255,.78);
-  box-shadow:0 18px 40px rgba(45,143,134,.2);
-  transform:translate(-50%, -50%);
 }
 
 .guide-info-card {
@@ -498,8 +437,7 @@
   margin-right:8px;
   flex:0 0 auto;
   border-radius:50%;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23176B64' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 14px 14px no-repeat,
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23176B64' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 14px 14px no-repeat,
     rgba(45,143,134,.12);
 }
 
@@ -635,10 +573,6 @@
     align-items:flex-start;
     padding-top:46px;
   }
-
-  .guide-easel-demo {
-    width:min(68vw, 250px);
-  }
 }
 
 @media (min-width: 760px) {
@@ -725,12 +659,6 @@
     transform:rotate(-5deg);
   }
 
-  .guide-phonebar {
-    top:calc(50% - 154px);
-    width:min(80%, 284px);
-    height:58px;
-  }
-
   .guide-palette-card {
     width:min(100%, 384px);
     min-height:220px;
@@ -755,16 +683,6 @@
     flex-basis:56px;
     width:56px;
     height:56px;
-  }
-
-  .guide-easel-demo {
-    width:min(100%, 346px);
-    border-radius:22px;
-  }
-
-  .guide-paint-burst {
-    width:96px;
-    height:96px;
   }
 
   .guide-pointer--art {
@@ -850,9 +768,5 @@
 
   .guide-palette-card {
     width:min(100%, 420px);
-  }
-
-  .guide-easel-demo {
-    width:min(100%, 380px);
   }
 }

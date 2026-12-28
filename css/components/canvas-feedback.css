@@ -1,46 +1,114 @@
-/* Loading and touch feedback */
+/* ── 도안 캔버스 ── */
 .canvas-art-shell {
   position:relative;
+  width:100%;
+  height:100%;
   overflow:hidden;
 }
 
-.canvas-art-shell canvas:not([style*="display: none"]) {
+.canvas-art,
+.canvas-art-placeholder,
+.canvas-art-remaining,
+.artwork-image,
+.preview-image {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+}
+
+.canvas-art {
   position:relative;
   z-index:2;
 }
 
-.canvas-art-shell.is-loading canvas:not([style*="display: none"]) {
+.canvas-art-shell.is-loading .canvas-art {
   opacity:0;
 }
 
-.canvas-art-loading {
+.canvas-art-placeholder {
   position:absolute;
-  inset:8px;
+  inset:0;
   z-index:1;
+  opacity:.55;
+}
+
+.canvas-art-status {
+  position:absolute;
+  left:50%;
+  top:50%;
+  z-index:3;
   display:flex;
+  flex-direction:column;
   align-items:center;
-  justify-content:center;
-  border-radius:inherit;
-  background:
-    linear-gradient(90deg, rgba(255,255,255,.2), rgba(255,255,255,.78), rgba(255,255,255,.2)),
-    #F4EFE6;
-  background-size:220% 100%;
-  animation:artLoadingSweep 1.15s ease-in-out infinite;
+  gap:12px;
+  padding:12px 20px;
+  border-radius:16px;
+  background:rgba(255,253,248,.94);
+  color:var(--ink);
+  font-size:15px;
+  font-weight:800;
+  white-space:nowrap;
+  transform:translate(-50%, -50%);
 }
 
-.canvas-art-loading span {
-  width:38%;
-  aspect-ratio:1;
-  border-radius:26px;
-  border:3px solid rgba(88,70,52,.1);
-  background:rgba(255,255,255,.58);
+/* 금방 뜨는 도안에서 글자가 깜빡이지 않게 조금 기다렸다 보여 준다. */
+.canvas-art-status:not(.canvas-art-status--failed) {
+  animation:statusAppear .2s .4s ease-out both;
 }
 
-@keyframes artLoadingSweep {
-  from { background-position:160% 0; }
-  to { background-position:-60% 0; }
+.canvas-art-status button {
+  min-height:44px;
+  padding:0 18px;
+  border-radius:14px;
+  background:var(--ok);
+  color:#fff;
+  font-size:15px;
+  font-weight:800;
 }
 
+@keyframes statusAppear {
+  from {
+    opacity:0;
+  }
+}
+
+/* 작은 그림: 미리보기 이미지 하나로 보여 준다. */
+.painted-thumb {
+  width:100%;
+  height:100%;
+}
+
+.painted-thumb .canvas-art-status {
+  display:none;
+}
+
+/* ── 남은 칸 반짝임 ── */
+.canvas-art-remaining {
+  position:absolute;
+  inset:0;
+  z-index:3;
+  opacity:0;
+  pointer-events:none;
+}
+
+.canvas-art-remaining.is-on {
+  animation:remainingPulse .7s ease-in-out 3;
+}
+
+@keyframes remainingPulse {
+  0%,
+  100% {
+    opacity:0;
+  }
+
+  45%,
+  60% {
+    opacity:.88;
+  }
+}
+
+/* ── 칠한 자리 표시 ── */
 .paint-feedback {
   position:absolute;
   z-index:4;
@@ -51,20 +119,33 @@
   pointer-events:none;
   border:4px solid rgba(255,255,255,.86);
   background:rgba(244,201,93,.2);
-  box-shadow:0 0 0 0 rgba(244,201,93,.42);
   animation:paintFeedback .46s ease-out forwards;
 }
 
 @keyframes paintFeedback {
-  0% {
+  from {
     transform:scale(.28);
     opacity:1;
-    box-shadow:0 0 0 0 rgba(244,201,93,.45);
   }
-  100% {
+
+  to {
     transform:scale(1.55);
     opacity:0;
-    box-shadow:0 0 0 16px rgba(244,201,93,0);
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .canvas-art-remaining.is-on {
+    animation:remainingShow 1.8s step-end 1 !important;
+  }
+
+  @keyframes remainingShow {
+    from {
+      opacity:.88;
+    }
+
+    to {
+      opacity:0;
+    }
+  }
+}
