@@ -11,19 +11,19 @@
 <meta name="apple-mobile-web-app-title" content="오늘의 색칠">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.webmanifest?v=97f69e08">
-<link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=97f69e08">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=97f69e08">
+<link rel="manifest" href="manifest.webmanifest?v=280e38cb">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/icons/favicon-64.png?v=280e38cb">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=280e38cb">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <!-- 글꼴은 화면을 막지 않고 뒤따라 불러온다 -->
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/foundation/base.css?v=97f69e08">
-<link rel="stylesheet" href="css/components/canvas-feedback.css?v=97f69e08">
-<link rel="stylesheet" href="css/components/dialogs.css?v=97f69e08">
-<link rel="stylesheet" href="css/screens/artworks/base.css?v=97f69e08">
-<link rel="stylesheet" href="css/screens/maker/base.css?v=97f69e08">
-<link rel="stylesheet" href="css/screens/coloring/base.css?v=97f69e08">
-<link rel="stylesheet" href="css/screens/completion/reward.css?v=97f69e08">
+<link rel="stylesheet" href="css/foundation/base.css?v=280e38cb">
+<link rel="stylesheet" href="css/components/canvas-feedback.css?v=280e38cb">
+<link rel="stylesheet" href="css/components/dialogs.css?v=280e38cb">
+<link rel="stylesheet" href="css/screens/artworks/base.css?v=280e38cb">
+<link rel="stylesheet" href="css/screens/maker/base.css?v=280e38cb">
+<link rel="stylesheet" href="css/screens/coloring/base.css?v=280e38cb">
+<link rel="stylesheet" href="css/screens/completion/reward.css?v=280e38cb">
 </head>
 <body>
 <div id="root">
@@ -40,82 +40,83 @@
 <!-- 필요할 때 불러오는 파일. 여기 적어 두면 버전과 오프라인 목록이 함께 맞춰진다.
      사진을 도안으로 바꾸는 계산(sketch.js)은 maker.js 가, 끝없는 도안(endless.mjs)과 그리기 도구는 endless-view.js 가 부른다. -->
 <template id="late-files">
-<script src="js/utils/pen.js?v=97f69e08"></script>
-<script src="js/data/face-model.js?v=97f69e08"></script>
-<script src="js/utils/face-finder.js?v=97f69e08"></script>
-<script src="js/utils/mouth.js?v=97f69e08"></script>
-<script src="js/utils/features.js?v=97f69e08"></script>
-<script src="js/utils/faces.js?v=97f69e08"></script>
-<script src="js/utils/regions.js?v=97f69e08"></script>
-<script src="js/utils/tracing.js?v=97f69e08"></script>
-<script src="js/utils/glass-cuts.js?v=97f69e08"></script>
-<script src="js/utils/photo-art.js?v=97f69e08"></script>
-<script src="js/utils/sketch.js?v=97f69e08"></script>
-<script type="module" src="js/utils/endless.mjs?v=97f69e08"></script>
-<script type="module" src="js/utils/endless-worker.mjs?v=97f69e08"></script>
-<script type="module" src="scripts/lineart/kit.mjs?v=97f69e08"></script>
-<script type="module" src="scripts/lineart/ink.mjs?v=97f69e08"></script>
-<script type="module" src="scripts/lineart/mandala.mjs?v=97f69e08"></script>
-<script type="module" src="scripts/lineart/guide.mjs?v=97f69e08"></script>
-<script type="module" src="scripts/lineart/tones.mjs?v=97f69e08"></script>
+<script src="js/utils/pen.js?v=280e38cb"></script>
+<script src="js/data/face-model.js?v=280e38cb"></script>
+<script src="js/utils/face-finder.js?v=280e38cb"></script>
+<script src="js/utils/mouth.js?v=280e38cb"></script>
+<script src="js/utils/features.js?v=280e38cb"></script>
+<script src="js/utils/faces.js?v=280e38cb"></script>
+<script src="js/utils/regions.js?v=280e38cb"></script>
+<script src="js/utils/tracing.js?v=280e38cb"></script>
+<script src="js/utils/glass-cuts.js?v=280e38cb"></script>
+<script src="js/utils/photo-art.js?v=280e38cb"></script>
+<script src="js/utils/sketch.js?v=280e38cb"></script>
+<script type="module" src="js/utils/endless.mjs?v=280e38cb"></script>
+<script type="module" src="js/utils/endless-worker.mjs?v=280e38cb"></script>
+<script type="module" src="scripts/lineart/kit.mjs?v=280e38cb"></script>
+<script type="module" src="scripts/lineart/ink.mjs?v=280e38cb"></script>
+<script type="module" src="scripts/lineart/mandala.mjs?v=280e38cb"></script>
+<script type="module" src="scripts/lineart/guide.mjs?v=280e38cb"></script>
+<script type="module" src="scripts/lineart/tones.mjs?v=280e38cb"></script>
 </template>
 <!-- 첫 화면을 그린 뒤에 불러오는 파일. 적힌 순서대로 실행된다 (js/utils/late.js) -->
 <template id="next-files">
-<script src="js/utils/viewport.js?v=97f69e08"></script>
-<script src="js/utils/texture.js?v=97f69e08"></script>
-<script src="js/utils/paint-page.js?v=97f69e08"></script>
-<script src="js/utils/materials.js?v=97f69e08"></script>
-<script src="js/utils/ink.js?v=97f69e08"></script>
-<script src="js/utils/painterly.js?v=97f69e08"></script>
-<script src="js/utils/paint.js?v=97f69e08"></script>
-<script src="js/utils/assets.js?v=97f69e08"></script>
-<script src="js/utils/color-guide.js?v=97f69e08"></script>
-<script src="js/utils/save-image.js?v=97f69e08"></script>
-<script src="js/utils/feel.js?v=97f69e08"></script>
-<script src="js/ui/brush.js?v=97f69e08"></script>
-<script src="js/ui/hand.js?v=97f69e08"></script>
-<script src="js/state/toolbox.js?v=97f69e08"></script>
-<script src="js/ui/color-picker.js?v=97f69e08"></script>
-<script src="js/ui/tool-panel.js?v=97f69e08"></script>
-<script src="js/ui/finish-picker.js?v=97f69e08"></script>
-<script src="js/ui/shine.js?v=97f69e08"></script>
-<script src="js/ui/pan-zoom.js?v=97f69e08"></script>
-<script src="js/state/numbers.js?v=97f69e08"></script>
-<script src="js/screens/coloring.js?v=97f69e08"></script>
-<script src="js/screens/completion.js?v=97f69e08"></script>
-<script src="js/screens/gallery.js?v=97f69e08"></script>
-<script src="js/screens/maker-endless.js?v=97f69e08"></script>
-<script src="js/screens/maker-faces.js?v=97f69e08"></script>
-<script src="js/screens/maker-photo.js?v=97f69e08"></script>
-<script src="js/screens/maker.js?v=97f69e08"></script>
+<script src="js/utils/viewport.js?v=280e38cb"></script>
+<script src="js/utils/texture.js?v=280e38cb"></script>
+<script src="js/utils/paint-page.js?v=280e38cb"></script>
+<script src="js/utils/materials.js?v=280e38cb"></script>
+<script src="js/utils/ink.js?v=280e38cb"></script>
+<script src="js/utils/painterly.js?v=280e38cb"></script>
+<script src="js/utils/paint.js?v=280e38cb"></script>
+<script src="js/utils/assets.js?v=280e38cb"></script>
+<script src="js/utils/color-guide.js?v=280e38cb"></script>
+<script src="js/utils/save-image.js?v=280e38cb"></script>
+<script src="js/utils/backup.js?v=280e38cb"></script>
+<script src="js/utils/feel.js?v=280e38cb"></script>
+<script src="js/ui/brush.js?v=280e38cb"></script>
+<script src="js/ui/hand.js?v=280e38cb"></script>
+<script src="js/state/toolbox.js?v=280e38cb"></script>
+<script src="js/ui/color-picker.js?v=280e38cb"></script>
+<script src="js/ui/tool-panel.js?v=280e38cb"></script>
+<script src="js/ui/finish-picker.js?v=280e38cb"></script>
+<script src="js/ui/shine.js?v=280e38cb"></script>
+<script src="js/ui/pan-zoom.js?v=280e38cb"></script>
+<script src="js/state/numbers.js?v=280e38cb"></script>
+<script src="js/screens/coloring.js?v=280e38cb"></script>
+<script src="js/screens/completion.js?v=280e38cb"></script>
+<script src="js/screens/gallery.js?v=280e38cb"></script>
+<script src="js/screens/maker-endless.js?v=280e38cb"></script>
+<script src="js/screens/maker-faces.js?v=280e38cb"></script>
+<script src="js/screens/maker-photo.js?v=280e38cb"></script>
+<script src="js/screens/maker.js?v=280e38cb"></script>
 </template>
-<script src="js/vendor/react.production.min.js?v=97f69e08"></script>
-<script src="js/vendor/react-dom.production.min.js?v=97f69e08"></script>
-<script src="js/data/lineart.js?v=97f69e08"></script>
-<script src="js/data/artworks.js?v=97f69e08"></script>
-<script src="js/data/cover-tones.js?v=97f69e08"></script>
-<script src="js/data/palette.js?v=97f69e08"></script>
-<script src="js/utils/late.js?v=97f69e08"></script>
-<script src="js/utils/storage.js?v=97f69e08"></script>
-<script src="js/utils/own-art.js?v=97f69e08"></script>
-<script src="js/utils/progress.js?v=97f69e08"></script>
-<script src="js/utils/navigation.js?v=97f69e08"></script>
-<script src="js/utils/carry.js?v=97f69e08"></script>
-<script src="js/utils/stroke.js?v=97f69e08"></script>
-<script src="js/utils/symmetry.js?v=97f69e08"></script>
-<script src="js/utils/finish.js?v=97f69e08"></script>
-<script src="js/utils/display.js?v=97f69e08"></script>
-<script src="js/ui/components.js?v=97f69e08"></script>
-<script src="js/ui/canvas-art.js?v=97f69e08"></script>
-<script src="js/ui/dialogs.js?v=97f69e08"></script>
-<script src="js/ui/replay.js?v=97f69e08"></script>
-<script src="js/ui/endless-view.js?v=97f69e08"></script>
-<script src="js/screens/home.js?v=97f69e08"></script>
-<script src="js/state/painting.js?v=97f69e08"></script>
-<script src="js/state/gallery.js?v=97f69e08"></script>
-<script src="js/state/exporting.js?v=97f69e08"></script>
-<script src="js/state/own-arts.js?v=97f69e08"></script>
-<script src="js/app.js?v=97f69e08"></script>
+<script src="js/vendor/react.production.min.js?v=280e38cb"></script>
+<script src="js/vendor/react-dom.production.min.js?v=280e38cb"></script>
+<script src="js/data/lineart.js?v=280e38cb"></script>
+<script src="js/data/artworks.js?v=280e38cb"></script>
+<script src="js/data/cover-tones.js?v=280e38cb"></script>
+<script src="js/data/palette.js?v=280e38cb"></script>
+<script src="js/utils/late.js?v=280e38cb"></script>
+<script src="js/utils/storage.js?v=280e38cb"></script>
+<script src="js/utils/own-art.js?v=280e38cb"></script>
+<script src="js/utils/progress.js?v=280e38cb"></script>
+<script src="js/utils/navigation.js?v=280e38cb"></script>
+<script src="js/utils/carry.js?v=280e38cb"></script>
+<script src="js/utils/stroke.js?v=280e38cb"></script>
+<script src="js/utils/symmetry.js?v=280e38cb"></script>
+<script src="js/utils/finish.js?v=280e38cb"></script>
+<script src="js/utils/display.js?v=280e38cb"></script>
+<script src="js/ui/components.js?v=280e38cb"></script>
+<script src="js/ui/canvas-art.js?v=280e38cb"></script>
+<script src="js/ui/dialogs.js?v=280e38cb"></script>
+<script src="js/ui/replay.js?v=280e38cb"></script>
+<script src="js/ui/endless-view.js?v=280e38cb"></script>
+<script src="js/screens/home.js?v=280e38cb"></script>
+<script src="js/state/painting.js?v=280e38cb"></script>
+<script src="js/state/gallery.js?v=280e38cb"></script>
+<script src="js/state/exporting.js?v=280e38cb"></script>
+<script src="js/state/own-arts.js?v=280e38cb"></script>
+<script src="js/app.js?v=280e38cb"></script>
 <script>
   // 오프라인용으로 모두 담아 두는 일은 화면에 쓸 파일이 다 온 뒤에 한다.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

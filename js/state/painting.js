@@ -55,7 +55,10 @@
       leave() {
         flush();
         const { artId: id, paint: { fills } } = shownRef.current;
-        if (artApiRef.current && fills.length > 0) AppStorage.saveThumb(id, fills, artApiRef.current.createThumb());
+        if (artApiRef.current && fills.length > 0) {
+          AppStorage.saveThumb(id, fills, artApiRef.current.createThumb());
+          AppStorage.keepSafe();
+        }
       },
       // 갤러리 그림으로 바꿔 칠하기 시작한다.
       replaceRecord(id, fills) {

@@ -257,6 +257,30 @@
       if (gallery.removeViewed()) go("gallery");
     };
 
+    // ── 파일로 옮기기 ──
+
+    const saveBackup = async () => {
+      try {
+        const file = await window.Backup.createFile();
+        if (await window.SaveImage.shareFile(file) === null) {
+          window.SaveImage.downloadFile(file);
+          flash("파일로 저장했어요");
+        }
+      } catch (_) {
+        flash("파일을 만들지 못했어요");
+      }
+    };
+    const restoreBackup = async (file) => {
+      closeDialog();
+      try {
+        const { added, saved } = await window.Backup.restore(file);
+        reloadRecords();
+        flash(!saved ? "저장 공간이 부족해 다 불러오지 못했어요" : added > 0 ? `그림 ${added}장을 불러왔어요` : "새로 더할 그림이 없어요");
+      } catch (_) {
+        flash("오늘의 색칠에서 내보낸 파일이 아니에요");
+      }
+    };
+
     // ── 기록 지우기 ──
 
     const resetProgress = () => {
@@ -343,6 +367,7 @@
         resumeArts,
         progress,
         onBack: () => go("home"),
+        onKeepSafe: () => ask("settings"),
         onPick: pickArt,
         onView: (item) => {
           gallery.view(item);
@@ -369,6 +394,8 @@
         progressCount: Object.keys(progress).length,
         galleryCount: gallery.items.length,
         ownCount: own.arts.length,
+        onSaveBackup: () => Late.whenReady(saveBackup),
+        onRestoreBackup: (picked) => Late.whenReady(() => restoreBackup(picked)),
         onResetProgress: () => ask("resetProgress"),
         onDeleteAllRecords: () => ask("deleteAll")
       }),

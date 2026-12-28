@@ -119,8 +119,7 @@
     const createdAt = Date.now();
     const record = { id: "own-" + createdAt, title, createdAt, line, photo, plan, colors, difficulty, set, isVector };
     await run("readwrite", (store) => store.put(record));
-    // 브라우저가 자리를 비울 때 이 앱의 저장소를 먼저 지우지 않도록 부탁한다.
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    window.AppStorage.keepSafe();
     const art = toArtwork(record);
     publish([art, ...window.OWN_ARTWORKS]);
     return art;
@@ -145,5 +144,41 @@
     [...urls.keys()].forEach(release);
   }
 
-  window.OwnArt = { CATEGORY, load, subscribe, add, rename, remove, clear };
+  // ── 파일로 옮기기 (backup.js) ──
+
+  const DIFFICULTIES = ["easy", "normal", "hard"];
+  const isBytes = (value) => value instanceof ArrayBuffer && value.byteLength > 0;
+  const isColor = (value) => /^#[0-9a-f]{6}$/i.test(value);
+
+  function exportAll() {
+    return window.indexedDB ? run("readonly", (store) => store.getAll()) : Promise.resolve([]);
+  }
+
+  // 파일은 어디서 왔는지 알 수 없으므로, 아는 값만 옮겨 적는다. 도안이 될 수 없으면 null
+  function carryRecord({ id, title, createdAt, line, photo, plan, colors, difficulty, set, isVector }) {
+    if (!/^own-\d{1,16}$/.test(id) || !isBytes(line)) return null;
+    return {
+      id,
+      title: String(title || CATEGORY).slice(0, 40),
+      createdAt: Number.isFinite(createdAt) ? createdAt : Number(id.slice(4)),
+      line,
+      photo: isBytes(photo) ? photo : null,
+      plan: isBytes(plan) ? plan : null,
+      colors: Array.isArray(colors) && colors.every(isColor) ? colors : null,
+      difficulty: DIFFICULTIES.includes(difficulty) ? difficulty : "normal",
+      set: typeof set === "string" ? set : undefined,
+      isVector: isVector === true
+    };
+  }
+
+  // 이 기기에 없는 도안만 더하고, 더한 수를 돌려준다.
+  async function importAll(list) {
+    const kept = new Set((await exportAll()).map(({ id }) => id));
+    const records = list.map(carryRecord).filter((record) => record && !kept.has(record.id));
+    for (const record of records) await run("readwrite", (store) => store.put(record));
+    if (records.length > 0) publish([...records.map(toArtwork), ...window.OWN_ARTWORKS].sort((a, b) => Number(b.id.slice(4)) - Number(a.id.slice(4))));
+    return records.length;
+  }
+
+  window.OwnArt = { CATEGORY, load, subscribe, add, rename, remove, clear, exportAll, importAll };
 })();

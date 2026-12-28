@@ -17,7 +17,7 @@
     return e("section", { "aria-label": title }, e("h2", null, title, e("small", null, count)), e("div", { className: "wall" }, children));
   }
 
-  function GalleryScreen({ items, resumeArts, progress, onBack, onView, onPick }) {
+  function GalleryScreen({ items, resumeArts, progress, onBack, onKeepSafe, onView, onPick }) {
     const isEmpty = items.length + resumeArts.length === 0;
     return e("div", { className: "screen gallery" },
       e("header", { className: "appbar" }, e("h1", { className: "wordmark" }, "오늘의 색칠")),
@@ -26,6 +26,7 @@
         e("p", null, "칠한 그림이 여기에 모여요"),
         e(BigButton, { onClick: onBack }, "그림 고르기")
       ) : e("main", null,
+        window.AppDisplay.isForgetful() && e("p", { className: "gallery__note" }, "사파리는 일주일 동안 열지 않으면 그림을 지울 수 있어요.", e("button", { type: "button", onClick: onKeepSafe }, "그림 지키기")),
         resumeArts.length > 0 && e(Section, { title: "칠하는 중", count: resumeArts.length }, resumeArts.map((art) => e(Tile, { key: art.id, art, entry: progress[art.id], onPick }))),
         items.length > 0 && e(Section, { title: "완성", count: items.length }, items.map((item) => {
           const art = findArtwork(item.artId);

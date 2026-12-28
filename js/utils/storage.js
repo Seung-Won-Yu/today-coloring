@@ -308,6 +308,82 @@
     removeKeys([GALLERY_KEY]);
   }
 
+  // ── 기록 옮기기 (backup.js) ──
+
+  const FILL_NUMBERS = ["x", "y", "v", "w", "o", "f", "k", "r"];
+  const FILL_MEDIUMS = [...MEDIUM_OPTIONS, "blend", "erase"];
+  const isRecordId = (id) => typeof id === "string" && /^[\w-]{1,60}$/.test(id);
+
+  // 지금 열 수 없는 기록까지 모두 담는다.
+  function exportRecords() {
+    return { progress: readProgress(), gallery: readGallery() };
+  }
+
+  // 파일은 어디서 왔는지 알 수 없으므로, 아는 값만 새로 옮겨 적는다.
+  function carryFills(fills) {
+    return normalizeFills(fills).map((fill) => {
+      const next = { color: fill.color };
+      FILL_NUMBERS.forEach((name) => { if (Number.isFinite(fill[name])) next[name] = fill[name]; });
+      if (FILL_MEDIUMS.includes(fill.m)) next.m = fill.m;
+      if (fill.s !== undefined) next.s = fill.s;
+      if (fill.to !== undefined) Object.assign(next, { to: normalizeColor(fill.to), g: fill.g });
+      return next;
+    });
+  }
+
+  function carryVersion(saved) {
+    return isRecord(saved) && saved.artworkVersion ? { artworkVersion: String(saved.artworkVersion).slice(0, 20) } : {};
+  }
+
+  function carryEntry(saved) {
+    const fills = carryFills(Array.isArray(saved) ? saved : saved && saved.fills);
+    const entry = { fills, undoDepth: readUndoDepth(saved, fills), ...carryVersion(saved) };
+    ["updatedAt", "percent"].forEach((name) => { if (isRecord(saved) && Number.isFinite(saved[name])) entry[name] = saved[name]; });
+    return entry;
+  }
+
+  function carryItem(saved) {
+    const finish = normalizeFinish(saved.finish);
+    return {
+      id: saved.id,
+      artId: saved.artId,
+      fills: carryFills(saved.fills),
+      date: getGalleryTimestamp(saved),
+      ...carryVersion(saved),
+      ...(finish ? { finish } : {}),
+      ...(typeof saved.snapshotDataUrl === "string" ? { snapshotDataUrl: saved.snapshotDataUrl } : {})
+    };
+  }
+
+  // 지금 기록에 더한다. 같은 도안은 더 나중에 칠한 쪽을, 같은 작품은 지금 있는 쪽을 남긴다.
+  function mergeRecords({ progress, gallery }) {
+    const raw = { ...readProgress() };
+    const timeOf = (saved) => isRecord(saved) && Number.isFinite(saved.updatedAt) ? saved.updatedAt : 0;
+    const newer = Object.keys(isRecord(progress) ? progress : {})
+      .filter((artId) => isRecordId(artId) && (!raw[artId] || timeOf(progress[artId]) > timeOf(raw[artId])))
+      .map((artId) => [artId, carryEntry(progress[artId])])
+      .filter(([, entry]) => entry.fills.length > 0);
+    newer.forEach(([artId, entry]) => { raw[artId] = entry; });
+    const savedProgress = newer.length === 0 || writeProgress(raw);
+
+    const known = new Set(readGallery().map((item) => item && item.id));
+    const items = (Array.isArray(gallery) ? gallery : [])
+      .filter((item) => isRecord(item) && isRecordId(item.id) && isRecordId(item.artId) && !known.has(item.id))
+      .map(carryItem)
+      .filter((item) => item.fills.length > 0);
+    const savedGallery = items.length === 0 || updateGallery((list) => [...list, ...items]).saved;
+    return { saved: savedProgress && savedGallery, added: (savedProgress ? newer.length : 0) + (savedGallery ? items.length : 0) };
+  }
+
+  // 브라우저가 자리를 비울 때 이 앱의 기록을 먼저 지우지 않도록 부탁한다. 물어보는 창이 뜨는 브라우저도 있어 켤 때마다 한 번만 부탁한다.
+  let isAsked = false;
+  function keepSafe() {
+    const { storage } = window.navigator || {};
+    if (isAsked || !storage || !storage.persist) return;
+    isAsked = true;
+    storage.persisted().then((isKept) => isKept || storage.persist()).catch(() => {});
+  }
+
   // ── 설정 ──
 
   // 예전 버전의 글씨 크기, 색감, 쉬운 색칠 값은 읽지 않고 지나간다.
@@ -354,6 +430,9 @@
     removeGalleryItem,
     clearGallery,
     forgetArtwork,
+    exportRecords,
+    mergeRecords,
+    keepSafe,
     SIZE_RANGE,
     createSettings,
     loadSettings,

@@ -49,12 +49,14 @@
 .settings-toggle input:focus-visible + .settings-toggle__track { outline:3px solid var(--accent); outline-offset:3px; }
 
 .settings-records { margin-top:8px; border-top:1px solid var(--line); }
+.settings-records + .settings-records { margin-top:0; }
 .settings-record { display:block; width:100%; padding:14px 0; text-align:left; }
 .settings-record + .settings-record { border-top:1px solid var(--line); }
-.settings-record strong { display:block; color:var(--danger); font-weight:600; }
-.settings-record span { color:var(--ink-2); font-size:var(--t-small); }
+.settings-record strong { display:block; font-weight:600; }
+.settings-record--danger strong { color:var(--danger); }
+.settings-record span { display:block; text-wrap:pretty; color:var(--ink-2); font-size:var(--t-small); }
 .settings-record:disabled strong { color:var(--ink-2); }
-.settings-record:last-child { padding-bottom:0; }
+.settings-records:last-child .settings-record:last-child { padding-bottom:0; }
 
 /* ── 아래에서 올라오는 창, 단축키 ── */
 .dialog-layer--sheet { align-items:end; padding:48px 0 0; }

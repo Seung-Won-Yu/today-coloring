@@ -32,5 +32,25 @@
     await lockPortrait();
   }
 
-  window.AppDisplay = { enterAppDisplay };
+  // ── 앱으로 두기 ──
+
+  // 크롬과 엣지는 설치할 수 있을 때 알려 준다. 그 알림을 쥐고 있다가 설정에서 누르면 설치 창을 연다.
+  let offer = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    offer = event;
+  });
+  window.addEventListener("appinstalled", () => { offer = null; });
+
+  const canInstall = () => Boolean(offer);
+  function install() {
+    offer.prompt();
+    offer = null;
+  }
+
+  // 아이폰과 아이패드의 사파리에서 연 것인지. 이 값은 그 브라우저에만 있고, 홈 화면에서 열었으면 true 다.
+  // 사파리는 이레 동안 쓰지 않은 사이트의 저장소를 비운다. 홈 화면에 둔 앱은 비우지 않는다.
+  const isForgetful = () => window.navigator.standalone === false;
+
+  window.AppDisplay = { enterAppDisplay, canInstall, install, isForgetful };
 })();

@@ -50,6 +50,8 @@
 
 .gallery h2 { padding:14px var(--gutter) 10px; font-size:var(--t-lead); font-weight:700; }
 .gallery h2 small { margin-left:8px; color:var(--ink-2); font-size:var(--t-small); font-weight:500; font-variant-numeric:tabular-nums; }
+.gallery__note { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; margin:0 var(--gutter) 6px; color:var(--ink-2); font-size:var(--t-small); }
+.gallery__note button { min-height:40px; color:var(--ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
 .gallery-empty { display:grid; justify-items:center; align-content:center; gap:22px; min-height:calc(100 * var(--vh) - 200px); padding:24px var(--gutter); text-align:center; }
 .gallery-empty__fan { position:relative; width:min(56vw, 240px); aspect-ratio:269 / 360; }
 .gallery-empty__fan > span { position:absolute; inset:0; overflow:hidden; border-radius:4px; background:#fff; box-shadow:var(--print-shadow); }

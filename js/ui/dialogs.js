@@ -143,12 +143,36 @@
     );
   }
 
-  function SettingsRecord({ label, help, onClick, disabled }) {
-    return e("button", { type: "button", className: "settings-record", onClick, disabled }, e("strong", null, label), e("span", null, help));
+  function SettingsRecord({ label, help, onClick, disabled, danger = false }) {
+    return e("button", { type: "button", className: "settings-record" + (danger ? " settings-record--danger" : ""), onClick, disabled }, e("strong", null, label), e("span", null, help));
   }
 
-  function SettingsDialog({ settings, onChange, onClose, progressCount, galleryCount, ownCount, onResetProgress, onDeleteAllRecords }) {
+  // 그림을 파일로 옮기는 자리
+  function SettingsBackup({ count, onSave, onRestore }) {
+    const inputRef = React.useRef(null);
+    const { canInstall, install, isForgetful } = window.AppDisplay;
+    const takeFile = ({ target }) => {
+      const [file] = target.files;
+      target.value = "";
+      if (file) onRestore(file);
+    };
+    return e("div", { className: "settings-records" },
+      e("input", { ref: inputRef, type: "file", accept: ".json,application/json", hidden: true, onChange: takeFile }),
+      e(SettingsRecord, {
+        label: "파일로 내보내기",
+        help: count > 0 ? "칠하던 그림, 완성작, 내 도안을 파일 하나에 담아요." : "아직 담을 그림이 없어요.",
+        onClick: onSave,
+        disabled: count === 0
+      }),
+      e(SettingsRecord, { label: "파일에서 불러오기", help: "내보낸 파일의 그림을 더해요. 지금 있는 그림은 지워지지 않아요.", onClick: () => inputRef.current.click() }),
+      canInstall() && e(SettingsRecord, { label: "앱으로 설치", help: "인터넷이 없어도 바로 열 수 있어요.", onClick: install }),
+      isForgetful() && e("p", { className: "settings-record" }, e("strong", null, "홈 화면에 추가"), e("span", null, "사파리는 일주일 동안 열지 않으면 그림을 지울 수 있어요. 공유 단추에서 ‘홈 화면에 추가’를 고르면 오래 남아요. 지금 그림은 파일로 내보낸 뒤 그 앱에서 불러오세요."))
+    );
+  }
+
+  function SettingsDialog({ settings, onChange, onClose, progressCount, galleryCount, ownCount, onSaveBackup, onRestoreBackup, onResetProgress, onDeleteAllRecords }) {
     const dialogRef = React.useRef(null);
+    const count = progressCount + galleryCount + ownCount;
     useDialogKeyboard(dialogRef, onClose);
     return e("div", { className: "dialog-layer", role: "presentation", onClick: onClose },
       e("section", { ref: dialogRef, tabIndex: -1, className: "dialog settings-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "settings-title", onClick: (event) => event.stopPropagation() },
@@ -158,18 +182,21 @@
         ),
         e(SettingsToggle, { label: "칠하는 소리", checked: settings.sound, onChange: (sound) => onChange({ sound }) }),
         e(SettingsToggle, { label: "색이 번지는 움직임", checked: settings.paintFeedback, onChange: (paintFeedback) => onChange({ paintFeedback }) }),
+        e(SettingsBackup, { count, onSave: onSaveBackup, onRestore: onRestoreBackup }),
         e("div", { className: "settings-records" },
           e(SettingsRecord, {
+            danger: true,
             label: "색칠 기록 초기화",
             help: progressCount > 0 ? `도안 ${progressCount}장을 처음 상태로 돌려요. 완성작은 그대로 남아요.` : "초기화할 색칠 기록이 없어요.",
             onClick: onResetProgress,
             disabled: progressCount === 0
           }),
           e(SettingsRecord, {
+            danger: true,
             label: "기록 전체 삭제",
-            help: progressCount + galleryCount + ownCount > 0 ? "칠하던 그림, 완성작, 내 도안을 모두 비워요. 설정은 남아요." : "삭제할 기록이 없어요.",
+            help: count > 0 ? "칠하던 그림, 완성작, 내 도안을 모두 비워요. 설정은 남아요." : "삭제할 기록이 없어요.",
             onClick: onDeleteAllRecords,
-            disabled: progressCount + galleryCount + ownCount === 0
+            disabled: count === 0
           })
         )
       )

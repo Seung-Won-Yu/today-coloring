@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { createStorage, loadScripts, plain } from './helpers.mjs';
 
@@ -134,7 +135,7 @@ function createDatabase(records) {
   };
   return { open: () => later({}, database) };
 }
-const openOwnArt = (records) => loadScripts(['js/utils/own-art.js'], { indexedDB: createDatabase(records), setTimeout, navigator: {}, Blob, URL });
+const openOwnArt = (records) => loadScripts(['js/utils/own-art.js'], { indexedDB: createDatabase(records), setTimeout, AppStorage: { keepSafe() {} }, Blob, URL });
 
 test('예전에 사진으로 만든 도안이 그대로 열린다', async () => {
   const bytes = new Uint8Array([1, 2, 3]).buffer;
@@ -171,4 +172,20 @@ test('사진 도안은 원본 사진과 칠할 색을 따로 저장하고 다시
   assert.match(art.planSrc, /^blob:/);
   assert.match(art.photoSrc, /^blob:/);
   assert.notEqual(art.planSrc, art.photoSrc);
+});
+
+test('다른 기기에서 만든 도안을 더하고, 이미 있는 도안과 말이 안 되는 도안은 건너뛴다', async () => {
+  const from = openOwnArt([
+    { id: 'own-1', title: '우리 집', createdAt: 1, line: new ArrayBuffer(4), photo: null, colors: null, difficulty: 'hard' },
+    { id: 'own-3', title: '바다', createdAt: 3, line: new ArrayBuffer(6), photo: new ArrayBuffer(2), colors: null, difficulty: 'easy', set: 'ocean', isVector: true }
+  ]);
+  const records = [{ id: 'own-1', title: '이름을 바꾼 집', createdAt: 1, line: new ArrayBuffer(4), photo: null, colors: null, difficulty: 'hard' }];
+  const app = openOwnArt(records);
+  await app.OwnArt.load();
+  // 앱은 vm 안의 ArrayBuffer 만 자기 것으로 안다.
+  const carried = (await from.OwnArt.exportAll()).map((record) => ({ ...record, line: vm.runInContext(`new ArrayBuffer(${record.line.byteLength})`, app) }));
+  const broken = [{ id: '../x', line: carried[0].line }, { id: 'own-9', title: '선이 없다', line: 'abc' }];
+  assert.equal(await app.OwnArt.importAll([...carried, ...broken]), 1);
+  assert.deepEqual(records.map(({ id, title }) => [id, title]), [['own-1', '이름을 바꾼 집'], ['own-3', '바다']]);
+  assert.deepEqual(plain(app.OWN_ARTWORKS.map(({ title, isEndless, difficulty }) => [title, isEndless, difficulty])), [['바다', true, 'easy'], ['이름을 바꾼 집', false, 'hard']]);
 });
