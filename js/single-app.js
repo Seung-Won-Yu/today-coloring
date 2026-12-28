@@ -4,8 +4,8 @@
   if (window.COLORING_SINGLE_REDIRECTING) return;
 
   const e = React.createElement;
-  const { Icon, Confetti } = window.UIComponents;
-  const { CanvasArt } = window.ArtworkView;
+  const { BigButton } = window.UIComponents;
+  const { ArtworkImage, CanvasArt } = window.ArtworkView;
   const { ColoringScreen } = window;
   const { enterAppDisplay } = window.AppDisplay;
   const MODES = window.COLORING_MODES;
@@ -73,72 +73,44 @@
   }
 
   function SingleIntro({ art, modeConfig, onStart }) {
-    return e("main", { className: "single-intro" },
-      e("section", { className: "single-intro__panel", "aria-label": "게임방법" },
-        e("div", { className: "single-intro__art" },
-          e("img", { src: art.thumbSrc, alt: art.title })
-        ),
-        e("div", { className: "single-intro__copy" },
-          modeConfig.introBadge && e("span", { className: "single-pill" }, e(Icon, { name: "pencil", size: 18 }), modeConfig.introBadge),
-          e("h1", null, modeConfig.introTitle),
-          e("p", { className: "single-intro__subtitle" }, "오늘의 도안은 ", e("strong", null, art.title), "입니다. ", modeConfig.introText),
-          e("div", { className: "single-intro__steps" },
-            e("span", null, "원하는 색을 고르세요"),
-            e("span", null, "그림을 눌러 색칠하세요"),
-            e("span", null, "완성하면 저장하거나 돌아갈 수 있어요")
-          ),
-          e("button", { type: "button", className: "single-intro__start", onClick: onStart },
-            e(Icon, { name: "check", size: 24 }),
-            e("span", null, modeConfig.startLabel || "시작하기")
-          )
+    return e("main", { className: "screen completion single-intro" },
+      e("div", { className: "completion__art" },
+        e("div", { className: "print" }, e(ArtworkImage, { art, sizes: "(min-width: 900px) 480px, 66vw", priority: true }))
+      ),
+      e("div", { className: "completion__copy" },
+        e("h1", { className: "completion__title" }, modeConfig.introTitle),
+        e("p", null, "오늘의 도안은 ", e("strong", null, art.title), "입니다. ", modeConfig.introText),
+        e("ol", { className: "single-steps" },
+          e("li", null, "원하는 색을 고르세요"),
+          e("li", null, "그림을 눌러 색칠하세요"),
+          e("li", null, "완성하면 저장하거나 돌아갈 수 있어요")
         )
+      ),
+      e("div", { className: "completion__actions" },
+        e(BigButton, { className: "single-intro__start", onClick: onStart }, modeConfig.startLabel)
       )
     );
   }
 
   function SingleCompletion({ art, fills, saved, remainingSeconds, returning, onSave, onMore, onReturn, onTimerInteract }) {
     const handlePointerDown = (event) => {
-      const target = event.target;
-      if (target && target.closest && target.closest("[data-immediate-return='true']")) return;
-      onTimerInteract();
+      if (!event.target.closest("[data-immediate-return='true']")) onTimerInteract();
     };
-    return e("main", { className: "single-completion", onPointerDownCapture: handlePointerDown },
-      e(Confetti),
-      e("div", { className: "single-completion__frame", "aria-label": "완성 작품" },
-        e(CanvasArt, { art, fills })
+    return e("main", { className: "screen completion single-completion", onPointerDownCapture: handlePointerDown },
+      e("div", { className: "completion__art" },
+        e("div", { className: "print print--framed print--framing" }, e(CanvasArt, { art, fills }))
       ),
-      e("section", { className: "single-completion__panel" },
-      e("section", { className: "single-completion__copy" },
-        e("span", { className: "single-pill" }, e(Icon, { name: saved ? "check" : "star", size: 18 }), saved ? "저장 완료" : "완성"),
-        e("h1", null, saved ? "작품을 저장했어요" : "작품이 완성됐어요"),
+      e("div", { className: "completion__copy" },
+        e("h1", { className: "completion__title" }, saved ? "작품을 저장했어요" : "작품이 완성됐어요"),
         e("p", null, "완성한 그림을 확인하고 저장하거나 더 칠할 수 있어요.")
       ),
-      e("section", { className: "single-completion__details" },
-        e("div", { className: "single-completion__certificate" },
-          e("span", null, "완성 작품"),
-          e("strong", null, art.title),
-          e("small", null, fills.length, "번의 색칠 기록")
+      e("div", { className: "completion__actions" },
+        e(BigButton, { className: "single-completion__primary", icon: "save", onClick: onSave, disabled: returning }, "핸드폰에 저장"),
+        e("div", { className: "completion__row" },
+          e(BigButton, { className: "single-completion__secondary", variant: "soft", onClick: onMore, disabled: returning }, "더 칠하기"),
+          e(BigButton, { className: "single-completion__secondary", variant: "soft", onClick: onReturn, disabled: returning, "data-immediate-return": "true" }, "지금 돌아가기")
         ),
-        e("div", { className: "single-completion__actions" },
-          e("button", { type: "button", className: "single-completion__primary", onClick: onSave, disabled: returning },
-            e(Icon, { name: "save", size: 24 }),
-            e("span", null, "핸드폰에 저장")
-          ),
-          e("div", { className: "single-completion__row" },
-            e("button", { type: "button", className: "single-completion__secondary", onClick: onMore, disabled: returning },
-              e(Icon, { name: "pencil", size: 22 }),
-              e("span", null, "더 칠하기")
-            ),
-            e("button", { type: "button", className: "single-completion__secondary", onClick: onReturn, disabled: returning, "data-immediate-return": "true" },
-              e(Icon, { name: "home", size: 22 }),
-              e("span", null, "지금 돌아가기")
-            )
-          ),
-          !returning && e("div", { className: "single-completion__timer", "aria-live": "polite" },
-            remainingSeconds + "초 후 자동으로 세션이 종료됩니다"
-          )
-        )
-      )
+        e("p", { className: "single-completion__timer" }, returning ? "" : remainingSeconds + "초 후 자동으로 세션이 종료됩니다")
       )
     );
   }
@@ -271,7 +243,7 @@
       setScreen("color");
     };
 
-    return e("div", { className: `app single-app app--${screen} single-app--${modeConfig.id}` + (modeConfig.tone === "calm" ? " single-app--calm" : "") },
+    return e("div", { className: `app app--${screen}`, "data-theme": modeConfig.tone === "calm" ? "cool" : "warm" },
       screen === "intro" && e(SingleIntro, { art, modeConfig, onStart: startColoring }),
       screen === "color" && e(ColoringScreen, {
         art,
@@ -294,7 +266,7 @@
         onReturn: () => returnToHost("manual_return"),
         onTimerInteract: resetAutoReturnTimer
       }),
-      toast && e("div", { className: "single-toast" }, toast)
+      toast && e("div", { className: "toast single-toast", role: "status" }, toast)
     );
   }
 

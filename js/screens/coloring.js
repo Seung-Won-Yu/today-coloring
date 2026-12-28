@@ -1,7 +1,7 @@
 // 색칠 화면. 표준 모드와 알람·케어 모드가 함께 쓴다.
 (function() {
   const e = React.createElement;
-  const { Icon, isLight, Palette, useWindowSize } = window.UIComponents;
+  const { Icon, BigButton, Palette, useWindowSize } = window.UIComponents;
   const { CanvasArt } = window.ArtworkView;
   const { ConfirmDialog } = window.Dialogs;
   const { usePanZoom } = window.PanZoom;
@@ -15,7 +15,7 @@
   function ColorToolbelt({ canUndo, isZoomed, progress, onUndo, onReset, onZoom, onFindRemaining }) {
     const isDone = Boolean(progress) && progress.left === 0;
     const renderButton = (icon, label, onClick, disabled = false, extra = {}) => e("button", { type: "button", className: "color-toolbelt__btn", onClick, disabled, ...extra },
-      e(Icon, { name: icon, size: 19 }),
+      e(Icon, { name: icon, size: 23 }),
       e("span", { className: "color-toolbelt__label" }, label)
     );
     return e("div", { className: "color-toolbelt" },
@@ -26,16 +26,6 @@
         "aria-label": isDone ? "빈칸을 모두 칠했어요" : progress ? `남은 칸 ${progress.left}개 찾기` : "남은 칸 찾기"
       })
     );
-  }
-
-  function getCanvasWidth(layout, size, aspect) {
-    if (layout === "side") {
-      const usesDesktopStage = size.width >= 1024 && size.height >= 740;
-      const heightLimit = usesDesktopStage ? `calc((100dvh - 124px) * ${aspect}), calc(861px * ${aspect})` : `calc((100dvh - 84px) * ${aspect})`;
-      return `min(100%, ${heightLimit}, calc(100dvw - var(--color-side-reserved, 320px)), var(--color-canvas-max-side, 920px))`;
-    }
-    const bottomChrome = size.width >= 521 && size.width <= 1024 ? 295 : size.width >= 768 ? 250 : 268;
-    return `min(calc(100dvw - 10px), calc((100dvh - ${bottomChrome}px) * ${aspect}), var(--color-canvas-max-bottom, 680px))`;
   }
 
   // paint: { fills, undoDepth }. 칠한 순서대로 쌓이고, 되돌리기는 마지막 하나를 뺀다.
@@ -93,28 +83,19 @@
 
     const selectedColor = window.PALETTE.find((p) => p.c === selected);
     const selectedName = selectedColor ? selectedColor.name : "";
-    const inkColor = isLight(selected) ? "#4A4036" : "#fff";
     const canvas = boxRef.current && boxRef.current.querySelector("canvas");
     return e("div", { className: "screen color color--" + layout },
       e("header", { className: "appbar appbar--color" },
-        e("button", { type: "button", className: "appbar__back", onClick: onExit, "aria-label": exitLabel },
-          e(Icon, { name: "back", size: 28 }),
-          e("span", { className: "hide-narrow" }, exitLabel)
-        ),
-        e("div", { className: "appbar__center-txt appbar__center-title" }, art.title),
-        e("div", { className: "appbar__tools appbar__tools--color" },
-          e("button", { type: "button", className: "appbar__save", onClick: onFinish },
-            e(Icon, { name: "check", size: 19 }),
-            e("span", null, "완성하기")
-          )
-        ),
+        e("button", { type: "button", className: "appbar__back icon-btn", onClick: onExit, "aria-label": exitLabel }, e(Icon, { name: "back", size: 26 })),
+        e("h1", { className: "appbar__center-title" }, art.title),
+        e(BigButton, { className: "appbar__save", onClick: onFinish }, "완성하기"),
         e("div", { className: "color-progress", role: "progressbar", "aria-label": "색칠한 정도", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": progress ? progress.percent : 0 },
           e("span", { style: { transform: `scaleX(${progress ? progress.done / Math.max(1, progress.total) : 0})` } })
         )
       ),
       e("div", { className: "colorbody" },
         e("div", { className: "canvaswrap" + (isZoomed ? " is-zoomed" : ""), ref: areaRef },
-          e("div", { className: "canvasinner", ref: boxRef, style: { width: getCanvasWidth(layout, size, aspect), aspectRatio: aspect } },
+          e("div", { className: "canvasinner", ref: boxRef, style: { "--aspect": aspect } },
             e(CanvasArt, { art, fills, apiRef, onDraw: handleDraw }),
             pulse && canvas && e("span", {
               key: pulse.id,
@@ -126,9 +107,9 @@
         ),
         e("div", { className: "palettezone palettezone--" + layout },
           e("div", { className: "color-controls" },
-            e("div", { className: "curcolor", role: "status", "aria-label": "선택한 색 " + selectedName, style: { background: selected, borderColor: isLight(selected) ? "rgba(74,64,54,.3)" : "transparent" } },
-              e("span", { className: "curcolor__brush", "aria-hidden": "true" }, e(Icon, { name: "brush", size: 18, color: inkColor })),
-              e("span", { className: "curcolor__name", style: { color: inkColor } }, selectedName)
+            e("div", { className: "curcolor", role: "status", "aria-label": "선택한 색 " + selectedName },
+              e("span", { className: "curcolor__chip", style: { background: selected } }),
+              e("span", { className: "curcolor__name" }, selectedName)
             ),
             e(ColorToolbelt, {
               canUndo: undoDepth > 0,
@@ -143,7 +124,7 @@
           e(Palette, { selected, onSelect, layout })
         )
       ),
-      resetConfirmOpen && e(ConfirmDialog, { title: "처음부터 색칠할까요?", message: "지금 작품의 색칠 기록만 지워져요.", confirmLabel: "초기화", cancelLabel: "계속 색칠", danger: true, icon: "reset", onConfirm: reset, onCancel: () => setResetConfirmOpen(false) })
+      resetConfirmOpen && e(ConfirmDialog, { title: "처음부터 색칠할까요?", message: "지금 작품의 색칠 기록만 지워져요.", confirmLabel: "초기화", cancelLabel: "계속 색칠", danger: true, onConfirm: reset, onCancel: () => setResetConfirmOpen(false) })
     );
   }
 

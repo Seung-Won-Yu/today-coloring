@@ -3,8 +3,18 @@
   const e = React.createElement;
   const THUMB_WIDTH = 269;
 
-  function ArtworkImage({ art, priority = false }) {
-    return e("img", { className: "artwork-image", src: art.thumbSrc, alt: "", loading: priority ? "eager" : "lazy", decoding: "async", draggable: "false" });
+  // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
+  function ArtworkImage({ art, sizes = "200px", priority = false }) {
+    return e("img", {
+      className: "artwork-image",
+      src: art.thumbSrc,
+      srcSet: `${art.thumbSrc} 269w, ${art.thumbLargeSrc} 538w`,
+      sizes,
+      alt: "",
+      loading: priority ? "eager" : "lazy",
+      decoding: "async",
+      draggable: "false"
+    });
   }
 
   function PreviewImage({ src }) {
@@ -47,7 +57,7 @@
       } else if (dirty) {
         context.putImageData(image, 0, 0, dirty.minX, dirty.minY, dirty.maxX - dirty.minX + 1, dirty.maxY - dirty.minY + 1);
       }
-      if (onDraw) onDraw(session, canvas);
+      if (onDraw) onDraw(session);
     }, [session, fills]);
 
     React.useEffect(() => () => { if (apiRef) apiRef.current = null; }, []);
@@ -103,25 +113,51 @@
     return [ref, visible];
   }
 
-  // 색칠한 그림의 작은 모습. 만들어 둔 미리보기가 없을 때만 실제로 그려서 만들고, 그 결과를 onCreate 로 넘긴다.
-  function PaintedThumb({ art, fills, src, onCreate }) {
-    const [created, setCreated] = React.useState(null);
-    const [ref, visible] = useInViewport("200px");
-    const image = src || created;
-    return e("div", { ref, className: "painted-thumb" },
-      image ? e(PreviewImage, { src: image })
-        : !visible ? e(ArtworkImage, { art })
-        : e(CanvasArt, {
-          art,
-          fills,
-          onDraw: (_, canvas) => {
-            const dataUrl = window.SaveImage.toPreviewDataUrl(canvas, THUMB_WIDTH, 0.74);
-            if (onCreate) onCreate(dataUrl);
-            setCreated(dataUrl);
-          }
-        })
-    );
+  // 칠한 그림을 화면 밖에서 그려 작은 그림으로 만든다. 여러 장이면 한 장씩 차례로 만들어 화면이 멈추지 않게 한다.
+  let thumbQueue = Promise.resolve();
+  function createPaintedThumb(art, fills) {
+    const result = thumbQueue.then(() => window.ArtworkAssets.loadPaintPage(art)).then((page) => {
+      const session = window.PaintEngine.createPaintSession(page);
+      session.applyFills(fills);
+      const canvas = document.createElement("canvas");
+      canvas.width = session.width;
+      canvas.height = session.height;
+      canvas.getContext("2d").putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0);
+      return window.SaveImage.toPreviewDataUrl(canvas, THUMB_WIDTH, 0.74);
+    });
+    thumbQueue = result.catch(() => {}).then(() => new Promise((resolve) => setTimeout(resolve, 16)));
+    return result;
   }
 
-  window.ArtworkView = { ArtworkImage, PreviewImage, CanvasArt, PaintedThumb };
+  // 색칠한 그림의 작은 모습. 만들어 둔 미리보기가 없을 때만 새로 만들고, 그 결과를 onCreate 로 넘긴다.
+  function PaintedThumb({ art, fills, src, sizes, onCreate }) {
+    const [created, setCreated] = React.useState(null);
+    const [ref, visible] = useInViewport("200px");
+    const missing = visible && !src;
+    React.useEffect(() => {
+      if (!missing) return;
+      let cancelled = false;
+      createPaintedThumb(art, fills).then((dataUrl) => {
+        if (onCreate) onCreate(dataUrl);
+        if (!cancelled) setCreated(dataUrl);
+      }).catch(() => {});
+      return () => { cancelled = true; };
+    }, [art, fills, missing]);
+    const image = src || created;
+    return e("div", { ref, className: "painted-thumb" }, image ? e(PreviewImage, { src: image }) : e(ArtworkImage, { art, sizes }));
+  }
+
+  // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로 보여 준다.
+  function ArtworkThumb({ art, entry, sizes, priority }) {
+    if (!entry) return e(ArtworkImage, { art, sizes, priority });
+    return e(PaintedThumb, {
+      art,
+      fills: entry.fills,
+      sizes,
+      src: window.AppStorage.loadThumb(art.id, entry.fills),
+      onCreate: (dataUrl) => window.AppStorage.saveThumb(art.id, entry.fills, dataUrl)
+    });
+  }
+
+  window.ArtworkView = { ArtworkImage, ArtworkThumb, PreviewImage, CanvasArt, PaintedThumb };
 })();

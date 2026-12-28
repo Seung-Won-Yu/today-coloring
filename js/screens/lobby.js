@@ -1,8 +1,8 @@
 // 첫 화면과 방법 안내.
 (function() {
   const e = React.createElement;
-  const { Icon } = window.UIComponents;
-  const { ArtworkImage } = window.ArtworkView;
+  const { Icon, BigButton } = window.UIComponents;
+  const { ArtworkImage, ArtworkThumb } = window.ArtworkView;
   const { useDialogKeyboard } = window.Dialogs;
 
   const GUIDE_STEPS = [
@@ -11,37 +11,33 @@
     { kind: "fill", title: "천천히 색칠", text: "빈칸을 누르면 그 칸이 한 번에 채워져요.", points: ["두 손가락으로 벌려 작은 칸 확대", "‘남은 칸’을 누르면 빈칸을 찾아 줘요"] }
   ];
 
+  const GUIDE_IMAGE_SIZES = "(min-width: 700px) 280px, 46vw";
+
   function GuidePointer({ kind }) {
-    return e("div", { className: "guide-pointer guide-pointer--" + kind, "aria-hidden": "true" },
-      e("span", { className: "guide-pointer__halo" }),
-      e("span", { className: "guide-pointer__dot" }),
-      e("span", { className: "guide-pointer__finger" }, e(Icon, { name: "hand", size: 24, color: "#fff" }))
-    );
+    return e("span", { className: "guide-pointer guide-pointer--" + kind, "aria-hidden": "true" });
   }
 
   function GuideVisual({ kind, art }) {
     if (kind === "palette") {
-      return e("div", { className: "guide-visual guide-visual--palette" },
-        e("div", { className: "guide-palette-card" },
-          e("div", { className: "guide-current-color" }, "고른 색"),
-          e("div", { className: "guide-swatches" }, window.PALETTE.slice(0, 8).map((p, index) => e("span", { key: p.c, className: index === 3 ? "is-picked" : "", style: { background: p.c } })))
-        ),
-        e(GuidePointer, { kind })
+      return e("div", { className: "guide-visual guide-visual--palette", "aria-hidden": "true" },
+        e("div", { className: "guide-swatches" }, window.PALETTE.slice(0, 12).map((p, index) => e("span", { key: p.c, className: index === 6 ? "is-picked" : "", style: { background: p.c } }, index === 6 && e(GuidePointer, { kind }))))
       );
     }
     if (kind === "fill") {
       const panda = window.ARTWORKS.find((item) => item.id === "vertical-02");
-      return e("div", { className: "guide-visual guide-visual--fill" },
-        e("div", { className: "guide-art-card guide-art-card--half" },
-          e(ArtworkImage, { art: panda }),
-          e("img", { className: "guide-art-card__painted", src: "assets/images/guide/panda-painted.webp?v=1", alt: "", draggable: "false" })
-        ),
-        e(GuidePointer, { kind })
+      return e("div", { className: "guide-visual guide-visual--fill", "aria-hidden": "true" },
+        e("div", { className: "guide-print" },
+          e(ArtworkImage, { art: panda, sizes: GUIDE_IMAGE_SIZES }),
+          e("img", { className: "guide-print__painted", src: "assets/images/guide/panda-painted.webp?v=2", alt: "", draggable: "false" }),
+          e(GuidePointer, { kind })
+        )
       );
     }
-    return e("div", { className: "guide-visual guide-visual--art" },
-      e("div", { className: "guide-art-card" }, e(ArtworkImage, { art })),
-      e(GuidePointer, { kind })
+    return e("div", { className: "guide-visual guide-visual--art", "aria-hidden": "true" },
+      e("div", { className: "guide-print" },
+        e(ArtworkImage, { art, sizes: GUIDE_IMAGE_SIZES }),
+        e(GuidePointer, { kind })
+      )
     );
   }
 
@@ -62,17 +58,14 @@
     };
     return e("div", { className: "guide-modal guide-modal--howto", onClick: onClose },
       e("div", { ref: dialogRef, tabIndex: -1, className: "guide-modal__content", role: "dialog", "aria-modal": "true", "aria-label": "색칠 방법", onClick: (event) => event.stopPropagation() },
-        e("div", { className: "guide-modal__top" },
-          e("button", { type: "button", className: "guide-modal__skip", onClick: onClose }, "닫기")
-        ),
+        e("button", { type: "button", className: "guide-modal__skip icon-btn", onClick: onClose, "aria-label": "닫기" }, e(Icon, { name: "close", size: 24 })),
         e("div", { className: "guide-carousel", ref: trackRef, onScroll: handleScroll },
-          GUIDE_STEPS.map((item, index) => e("section", { className: "guide-slide guide-slide--" + item.kind, key: item.kind, "aria-hidden": index !== step },
+          GUIDE_STEPS.map((item, index) => e("section", { className: "guide-slide", key: item.kind, "aria-hidden": index !== step },
             e(GuideVisual, { kind: item.kind, art }),
-            e("div", { className: "guide-info-card" },
-              e("span", { className: "guide-step-pill" }, index + 1, "단계"),
-              e("h2", null, item.title),
+            e("div", { className: "guide-copy" },
+              e("h2", null, `${index + 1}. ${item.title}`),
               e("p", null, item.text),
-              e("div", { className: "guide-short__points" }, item.points.map((point) => e("span", { key: point }, point)))
+              e("ul", null, item.points.map((point) => e("li", { key: point }, point)))
             )
           ))
         ),
@@ -80,47 +73,32 @@
           GUIDE_STEPS.map((item, index) => e("button", { key: item.kind, type: "button", className: index === step ? "is-on" : "", onClick: () => showStep(index), "aria-label": item.title, "aria-current": index === step ? "step" : undefined }))
         ),
         e("div", { className: "guide-modal__actions" },
-          e("button", { type: "button", className: "guide-modal__prev", onClick: () => showStep(step - 1), disabled: step === 0 }, "이전"),
-          e("button", { type: "button", className: "guide-modal__next", onClick: () => step === lastStep ? onClose() : showStep(step + 1) }, step === lastStep ? "시작" : "다음")
+          e(BigButton, { className: "guide-modal__prev", variant: "ghost", onClick: () => showStep(step - 1), disabled: step === 0 }, "이전"),
+          e(BigButton, { className: "guide-modal__next", onClick: () => step === lastStep ? onClose() : showStep(step + 1) }, step === lastStep ? "시작" : "다음")
         )
       )
     );
   }
 
-  function LobbyScreen({ todayArt, onStart }) {
+  // 오늘의 도안(칠하던 그림이 있으면 그 그림)을 벽에 걸린 한 장처럼 크게 보여 준다.
+  function LobbyScreen({ art, entry, onStart }) {
     const [showGuide, setShowGuide] = React.useState(false);
     const closeGuide = React.useCallback(() => setShowGuide(false), []);
-    const sideArts = window.ARTWORKS.filter((art) => art.id !== todayArt.id).slice(0, 2);
-    return e("div", { className: "lobby-screen" },
-      e("div", { className: "lobby-overlay" },
-        e("div", { className: "lobby-copy" },
-          e("div", { className: "lobby-brand" },
-            e("span", { className: "lobby-brand__mark" }, e(Icon, { name: "fill", size: 22, color: "#fff" })),
-            e("span", { className: "lobby-brand__name" }, "오늘의 색칠")
-          ),
-          e("h1", { className: "lobby-title" }, "한 장 골라 색을 채워요"),
-          e("p", { className: "lobby-subtitle" }, "큰 도안을 고르고 천천히 완성해보세요.")
-        ),
-        e("div", { className: "lobby-showcase", "aria-hidden": "true" },
-          e("div", { className: "lobby-showcase__glow" }),
-          [todayArt, ...sideArts].map((art, index) => e("div", { key: art.id, className: "lobby-showcase__card lobby-showcase__card--" + index },
-            e(ArtworkImage, { art, priority: index === 0 })
-          )),
-          e("div", { className: "lobby-showcase__badge" },
-            e(Icon, { name: "star", size: 16, color: "#fff" }),
-            e("span", null, "작품 ", window.ARTWORKS.length, "장")
-          )
-        ),
-        e("div", { className: "lobby-theme-row", "aria-label": "특징" },
-          ["큰 도안", "쉬운 색칠", "완성 보관"].map((theme) => e("span", { key: theme }, theme))
-        ),
-        e("div", { className: "lobby-palette", "aria-hidden": "true" }, window.PALETTE.slice(0, 6).map((p) => e("span", { key: p.c, style: { background: p.c } }))),
-        e("div", { className: "lobby-actions" },
-          e("button", { type: "button", className: "lobby-start-btn", onClick: onStart }, "그림 고르기"),
-          e("button", { type: "button", className: "lobby-guide-btn", onClick: () => setShowGuide(true) }, e(Icon, { name: "pencil", size: 18, color: "#7C695E" }), "방법")
-        )
+    return e("div", { className: "screen lobby-screen" },
+      e("header", { className: "lobby-top" },
+        e("span", { className: "wordmark" }, "오늘의 색칠"),
+        e("button", { type: "button", className: "lobby-guide-btn text-btn", onClick: () => setShowGuide(true) }, "방법")
       ),
-      showGuide && e(HowToModal, { art: todayArt, onClose: closeGuide })
+      e("figure", { className: "lobby-print" },
+        e("div", { className: "print" }, e(ArtworkThumb, { art, entry, sizes: "(min-width: 900px) 520px, 74vw", priority: true })),
+        e("figcaption", null, e("strong", null, art.title), e("span", null, entry ? "칠하던 그림" : "오늘의 도안"))
+      ),
+      e("div", { className: "lobby-copy" },
+        e("h1", null, "한 장 골라 색을 채워요"),
+        e("p", null, "큰 도안을 고르고 천천히 완성해보세요."),
+        e(BigButton, { className: "lobby-start-btn", onClick: onStart }, "그림 고르기")
+      ),
+      showGuide && e(HowToModal, { art, onClose: closeGuide })
     );
   }
 

@@ -27,7 +27,7 @@
   function BottomNav({ active, galleryCount, onHome, onGallery }) {
     const items = [
       { key: "home", label: "작품", icon: "grid", onClick: onHome },
-      { key: "gallery", label: "갤러리", icon: "star", onClick: onGallery, count: galleryCount }
+      { key: "gallery", label: "갤러리", icon: "frame", onClick: onGallery, count: galleryCount }
     ];
     return e("nav", { className: "bottom-nav", "aria-label": "하단 이동" }, items.map((item) => e("button", {
       key: item.key,
@@ -36,9 +36,9 @@
       "aria-current": active === item.key ? "page" : undefined,
       onClick: item.onClick
     },
-      e("span", { className: "bottom-nav__icon" }, e(Icon, { name: item.icon, size: 24 })),
-      e("span", { className: "bottom-nav__label" }, item.label),
-      item.count > 0 && e("span", { className: "bottom-nav__badge" }, item.count)
+      e(Icon, { name: item.icon, size: 24 }),
+      e("span", null, item.label),
+      item.count > 0 && e("small", null, item.count)
     )));
   }
 
@@ -238,10 +238,10 @@
     const closeDialog = () => setDialog(null);
     const confirmations = {
       delete: { title: "갤러리에서 삭제할까요?", message: "삭제한 완성작은 다시 복구할 수 없어요.", confirmLabel: "삭제", danger: true, onConfirm: deleteGalleryItem },
-      resetProgress: { title: "색칠 기록을 초기화할까요?", message: "모든 도안의 색칠 진행 기록만 지워져요. 갤러리에 보관한 완성 작품은 그대로 남아요.", confirmLabel: "초기화", danger: true, icon: "reset", onConfirm: resetProgress },
+      resetProgress: { title: "색칠 기록을 초기화할까요?", message: "모든 도안의 색칠 진행 기록만 지워져요. 갤러리에 보관한 완성 작품은 그대로 남아요.", confirmLabel: "초기화", danger: true, onConfirm: resetProgress },
       deleteAll: { title: "모든 기록을 삭제할까요?", message: "진행 중인 작품과 갤러리가 모두 지워져요. 되돌릴 수 없어요.", confirmLabel: "전체 삭제", danger: true, onConfirm: deleteAllRecords },
-      replace: { title: "보관한 그림을 바꿀까요?", message: "같은 도안으로 보관한 작품이 있어요. 지금 그림으로 바꾸면 예전 그림은 사라져요.", confirmLabel: "바꾸기", cancelLabel: "그대로 두기", danger: true, icon: "star", onConfirm: keepInGallery },
-      recolor: { title: "칠하던 그림이 있어요", message: "갤러리 그림으로 시작하면 이 도안에서 지금 칠하던 내용은 사라져요.", confirmLabel: "갤러리 그림으로", cancelLabel: "취소", danger: true, icon: "reset", onConfirm: recolor }
+      replace: { title: "보관한 그림을 바꿀까요?", message: "같은 도안으로 보관한 작품이 있어요. 지금 그림으로 바꾸면 예전 그림은 사라져요.", confirmLabel: "바꾸기", cancelLabel: "그대로 두기", danger: true, onConfirm: keepInGallery },
+      recolor: { title: "칠하던 그림이 있어요", message: "갤러리 그림으로 시작하면 이 도안에서 지금 칠하던 내용은 사라져요.", confirmLabel: "갤러리 그림으로", cancelLabel: "취소", danger: true, onConfirm: recolor }
     };
     const confirmation = dialog && confirmations[dialog.kind];
 
@@ -252,11 +252,9 @@
             todayArt,
             resumeArt,
             progress,
-            galleryCount: gallery.length,
             category,
             onCategory: setCategory,
             onPick: pickArt,
-            onGallery: () => go("gallery"),
             onSettings: () => setDialog({ kind: "settings" })
           });
         case "color":
@@ -289,7 +287,8 @@
           return e(ViewScreen, { item: viewItem, onBack: () => go("gallery"), onSave: () => saveImage(findArtwork(viewItem.artId), viewItem.fills), onRecolor: requestRecolor, onDelete: () => setDialog({ kind: "delete" }) });
         default:
           return e(LobbyScreen, {
-            todayArt: resumeArt || todayArt,
+            art: resumeArt || todayArt,
+            entry: resumeArt ? progress[resumeArt.id] : null,
             onStart: () => {
               enterAppDisplay();
               go("home");

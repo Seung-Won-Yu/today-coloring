@@ -22,7 +22,7 @@ test("도안 40장마다 그림·작은 그림·칸 지도·선 파일이 모두
   const ARTWORKS = plain(loadScripts(["js/data/artworks.js"]).ARTWORKS);
   assert.equal(ARTWORKS.length, 40);
   assert.equal(new Set(ARTWORKS.map((art) => art.id)).size, 40);
-  const paths = ARTWORKS.flatMap((art) => [art.src, art.thumbSrc, art.regionMapSrc, art.lineLayerSrc]);
+  const paths = ARTWORKS.flatMap((art) => [art.src, art.thumbSrc, art.thumbLargeSrc, art.regionMapSrc, art.lineLayerSrc]);
   assert.deepEqual(paths.filter((path) => !exists(path)), []);
 });
 

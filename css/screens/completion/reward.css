@@ -1,105 +1,59 @@
-/* Completion final pass: make the finished picture feel like the reward */
+/* ── 그림 한 장과 글, 버튼: 완성, 작품 보기, 알람·케어의 안내와 완성 ── */
 .completion {
-  align-items:center;
-  overflow-y:auto;
-  position:relative;
-  justify-content:center;
-  padding:18px 16px max(18px, env(safe-area-inset-bottom));
-}
-
-.completion__inner {
-  width:100%;
-  min-height:calc(100dvh - 36px);
   display:flex;
   flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  z-index:2;
-  margin:auto;
-  padding:10px 0 0;
+  padding:max(20px, env(safe-area-inset-top)) 22px max(18px, env(safe-area-inset-bottom));
 }
+/* 그림은 글과 버튼을 놓고 남은 자리를 다 쓴다. */
+.completion__art { flex:1 1 0; min-height:170px; display:grid; place-items:center; container-type:size; }
+.completion__art .print { width:min(64vw, 36vh); width:min(100cqw, calc((100cqh - 24px) * .747)); }
+.completion__art .print--framed { --mat:clamp(10px, 4cqw, 20px); }
 
-.completion__eyebrow {
-  min-height:36px;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:4px;
-  padding:5px 13px;
-  border-radius:999px;
-  background:rgba(45,149,140,.12);
-  color:#176B64;
-  font-size:14px;
-}
+.completion__copy { padding:18px 0 20px; text-align:center; }
+.completion__title { font-size:var(--t-title); font-weight:700; line-height:1.3; letter-spacing:-.02em; }
+.completion__copy > p { margin-top:4px; color:var(--ink-2); text-wrap:balance; }
+.completion__copy strong { color:var(--ink); font-weight:600; }
 
-.completion__title {
-  max-width:330px;
-  font-size:34px;
-}
+.completion__actions { display:grid; gap:10px; }
+.completion__row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.completion__row .bigbtn { padding-inline:10px; }
+.completion__actions > .bigbtn--ghost,
+.completion__actions > .bigbtn--danger { min-height:46px; }
 
-.completion__sub {
-  max-width:320px;
-  margin-bottom:4px;
-  text-align:center;
-  font-size:16px;
-  font-weight:800;
-}
-
-.completion__frame {
-  width:min(76vw, 350px, 42vh);
-  flex:0 0 auto;
-  overflow:hidden;
-}
-
-.completion__frame .canvas-art,
-.completion__frame .canvas-art-placeholder,
-.completion__frame .preview-image {
-  padding:7px;
+@media (min-width:600px) {
+  .completion__actions { width:min(100%, 440px); margin-inline:auto; }
 }
 
 /* 보관한 작품: 작은 미리보기를 깔아 두고 선명한 그림이 준비되면 덮는다. */
-.completion__frame .preview-image {
-  position:absolute;
-  inset:0;
-}
-
+.print--framed > .preview-image { position:absolute; inset:var(--mat); width:calc(100% - 2 * var(--mat)); height:calc(100% - 2 * var(--mat)); }
 .preview-image + .canvas-art-shell .canvas-art-placeholder,
-.preview-image + .canvas-art-shell .canvas-art-status:not(.canvas-art-status--failed) {
-  display:none;
+.preview-image + .canvas-art-shell .canvas-art-status:not(.canvas-art-status--failed) { display:none; }
+
+/* 완성하는 순간: 칠한 그림 둘레로 액자가 채워진다. */
+.print--framing { animation:mount .9s .12s cubic-bezier(.16, 1, .3, 1) both; }
+.print--framing ~ *,
+.completion__art:has(.print--framing) ~ * { animation:rise .5s .34s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes mount {
+  from { clip-path:inset(var(--mat)); scale:1.07; }
+  to { clip-path:inset(-60px); scale:1; }
 }
 
-.completion__btns {
-  width:100%;
-  display:flex;
-  flex-direction:column;
-  max-width:352px;
-  gap:10px;
-  margin-top:2px;
-}
-
-.completion__btns > .bigbtn {
-  min-height:62px;
-  border-radius:22px;
-}
-
-.completion__row {
-  display:grid;
-  grid-template-columns:repeat(2, minmax(0, 1fr));
-  gap:12px;
-}
-
-.completion__row .bigbtn {
-  min-height:54px;
-  font-size:15px;
-  border-radius:20px;
-}
-
-.confetti span {
-  opacity:.78;
-}
-
-@media (max-height: 700px) {
-  .completion__sub {
-    margin-bottom:0;
+@media (min-width:700px) and (min-aspect-ratio:1/1) {
+  .completion {
+    display:grid;
+    grid-template:1fr auto auto 1fr / minmax(0, 1.15fr) minmax(280px, 1fr);
+    column-gap:clamp(28px, 6vw, 96px);
+    padding-inline:max(28px, calc((100% - 1180px) / 2));
   }
+  .completion__art { grid-area:1 / 1 / -1 / 2; min-height:0; justify-items:end; }
+  .completion__copy { grid-area:2 / 2; padding:0 0 22px; text-align:left; }
+  .completion__actions { grid-area:3 / 2; width:min(100%, 380px); margin-inline:0; }
+}
+@media (min-width:1000px) and (min-height:620px) and (min-aspect-ratio:1/1) {
+  .completion { padding-block:5vh; }
+  .completion__title { font-size:calc(34px * var(--fs, 1)); }
+}
+@media (max-height:640px) and (max-aspect-ratio:1/1) {
+  .completion { padding-block:12px; }
+  .completion__copy { padding:12px 0 14px; }
 }

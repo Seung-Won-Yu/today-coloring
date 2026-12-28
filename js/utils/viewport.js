@@ -12,7 +12,12 @@
 
   function clampAxis(offset, boxStart, boxSize, areaStart, areaSize, scale) {
     const size = boxSize * scale;
-    if (size <= areaSize) return areaStart + (areaSize - size) / 2 - boxStart;
+    if (size <= areaSize) {
+      // 자리가 남으면 그림이 화면 안에 있는 한 확대한 점을 따라간다. 배율이 1에 가까울수록 가운데로 모인다.
+      const center = areaStart + (areaSize - size) / 2 - boxStart;
+      const slack = Math.min(areaSize - size, boxSize * (scale - 1)) / 2;
+      return Math.min(center + slack, Math.max(center - slack, offset));
+    }
     return Math.min(areaStart - boxStart, Math.max(areaStart + areaSize - size - boxStart, offset));
   }
 

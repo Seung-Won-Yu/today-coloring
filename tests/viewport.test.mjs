@@ -38,3 +38,15 @@ test('찾은 칸을 화면 가운데로 가져온다', () => {
   assert.equal(box.left + view.x + 150 * 3, 160);
   assert.equal(box.top + view.y + 200 * 3, 220);
 });
+
+test('자리가 남는 넓은 화면에서도 가리킨 곳을 중심으로 확대한다', () => {
+  const wide = { left: -300, top: 0, width: 920, height: 440 };
+  const mouse = { x: 40, y: 220 };
+  const zoom = (view, scale) => Viewport.clampView(Viewport.zoomAround(view, box, mouse, mouse, scale), box, wide);
+  assert.deepEqual(under(zoom(Viewport.HOME, 1.5), mouse), under(Viewport.HOME, mouse));
+  // 줄이면 가운데로 돌아오고, 그림이 화면 밖으로 나가지 않는다.
+  const small = Viewport.clampView({ scale: 1.02, x: 200, y: 0 }, box, wide);
+  assert.ok(Math.abs(small.x) < 7);
+  const pushed = Viewport.clampView({ scale: 2, x: 9999, y: 0 }, box, wide);
+  assert.ok(box.left + pushed.x + box.width * 2 <= wide.left + wide.width);
+});

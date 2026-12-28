@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone", "minimal-ui"],
-  "background_color": "#FAF8F5",
-  "theme_color": "#FAF8F5",
+  "background_color": "#F2F1ED",
+  "theme_color": "#F2F1ED",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [

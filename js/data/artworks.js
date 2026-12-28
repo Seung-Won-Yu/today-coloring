@@ -80,6 +80,8 @@ function createVerticalArtwork(num) {
     requiresVersionedSave: Boolean(meta.requiresVersionedSave),
     src: 'assets/images/artworks/' + file,
     thumbSrc: 'assets/images/thumbs/' + file,
+    // 화면이 촘촘한 휴대폰에서 쓰는 두 배 크기
+    thumbLargeSrc: 'assets/images/thumbs-2x/' + file,
     regionMapSrc: 'assets/regionmaps/paint/' + file,
     lineLayerSrc: 'assets/linelayers/paint/' + file
   };
