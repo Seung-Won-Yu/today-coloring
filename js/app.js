@@ -103,6 +103,19 @@
       if (artApiRef.current && paint.fills.length > 0) AppStorage.saveThumb(artId, paint.fills, artApiRef.current.createThumb());
     };
 
+    // 시작 화면을 보는 동안 다음 화면 맨 위에 걸 오늘의 도안을 미리 받아 둔다.
+    React.useEffect(() => {
+      if (screen !== "lobby") return undefined;
+      const timer = setTimeout(() => { new Image().src = todayArt.src; }, 1200);
+      return () => clearTimeout(timer);
+    }, [screen, todayArt]);
+
+    // 휴대폰 상태 표시줄을 화면 맨 위의 벽 색에 맞춘다.
+    React.useEffect(() => {
+      const top = appRef.current.querySelector(".screen");
+      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(top).getPropertyValue("--wall").trim();
+    }, [screen, artId, viewItem, settings.theme]);
+
     // 화면 이동 처리기는 처음 한 번만 만들므로, 최신 상태는 여기서 읽는다.
     const latestRef = React.useRef({});
     latestRef.current = { leaveColoring, artId, viewItem, pickedFile };

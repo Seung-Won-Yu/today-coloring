@@ -30,6 +30,11 @@ function BigButton({ children, variant = "solid", icon, className = "", ...rest 
   return e("button", { type: "button", className: `bigbtn bigbtn--${variant} ${className}`.trim(), ...rest }, icon && e(Icon, { name: icon, size: 22 }), e("span", null, children));
 }
 
+// 벽 색이 있는 방. 안에 있는 글자와 버튼은 벽에 맞춰 밝아진다 (base.css 의 .room).
+function Room({ as = "section", wall, className = "", children, ...rest }) {
+  return e(as, { className: `room ${className}`.trim(), style: { "--room": wall }, ...rest }, children);
+}
+
 function useWindowSize() {
   const read = () => ({ width: window.innerWidth, height: window.innerHeight });
   const [size, setSize] = React.useState(read);
@@ -41,5 +46,5 @@ function useWindowSize() {
   return size;
 }
 
-  window.UIComponents = { Icon, BigButton, useWindowSize };
+  window.UIComponents = { Icon, BigButton, Room, useWindowSize };
 })();

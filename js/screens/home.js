@@ -1,8 +1,9 @@
 // 도안 고르기. 첫 탭은 골라 주는 추천, 나머지 탭은 분류별 전체 목록이다.
 (function() {
   const e = React.createElement;
-  const { Icon, BigButton } = window.UIComponents;
-  const { ArtworkThumb, CoverImage } = window.ArtworkView;
+  const { Icon, BigButton, Room } = window.UIComponents;
+  const { ArtworkThumb, CoverImage, PaintedPrint } = window.ArtworkView;
+  const { Tool, NumberLabel, findSet, findWall } = window.ColorTools;
   const { BloomPrint } = window.Replay;
   const RECOMMENDED = "추천";
   const ALL = window.CATEGORIES[0];
@@ -12,9 +13,9 @@
   const SHELF_SIZES = "(min-width: 700px) 190px, 38vw";
   const SHELF_COUNT = 8;
   // 칸이 적고 큼직해서 금방 끝나는 도안
-  const LIGHT_ARTS = ["animal-08", "scene-04", "tile-08", "scene-06", "animal-04b", "scene-01", "plant-03", "object-05"];
-  // 사진이 도안으로 바뀌는 모습을 보여 줄 그림. 바꾸기 전과 후
-  const MAKER_SAMPLES = ["photo", "photo-lines"];
+  const LIGHT_ARTS = ["animal-08", "scene-04", "plant-03", "scene-06", "animal-04b", "object-05"];
+  // 사진이 도안으로 바뀌는 모습을 보여 줄 그림. 사진, 도안, 번호대로 칠한 그림
+  const MAKER_SAMPLES = ["photo", "photo-lines", "photo-painted"];
   const SCENES_TITLE = "배경이 그려진 도안";
   const BOOK_ARTS = new Set(window.ART_BOOKS.flatMap((book) => book.arts));
   const LEVELS = [
@@ -31,39 +32,49 @@
     return entry.percent === 100 ? "다 칠했어요" : entry.percent + "% 칠했어요";
   }
 
-  function ArtworkCard({ art, entry, sizes, priority, onPick }) {
+  function ArtworkCard({ art, entry, sizes, priority, hasLevel = true, onPick }) {
     return e("button", { type: "button", className: "artcard", onClick: () => onPick(art.id) },
       e("span", { className: "print" }, e(ArtworkThumb, { art, entry, sizes, priority })),
       e("span", { className: "artcard__label" }, art.title),
-      entry ? e("span", { className: "artcard__hint" }, getProgressText(entry)) : e("span", { className: "artcard__date" }, LEVEL_NAMES[art.difficulty])
+      entry ? e("span", { className: "artcard__hint" }, getProgressText(entry)) : hasLevel && e("span", { className: "artcard__date" }, LEVEL_NAMES[art.difficulty])
     );
   }
 
-  // 오늘의 도안. 정해 둔 색으로 저절로 칠해지는 모습을 크게 건다.
-  function FeaturedArtwork({ art, onPick }) {
-    const [colors, setColors] = React.useState([]);
+  // 그림 한 장을 크게 건 방. 칠하던 기록(entry)이 있으면 칠하던 모습이, 없으면 저절로 칠해지는 도안이 걸린다.
+  function FeaturedRoom({ title, art, entry, onPick }) {
+    const [guide, setGuide] = React.useState(null);
     React.useEffect(() => {
       let cancelled = false;
-      window.ColorGuide.load(art).then((guide) => { if (!cancelled && guide) setColors(guide.colors); }).catch(() => {});
+      if (window.ColorGuide.canGuide(art)) window.ColorGuide.load(art).then((loaded) => { if (!cancelled) setGuide(loaded); }).catch(() => {});
       return () => { cancelled = true; };
     }, [art]);
-    return e("section", { className: "home-featured", "aria-label": "오늘의 도안" },
-      e("button", { type: "button", className: "home-featured__print", onClick: () => onPick(art.id), tabIndex: -1, "aria-hidden": "true" },
-        e("span", { className: "print" }, e(BloomPrint, { key: art.id, art, medium: "pencil" }))
+    const colors = guide ? guide.colors : findSet(art.set, window.ColorTools.listSets(art)).colors;
+    return e(Room, { className: "featured", wall: findWall(art), "aria-label": title },
+      e("button", { type: "button", className: "featured__print", onClick: () => onPick(art.id), tabIndex: -1, "aria-hidden": "true" },
+        e("span", { className: "print" }, entry
+          ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
+          : e(BloomPrint, { key: art.id, art, medium: "pencil" }))
       ),
-      e("div", { className: "home-featured__copy" },
-        e("p", null, "오늘의 도안"),
+      e("div", { className: "featured__copy" },
+        e("p", null, title),
         e("h2", null, art.title),
-        e("div", { className: "home-featured__colors", "aria-hidden": "true" }, colors.map((item) => e("span", { key: item.c, style: { background: item.c } }))),
-        e("div", { className: "home-featured__starts" },
-          e(BigButton, { onClick: () => onPick(art.id, true) }, "번호 따라 칠하기"),
-          e(BigButton, { variant: "soft", onClick: () => onPick(art.id, false) }, "자유롭게")
-        )
-      )
+        e("p", { className: "featured__facts" }, entry ? getProgressText(entry) : `${LEVEL_NAMES[art.difficulty]}, 색 ${colors.length}가지`),
+        entry
+          ? e("div", { className: "featured__starts" }, e(BigButton, { onClick: () => onPick(art.id) }, "이어 칠하기"))
+          : e("div", { className: "featured__starts" },
+            e(BigButton, { onClick: () => onPick(art.id, true) }, "번호 따라 칠하기"),
+            e(BigButton, { variant: "soft", onClick: () => onPick(art.id, false) }, "자유롭게")
+          )
+      ),
+      // 이 그림에 쓰는 색연필이 방 아래쪽에 꽂혀 있다.
+      e("div", { className: "featured__tools", "aria-hidden": "true" }, colors.map((item, index) => e("span", { key: index, className: "tool" },
+        e(Tool, { medium: "pencil", color: item.c }, guide && e(NumberLabel, { number: index + 1 }))
+      )))
     );
   }
 
-  function Shelf({ title, artworks, progress, onPick, onMore, count, moreLabel = count + "장 모두", first }) {
+  function Shelf({ title, artworks, progress, onPick, onMore, count, first }) {
+    const moreLabel = count + "장 모두";
     return e("section", { className: "shelf", "aria-label": title },
       e("header", null,
         e("h2", null, title),
@@ -73,22 +84,34 @@
     );
   }
 
-  // 묶음 하나를 벽에 건 모습. 첫 장은 크게 걸고, 짝이 남으면 마지막 장도 크게 걸어 줄을 맞춘다.
-  function BookWall({ book, progress, onPick }) {
+  // 모음 하나를 여섯 칸 격자에 빈 자리 없이 거는 순서. 큰 그림은 네 칸을 쓴다.
+  //   big   늘 크게 거는 그림(모음의 첫 도안), wide  넓은 화면에서만 크게 거는 그림
+  function hangArts(arts, isMirrored) {
+    const [lead, ...rest] = arts.map((art, index) => ({ art, size: index === 0 ? " is-big" : "" }));
+    if (rest.length < 5) return [lead, ...rest.map((item) => ({ ...item, size: " is-wide" }))];
+    if (rest.length > 5) return [...rest.slice(0, 4), lead, ...rest.slice(4)];
+    const last = { ...rest[4], size: " is-wide" };
+    return isMirrored ? [rest[0], rest[1], lead, last, rest[2], rest[3]] : [lead, rest[0], rest[1], last, rest[2], rest[3]];
+  }
+
+  function BookRoom({ book, isMirrored, progress, onPick, onTab }) {
     const arts = book.arts.map(window.findArtwork);
-    const isTall = (index) => index === 0 || index === arts.length - 1 && arts.length % 2 === 0;
-    return e("section", { className: "wall", "aria-label": book.title },
+    const { category } = arts[0];
+    return e(Room, { className: "book", wall: book.wall, "aria-label": book.title },
       e("header", null,
         e("h2", null, book.title),
         e("p", null, book.note)
       ),
-      e("div", { className: "wall__track" }, arts.map((art, index) => e("button", {
-        key: art.id,
-        type: "button",
-        className: "artcard" + (isTall(index) ? " artcard--tall" : ""),
-        onClick: () => onPick(art.id),
-        "aria-label": progress[art.id] ? `${art.title}, ${getProgressText(progress[art.id])}` : art.title
-      }, e("span", { className: "print" }, e(ArtworkThumb, { art, entry: progress[art.id], sizes: SHELF_SIZES })))))
+      e("div", { className: "hang" + (arts.length < 4 ? " hang--big" : "") },
+        hangArts(arts, isMirrored).map(({ art, size }) => e("button", {
+          key: art.id,
+          type: "button",
+          className: "artcard" + size,
+          onClick: () => onPick(art.id),
+          "aria-label": progress[art.id] ? `${art.title}, ${getProgressText(progress[art.id])}` : art.title
+        }, e("span", { className: "print" }, e(ArtworkThumb, { art, entry: progress[art.id], sizes: SHELF_SIZES, isLarge: size !== "" })))),
+        arts.length === 8 && e("button", { type: "button", className: "hang__more", onClick: () => onTab(category) }, `${category} 도안 모두 보기`)
+      )
     );
   }
 
@@ -103,14 +126,15 @@
   }
 
   function MakerIntro({ onMake }) {
-    const [before, after] = MAKER_SAMPLES;
+    const [photo, lines, painted] = MAKER_SAMPLES;
     return e("section", { className: "maker-intro", "aria-label": "내 사진으로 도안 만들기" },
-      e("span", { className: "print", "aria-hidden": "true" }, e(CoverImage, { name: before }), e("span", { className: "maker-intro__line" }, e(CoverImage, { name: after }))),
-      e("div", null,
+      e("div", { className: "maker-intro__copy" },
         e("h2", null, "내 사진도 도안이 돼요"),
         e("p", null, "사진이나 그림을 올리면 선만 남겨 칠할 수 있게 바꿔요. 올린 그림은 이 기기 밖으로 나가지 않아요."),
         e(BigButton, { variant: "soft", onClick: onMake }, "사진 올리기")
-      )
+      ),
+      e("span", { className: "print", "aria-hidden": "true" }, e(CoverImage, { name: photo }), e("span", { className: "maker-intro__line" }, e(CoverImage, { name: lines }))),
+      e("span", { className: "print", "aria-hidden": "true" }, e(CoverImage, { name: painted }))
     );
   }
 
@@ -130,15 +154,26 @@
     const light = LIGHT_ARTS.map(window.findArtwork).sort((a, b) => Boolean(progress[a.id]) - Boolean(progress[b.id]));
     const easyCount = window.ARTWORKS.filter((art) => art.difficulty === "easy").length;
     const openAll = (level) => { onLevel(level); onTab(ALL); };
+    const [current, ...others] = resumeArts;
+    const book = (index) => e(BookRoom, { key: index, book: window.ART_BOOKS[index], isMirrored: index % 2 === 0 && index > 0, progress, onPick, onTab });
     return e(React.Fragment, null,
-      resumeArts.length > 0 && e(Shelf, { title: "이어 칠하기", artworks: resumeArts, progress, onPick }),
-      e(FeaturedArtwork, { art: todayArt, onPick }),
-      window.ART_BOOKS.slice(0, 2).map((book) => e(BookWall, { key: book.id, book, progress, onPick })),
+      current && e(FeaturedRoom, { title: "칠하던 그림", art: current, entry: progress[current.id], onPick }),
+      others.length > 0 && e(Shelf, { title: "이어 칠하기", artworks: others, progress, onPick }),
+      e(FeaturedRoom, { title: "오늘의 도안", art: todayArt, onPick }),
+      e("section", { className: "light", "aria-label": "가볍게 한 장" },
+        e("header", null,
+          e("h2", null, "가볍게 한 장"),
+          e("button", { type: "button", className: "text-btn", onClick: () => openAll("easy"), "aria-label": `쉬운 도안 ${easyCount}장 보기` }, `쉬운 도안 ${easyCount}장`)
+        ),
+        e("div", { className: "hang" }, light.map((art) => e(ArtworkCard, { key: art.id, art, entry: progress[art.id], sizes: SHELF_SIZES, hasLevel: false, onPick })))
+      ),
+      book(0),
+      book(1),
       ownArts.length > 0
         ? e(Shelf, { title: OWN, artworks: ownArts.slice(0, SHELF_COUNT), count: ownArts.length, progress, onPick, onMore: () => onTab(OWN), first: e(MakeCard, { onMake }) })
         : e(MakerIntro, { onMake }),
-      window.ART_BOOKS.slice(2).map((book) => e(BookWall, { key: book.id, book, progress, onPick })),
-      e(Shelf, { title: "가볍게 한 장", artworks: light, count: easyCount, moreLabel: `쉬운 도안 ${easyCount}장`, progress, onPick, onMore: () => openAll("easy") }),
+      book(2),
+      book(3),
       e("div", { className: "home-all" }, e(BigButton, { variant: "soft", onClick: () => openAll("all") }, `도안 ${window.ARTWORKS.length}장 모두 보기`))
     );
   }

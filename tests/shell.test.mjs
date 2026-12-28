@@ -93,6 +93,15 @@ test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합�
   });
 });
 
+test("벽 색마다 그 위의 흰 글자가 또렷하다 (명도 대비 7 이상)", () => {
+  const app = loadScripts(["js/data/palette.js", "js/data/lineart.js", "js/data/artworks.js"]);
+  const luminance = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  const walls = plain([...app.COLOR_SETS, ...app.ART_BOOKS]).map(({ id, wall }) => ({ id, wall }));
+  assert.deepEqual(walls.filter(({ wall }) => !/^#[0-9A-F]{6}$/.test(wall) || 1.05 / (luminance(wall) + 0.05) < 7), []);
+});
+
 test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다 (다르면 scripts/guides.html)", () => {
   const guides = JSON.parse(read("assets/guides.json"));
   const { width, height } = plain(loadScripts(["js/data/artworks.js"]).LINE_ART_SIZE);

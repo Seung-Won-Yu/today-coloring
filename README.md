@@ -4,7 +4,7 @@
 
 **[앱 열기](https://seung-won-yu.github.io/today-coloring/)**
 
-![오늘의 도안이 걸린 첫 화면, 칠하다 만 그림이 걸린 모음, 일월오봉도를 번호 따라 칠하는 화면, 별이 소용돌이치는 밤을 완성한 화면](docs/screens.webp)
+![오늘의 도안이 짙은 벽에 걸린 첫 화면, 초록 벽에 걸린 펜화 정원 모음, 일월오봉도를 번호 따라 칠하는 화면, 별이 소용돌이치는 밤을 완성한 화면](docs/screens.webp)
 
 ## 특징
 
@@ -88,12 +88,15 @@ python3 scripts/add_artwork.py 원본.png 41
 
 둘 다 마지막에 `node scripts/stamp.mjs`를 돌립니다.
 
-첫 화면에 거는 모음은 `scripts/lineart/build.mjs`의 `BOOKS`에서 정합니다. 표지를 새로 만들면 `js/ui/canvas-art.js`의 `COVERS_VERSION`을, 번호 색을 새로 만들면 `js/utils/color-guide.js`의 `GUIDES_VERSION`을 올립니다. 사진 견본 두 장은 `scripts/covers.html`이 만듭니다.
+첫 화면에 거는 모음과 그 벽 색은 `scripts/lineart/build.mjs`의 `BOOKS`에서 정합니다. 표지를 새로 만들면 `js/ui/canvas-art.js`의 `COVERS_VERSION`을, 번호 색을 새로 만들면 `js/utils/color-guide.js`의 `GUIDES_VERSION`을 올립니다. 사진 견본 세 장은 `scripts/covers.html`이 만듭니다.
 
 ## 디자인 기준
 
-벽에 그림 한 장이 걸린 방처럼, 그림이 가장 먼저 보이게 합니다.
+방마다 벽 색이 다른 미술관처럼, 그림이 가장 먼저 보이게 합니다.
 
+- 그림을 감상하는 자리(시작 화면, 오늘의 도안, 모음, 최근 작품, 완성)는 짙은 벽에 겁니다. 벽 색은 도안의 색 조합마다 하나씩 [js/data/palette.js](js/data/palette.js)에 있습니다.
+- 색을 고르고 견주는 자리(칠하는 화면, 전체 목록)는 색이 없는 밝은 벽을 씁니다. 고대비 색감에서는 어디에도 벽을 칠하지 않습니다.
+- 글과 그림은 화면 양쪽의 같은 선(`--gutter`)에서 시작하고 끝납니다. 모음과 목록은 여섯 칸 격자이고, 좁은 화면에서는 세 칸이나 두 칸으로 줄입니다.
 - 그림자는 그림에만 줍니다. 나머지는 글자와 얇은 선으로 그립니다.
 - 강조색은 화면에서 가장 중요한 버튼과 진행 표시, 켜진 상태에만 씁니다.
 - 완성한 그림에만 흰 액자를 끼웁니다.
@@ -106,7 +109,7 @@ python3 scripts/add_artwork.py 원본.png 41
 | 글자 | `#24221E` | `#1E2830` | `#000000` |
 | 강조 | `#2C5B49` | `#2D5D83` | `#000000` |
 
-글꼴은 Pretendard 하나이고 크기는 12·14·16·17·21·28·38px 일곱 단계입니다. 모든 값은 [css/foundation/base.css](css/foundation/base.css)에 있습니다.
+글꼴은 Pretendard 하나이고 크기는 12·14·16·17·21·28·38·56px 여덟 단계입니다. 모든 값은 [css/foundation/base.css](css/foundation/base.css)에 있습니다.
 
 ## 저장과 연동
 

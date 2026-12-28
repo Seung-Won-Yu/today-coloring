@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- "내 사진도 도안이 돼요" 자리에 거는 견본(assets/images/covers/photo.webp, photo-lines.webp)을 만든다.
+<!-- "내 사진도 도안이 돼요" 자리에 거는 견본(assets/images/covers/photo.webp, photo-lines.webp, photo-painted.webp)을 만든다.
      로컬 서버로 연 뒤 아래에 나온 그림을 내려받아 그 폴더에 넣는다. 사진을 도안으로 바꾸는 코드를 고치면 다시 만든다.
      도안마다 거는 표지는 guides.html 이 만든다. -->
 <html lang="ko">
@@ -7,10 +7,12 @@
 <title>사진 견본 만들기</title>
 <style>body { margin:24px; font-family:sans-serif; } a { display:inline-block; margin:0 16px 16px 0; } img { display:block; width:269px; }</style>
 <body>
+<script src="../js/data/palette.js"></script>
 <script src="../js/data/artworks.js"></script>
 <script src="../js/utils/texture.js"></script>
 <script src="../js/utils/paint.js"></script>
 <script src="../js/utils/sketch.js"></script>
+<script src="../js/utils/color-guide.js"></script>
 <script>
   const WIDTH = 600;
   const HEIGHT = Math.round(WIDTH * LINE_ART_SIZE.height / LINE_ART_SIZE.width);
@@ -146,6 +148,18 @@
     show("photo-lines", createCanvas(width, height, (context) => { context.fillStyle = "#fff"; context.fillRect(0, 0, width, height); context.drawImage(lines, 0, 0); }));
   }
 
+  // 그 도안을 앱이 사진에서 뽑은 번호 색으로 끝까지 칠한 모습
+  function makePaintedSample() {
+    const { width, height } = LINE_ART_SIZE;
+    const photo = createCanvas(width, height, (context) => drawLake(context, width, height)).getContext("2d").getImageData(0, 0, width, height);
+    const { rgba } = Sketch.draw({ rgba: photo.data, width, height, kind: "photo", detail: "medium" });
+    const page = PaintEngine.createPaintPage(PaintEngine.readOwnArt(rgba, width, height));
+    const session = PaintEngine.createPaintSession(page);
+    session.applyFills(ColorGuide.paintAll(page, ColorGuide.guideFromPhoto(page, photo), "pencil").flat());
+    show("photo-painted", createCanvas(width, height, (context) => context.putImageData(new ImageData(session.pixels, width, height), 0, 0)));
+  }
+
   makePhotoSample();
+  makePaintedSample();
   document.title = "다 만들었어요";
 </script>

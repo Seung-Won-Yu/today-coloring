@@ -21,6 +21,12 @@
     return sets.find((set) => set.id === id) || sets[0];
   }
 
+  // 그림을 걸 벽 색. 사진으로 만든 도안은 색을 가리지 않는 먹색 벽에 건다.
+  function findWall(art) {
+    const set = window.COLOR_SETS.find((item) => item.id === art.set);
+    return set && !art.isOwn ? set.wall : "#3A3833";
+  }
+
   function findColorName(color) {
     const all = [...window.PALETTE, ...window.COLOR_SETS.flatMap((set) => set.colors)];
     const found = all.find((item) => item.c === color);
@@ -193,5 +199,5 @@
     );
   }
 
-  window.ColorTools = { MediumSwitch, ModeSwitch, Tool, ToolTray, NumberTray, ColorBook, ColorSheet, findSet, listSets };
+  window.ColorTools = { MediumSwitch, ModeSwitch, Tool, ToolTray, NumberTray, NumberLabel, ColorBook, ColorSheet, findSet, findWall, listSets };
 })();

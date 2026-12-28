@@ -1,14 +1,31 @@
 // 보관한 작품 목록과 작품 보기.
 (function() {
   const e = React.createElement;
-  const { BigButton } = window.UIComponents;
-  const { ArtworkThumb, PaintedThumb } = window.ArtworkView;
+  const { BigButton, Room } = window.UIComponents;
+  const { ArtworkThumb, PaintedThumb, PaintedPrint } = window.ArtworkView;
+  const { findWall } = window.ColorTools;
   const { ReplayPrint } = window.Replay;
   const CARD_SIZES = "(min-width: 700px) 22vw, 40vw";
   const SUGGESTIONS = window.ART_BOOKS.slice(0, 3).map((book) => book.arts[0]);
 
   const { findArtwork } = window;
   const formatDate = (date, options) => new Date(date).toLocaleDateString("ko-KR", options);
+
+  // 가장 최근 작품은 방 하나를 내어 크게 건다.
+  function LatestRoom({ item, onView }) {
+    const art = findArtwork(item.artId);
+    return e(Room, { className: "featured featured--work", wall: findWall(art), "aria-label": "가장 최근 작품" },
+      e("button", { type: "button", className: "featured__print", onClick: () => onView(item), tabIndex: -1, "aria-hidden": "true" },
+        e("span", { className: "print print--framed" }, e(PaintedPrint, { key: item.id, art, fills: item.fills, preview: item.snapshotDataUrl }))
+      ),
+      e("div", { className: "featured__copy" },
+        e("p", null, "가장 최근 작품"),
+        e("h2", null, art.title),
+        e("p", { className: "featured__facts" }, formatDate(item.date, { month: "long", day: "numeric" })),
+        e("div", { className: "featured__starts" }, e(BigButton, { onClick: () => onView(item) }, "작품 보기"))
+      )
+    );
+  }
 
   function GalleryScreen({ items, onBack, onView, onPick }) {
     return e("div", { className: "screen gallery" },
@@ -23,21 +40,21 @@
           ))
         ),
         e(BigButton, { variant: "soft", onClick: onBack }, "작품 모두 보기")
-      ) : e("main", { className: "cardgrid" }, items.map((item) => {
+      ) : e("main", null, e(LatestRoom, { item: items[0], onView }), items.length > 1 && e("div", { className: "cardgrid" }, items.slice(1).map((item) => {
         const art = findArtwork(item.artId);
         return e("button", { key: item.id, type: "button", className: "artcard gallery-card", onClick: () => onView(item), "aria-label": art.title + " 보기" },
           e("span", { className: "print print--framed" }, e(PaintedThumb, { art, fills: item.fills, src: item.snapshotDataUrl, sizes: CARD_SIZES })),
           e("span", { className: "artcard__label" }, art.title),
           e("span", { className: "artcard__date" }, formatDate(item.date, { month: "long", day: "numeric" }))
         );
-      }))
+      })))
     );
   }
 
   function ViewScreen({ item, videoState, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
     const [playKey, setPlayKey] = React.useState(0);
     const art = findArtwork(item.artId);
-    return e("div", { className: "screen completion completion--view" },
+    return e(Room, { as: "div", className: "screen completion completion--view", wall: findWall(art) },
       e("div", { className: "completion__art" },
         e("div", { className: "print print--framed" }, e(ReplayPrint, { art, fills: item.fills, preview: item.snapshotDataUrl, playKey }))
       ),

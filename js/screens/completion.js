@@ -1,7 +1,7 @@
 // 표준 모드의 완성 화면. 칠한 과정을 한 번 되돌려 보여 준 뒤 액자에 넣는다.
 (function() {
   const e = React.createElement;
-  const { Icon, BigButton } = window.UIComponents;
+  const { Icon, BigButton, Room } = window.UIComponents;
   const { ReplayPrint, prefersCalm } = window.Replay;
 
   const VIDEO_LABELS = { idle: "영상 저장", making: "영상 만드는 중", ready: "영상 내보내기" };
@@ -16,7 +16,7 @@
 
   function CompletionScreen({ art, fills, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack }) {
     const [playKey, setPlayKey] = React.useState(() => calm || prefersCalm() ? 0 : 1);
-    return e("div", { className: "screen completion" },
+    return e(Room, { as: "div", className: "screen completion", wall: window.ColorTools.findWall(art) },
       e("div", { className: "completion__art" },
         e("div", { className: "print print--framed print--framing" }, e(ReplayPrint, { art, fills, playKey }))
       ),

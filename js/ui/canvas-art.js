@@ -216,13 +216,18 @@
   }
 
   // 칠하다 만 모습의 표지. 그 자리에서 칠하면 화면이 멈칫해서 미리 만들어 둔다 (scripts/guides.html).
-  function CoverImage({ name, priority = false }) {
-    return e("img", { className: "artwork-image", src: `assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, alt: "", loading: priority ? "eager" : "lazy", decoding: "async", draggable: "false" });
+  // lines: 크게 걸 때 위에 겹치는 도안의 선. 표지는 폭이 480px 이라 크게 걸면 선이 흐려진다.
+  function CoverImage({ name, lines, priority = false }) {
+    const image = (src, className) => e("img", { className, src, alt: "", loading: priority ? "eager" : "lazy", decoding: "async", draggable: "false" });
+    return e(React.Fragment, null,
+      image(`assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, "artwork-image"),
+      lines && image(lines, "artwork-image artwork-image--lines")
+    );
   }
 
   // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로, 없으면 표지로 보여 준다. 옛 그림과 내 도안은 표지가 없다.
-  function ArtworkThumb({ art, entry, sizes, priority }) {
-    if (!entry && art.isLineArt && !art.isOwn && !art.isRetired) return e(CoverImage, { name: art.id, priority });
+  function ArtworkThumb({ art, entry, sizes, priority, isLarge = false }) {
+    if (!entry && art.isLineArt && !art.isOwn && !art.isRetired) return e(CoverImage, { name: art.id, lines: isLarge ? art.src : null, priority });
     if (!entry) return e(ArtworkImage, { art, sizes, priority });
     return e(PaintedThumb, {
       art,

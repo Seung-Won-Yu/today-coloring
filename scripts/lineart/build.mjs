@@ -11,12 +11,13 @@ import { createPage } from "./kit.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-// 첫 화면에 묶어서 거는 모음. 맨 앞 도안이 크게 걸리는 칠한 견본이 된다.
+// 첫 화면에 묶어서 거는 모음. 모음마다 방 하나를 쓰고 wall 이 그 방의 벽 색이다. 맨 앞 도안이 크게 걸린다.
+// 모음 하나는 3장, 6장, 8장이어야 줄이 딱 맞는다 (js/screens/home.js 의 hangArts).
 const BOOKS = [
-  { id: "garden", title: "펜화 정원", note: "가까이 들여다본 꽃과 풀", order: [4, 2, 3, 6, 5, 1] },
-  { id: "endless", title: "끝없는 무늬", note: "칠할수록 깊어지는 무늬", order: [7, 5, 6, 4, 8, 1, 2, 3] },
-  { id: "vista", title: "겹겹 풍경", note: "결을 따라 칠하는 먼 풍경", order: [1, 2, 4, 3, 6, 5] },
-  { id: "folk", title: "민화 한 폭", note: "병풍과 청자에서 빌려 온 그림", order: [1, 2, 3] }
+  { id: "garden", title: "펜화 정원", note: "가까이 들여다본 꽃과 풀", wall: "#2B4A3B", order: [4, 2, 3, 6, 5, 1] },
+  { id: "endless", title: "끝없는 무늬", note: "칠할수록 깊어지는 무늬", wall: "#4C2B4A", order: [7, 5, 6, 4, 8, 1, 2, 3] },
+  { id: "vista", title: "겹겹 풍경", note: "결을 따라 칠하는 먼 풍경", wall: "#262F5C", order: [1, 2, 4, 3, 6, 5] },
+  { id: "folk", title: "민화 한 폭", note: "병풍과 청자에서 빌려 온 그림", wall: "#7A2C23", order: [1, 2, 3] }
 ];
 
 export function render({ draw }) {

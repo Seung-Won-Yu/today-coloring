@@ -1,7 +1,7 @@
 // 첫 화면과 방법 안내.
 (function() {
   const e = React.createElement;
-  const { Icon, BigButton } = window.UIComponents;
+  const { Icon, BigButton, Room } = window.UIComponents;
   const { ArtworkImage } = window.ArtworkView;
   const { BloomPrint } = window.Replay;
   const { useDialogKeyboard } = window.Dialogs;
@@ -80,19 +80,21 @@
   function LobbyScreen({ art, medium, onStart }) {
     const [showGuide, setShowGuide] = React.useState(false);
     const closeGuide = React.useCallback(() => setShowGuide(false), []);
-    return e("div", { className: "screen lobby-screen" },
-      e("header", { className: "lobby-top" },
-        e("span", { className: "wordmark" }, "오늘의 색칠"),
-        e("button", { type: "button", className: "lobby-guide-btn text-btn", onClick: () => setShowGuide(true) }, "방법")
-      ),
-      e("figure", { className: "lobby-print" },
-        e("div", { className: "print" }, e(BloomPrint, { art, medium })),
-        e("figcaption", null, e("strong", null, art.title), e("span", null, art.category))
-      ),
-      e("div", { className: "lobby-copy" },
-        e("h1", null, "쓱쓱 문지르면 그림이 완성돼요"),
-        e("p", null, `번호를 따라가도, 마음대로 칠해도 좋아요. 도안 ${window.ARTWORKS.length}장에 내\u00a0사진도 도안이 돼요.`),
-        e(BigButton, { className: "lobby-start-btn", onClick: onStart }, "그림 고르기")
+    return e(React.Fragment, null,
+      e(Room, { as: "div", className: "screen lobby-screen", wall: window.ColorTools.findWall(art) },
+        e("header", { className: "lobby-top" },
+          e("span", { className: "wordmark" }, "오늘의 색칠"),
+          e("button", { type: "button", className: "lobby-guide-btn text-btn", onClick: () => setShowGuide(true) }, "방법")
+        ),
+        e("figure", { className: "lobby-print" },
+          e("div", { className: "print" }, e(BloomPrint, { art, medium })),
+          e("figcaption", null, e("strong", null, art.title), e("span", null, art.category))
+        ),
+        e("div", { className: "lobby-copy" },
+          e("h1", null, "쓱쓱 문지르면 그림이 완성돼요"),
+          e("p", null, `번호를 따라가도, 마음대로 칠해도 좋아요. 도안 ${window.ARTWORKS.length}장에 내\u00a0사진도 도안이 돼요.`),
+          e(BigButton, { className: "lobby-start-btn", onClick: onStart }, "그림 고르기")
+        )
       ),
       showGuide && e(HowToModal, { art, onClose: closeGuide })
     );
