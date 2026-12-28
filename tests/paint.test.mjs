@@ -257,3 +257,24 @@ test('번호를 적는 자리는 칸 안이고, 표시한 반지름만큼 트여
     for (let dy = -r + 2; dy <= r - 2; dy++) for (let dx = -r + 2; dx <= r - 2; dx++) if (Math.hypot(dx, dy) < r - 2) assert.equal(page.labels[(y + Math.round(dy)) * page.width + x + Math.round(dx)], label);
   });
 });
+
+test('채운 칸을 지우개로 조금 문질러도 칠한 칸으로 남고, 다시 열어도 같다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const fill = { x: 10, y: 10, color: '#E0584F', v: 3 };
+  session.applyFills([fill]);
+  const before = plain(session.getProgress());
+  const stroke = session.openStroke({ x: 10, y: 10, color: '#FFFFFF', m: 'erase', v: 4, w: 4, o: 100 });
+  stroke.add({ x: 10, y: 10, p: 0.5 });
+  stroke.add({ x: 12, y: 10, p: 0.5 });
+  const { fill: erased } = stroke.end('a0a0i0c0a0i0');
+  assert.deepEqual(plain(session.getProgress()), before);
+  const again = PaintEngine.createPaintSession(page);
+  again.applyFills([fill, erased]);
+  assert.deepEqual(plain(again.getProgress()), before);
+});
+
+test('지우거나 섞기만 한 기록은 칠한 것으로 세지 않는다', () => {
+  assert.equal(PaintEngine.countPaint([{ x: 1, y: 1, m: 'erase' }, { x: 1, y: 1, m: 'blend' }]), 0);
+  assert.equal(PaintEngine.countPaint([{ x: 1, y: 1, color: '#E0584F' }, { x: 1, y: 1, m: 'erase' }]), 1);
+});

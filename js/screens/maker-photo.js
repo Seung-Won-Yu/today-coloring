@@ -338,6 +338,7 @@
           const made = await converterRef.current.convert({ rgba, width, height, kind, detail });
           if (made.cells === null) made.cells = (await loadSketch()).countDrawn(made, width, height);
           if (id !== requestRef.current) return;
+          setFailed(false);
           setResult(made);
         } catch (_) {
           if (id === requestRef.current) setFailed(true);

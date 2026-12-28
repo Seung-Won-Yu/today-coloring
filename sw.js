@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = 'f1abe4bd';
+const VERSION = '028b2e49';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -126,8 +126,13 @@ self.addEventListener('fetch', function(event) {
     return;
   }
 
-  // 모듈(.mjs)이 서로를 부르는 주소에는 버전이 없다.
-  event.respondWith(caches.match(request, { ignoreSearch: url.pathname.endsWith('.mjs') }).then(function(cached) {
+  // 모듈끼리 부르는 주소에는 버전이 없다. 저장해 둔 것이 옛 파일일 수 있어 먼저 받아 보고, 인터넷이 없을 때만 저장한 것을 쓴다.
+  if (/\.m?js$/.test(url.pathname) && !url.searchParams.has('v')) {
+    event.respondWith(fetch(request).catch(function() { return caches.match(request, { ignoreSearch: true }); }));
+    return;
+  }
+
+  event.respondWith(caches.match(request).then(function(cached) {
     if (cached) return cached;
     return fetch(request).then(function(response) {
       const isArtwork = ART_PATHS.some(function(path) { return url.pathname.includes(path); });

@@ -149,7 +149,7 @@
     };
 
     const finish = () => {
-      if (fills.length < modeConfig.minPaintedToFinish) {
+      if (window.PaintEngine.countPaint(fills) < modeConfig.minPaintedToFinish) {
         flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
         return;
       }

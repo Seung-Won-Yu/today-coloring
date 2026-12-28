@@ -44,6 +44,8 @@
   }
 
   const isErasing = (fill) => fill.m === "erase";
+  // 색을 얹은 기록의 수. 지우거나 섞기만 한 것은 칠한 것으로 치지 않는다.
+  const countPaint = (fills) => fills.filter((fill) => !isErasing(fill) && fill.m !== "blend").length;
 
   function packFill(fill) {
     if (isErasing(fill)) return 0;
@@ -196,7 +198,13 @@
     }
 
     // 붓질 겹은 처음 붓을 쓸 때 만든다. 칸만 채우는 그림에서는 메모리를 쓰지 않는다.
-    const openInk = () => ink || (ink = window.Ink.createInk(page, pixels, materials));
+    function openInk() {
+      if (ink) return ink;
+      ink = window.Ink.createInk(page, pixels, materials);
+      // 이미 채운 칸은 종이가 다 가려진 것으로 적어 둔다. 그래야 지우개로 조금 지워도 칠한 칸으로 남는다.
+      layers.forEach((stack, label) => { if (isBase(stack[0])) ink.clearCell(label, true); });
+      return ink;
+    }
 
     function warmUp() {
       if (preparations.length > 0) preparations.shift()();
@@ -570,5 +578,5 @@
     return { page, width, height, pixels, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { createPaintSession, suggestFills };
+  window.PaintEngine = { createPaintSession, suggestFills, countPaint };
 })();

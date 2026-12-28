@@ -89,12 +89,22 @@
     // 화면 이동 처리기는 처음 한 번만 만들므로, 최신 상태는 여기서 읽는다.
     const latestRef = React.useRef({});
     latestRef.current = { painting, gallery, own, screen, settings };
+    // 끝없는 도안에서 방금 뽑아, 아직 한 번도 칠하지 않은 도안
+    const untouchedRef = React.useRef(null);
+    if (art && art.id === untouchedRef.current && paint.fills.length > 0) untouchedRef.current = null;
     React.useEffect(() => {
       const leaveColoring = () => latestRef.current.painting.leave();
-      // 끝없는 도안을 펴 보기만 하고 나오면 내 도안에 남기지 않는다. 화면이 다 바뀐 뒤에 거둔다.
+      // 방금 뽑은 끝없는 도안을 펴 보기만 하고 나오면 내 도안에 남기지 않는다. 화면이 다 바뀐 뒤에 거두고, 그 전에 다시 열면 그만둔다.
+      let dropping = 0;
       const dropBlank = (next) => {
-        const { screen: from, own: { remove }, painting: { art, paint } } = latestRef.current;
-        if (from === "color" && next !== "done" && art && art.isEndless && paint.fills.length === 0) window.setTimeout(() => remove(art.id).catch(() => {}), 1000);
+        window.clearTimeout(dropping);
+        const id = untouchedRef.current;
+        if (!id || ["color", "done"].includes(next)) return;
+        dropping = window.setTimeout(() => {
+          if (untouchedRef.current !== id || latestRef.current.screen === "color") return;
+          untouchedRef.current = null;
+          latestRef.current.own.remove(id).catch(() => {});
+        }, 1000);
       };
       const canShow = {
         view: () => latestRef.current.gallery.hasViewed(),
@@ -161,7 +171,7 @@
       scrollHomeToTop();
     };
     const finish = () => {
-      if (paint.fills.length === 0) flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
+      if (window.PaintEngine.countPaint(paint.fills) === 0) flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
       else go("done");
     };
 
@@ -178,8 +188,15 @@
     };
     const saveOwnArt = async (made) => {
       const { id, isEndless } = await own.add(made);
+      // 저장하는 사이 다른 화면으로 갔으면 끌고 오지 않는다.
+      if (latestRef.current.screen !== "make") {
+        if (isEndless) own.remove(id).catch(() => {});
+        else flash("내 도안에 저장했어요");
+        return;
+      }
       painting.open(id);
       if (isEndless) {
+        untouchedRef.current = id;
         go("color");
         return;
       }
@@ -244,6 +261,8 @@
       recolor: { title: "칠하던 그림이 있어요", message: "완성작에서 다시 시작하면 이 도안에 지금 칠하던 내용은 사라져요.", confirmLabel: "완성작에서", cancelLabel: "취소", onConfirm: recolor }
     };
 
+    // 열어 둔 도안이 다른 탭에서 지워졌으면 첫 화면을 보여 준다.
+    const shown = ["color", "done"].includes(screen) && !art ? ROOT_SCREEN : screen;
     const screens = {
       home: () => e(HomeScreen, {
         todayArt,
@@ -333,7 +352,7 @@
     const renderDialog = ({ kind }) => dialogs[kind] ? dialogs[kind]() : e(ConfirmDialog, { key: kind, danger: true, ...confirmations[kind], onCancel: closeDialog });
 
     return e("div", { ref: appRef, className: "app app--" + screen },
-      screens[screen](),
+      screens[shown](),
       e("input", { ref: own.inputRef, type: "file", accept: "image/*", hidden: true, onChange: own.takeFile }),
       toast && e("div", { className: "toast toast--" + screen, role: "status" }, toast),
       NAV_ITEMS.some(({ id }) => id === screen) && e(Nav, { active: screen, onGo: go }),
