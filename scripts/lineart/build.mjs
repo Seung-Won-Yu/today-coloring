@@ -39,7 +39,9 @@ export function render({ draw }) {
 }
 
 export function renderList() {
-  const list = (items) => items.map(({ draw, from, piece, light, view, engrave, ...item }) => "  " + JSON.stringify(item)).join(",\n");
+  // 유리 조각판은 원래 도안과 구도가 같다. 벽에 나란히 걸리지 않도록 짝(twin)을 적어 둔다.
+  const onWall = new Set([...SCENES, ...ITEMS].map(({ id }) => id));
+  const list = (items) => items.map(({ draw, from, piece, light, view, engrave, ...item }) => "  " + JSON.stringify(onWall.has(from) ? { ...item, twin: from } : item)).join(",\n");
   const retired = ITEMS.filter((item) => item.file).map((item) => ({ ...item, id: item.file, version: "1", file: "old/" + item.file }));
   const hang = ({ id, order }) => order.map((number) => `${id}-${String(number).padStart(2, "0")}`);
   const books = BOOKS.map(({ order, ...book }) => "  " + JSON.stringify({ ...book, arts: hang({ id: book.id, order }) }));

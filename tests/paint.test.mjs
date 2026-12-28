@@ -194,6 +194,48 @@ test('선 그림 한 장에서 칸을 읽고, 눈에 안 띄는 틈은 잉크로
   assert.deepEqual(colorAt(session, 75, 40), [255, 255, 255]);
 });
 
+// 200x120 흰 종이에 shapes 가 참인 자리만 먹으로 그린 도안
+function readDrawing(isInk) {
+  const [width, height] = [200, 120];
+  const rgba = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (isInk(x, y)) rgba.fill(0, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  return PaintPage.createPaintPage(PaintPage.readLineArt(rgba, width, height));
+}
+
+test('칸이 되기에 작은 틈은 까맣게 메우지 않고 더 넓게 닿은 칸을 따라 칠해진다', () => {
+  // 왼쪽 칸(넓음)과 오른쪽 칸을 나누는 선이 갈라졌다 합쳐지며 가운데에 10x12 틈을 품는다.
+  const inGap = (x, y) => x >= 125 && x < 135 && y >= 54 && y < 66;
+  const page = readDrawing((x, y) => x >= 128 && x < 132 && !inGap(x, y) || x >= 122 && x < 138 && y >= 51 && y < 69 && !inGap(x, y));
+  assert.equal(page.cells.length, 2);
+  const session = PaintEngine.createPaintSession(page);
+  assert.equal(session.labelAt(130, 60), session.labelAt(20, 60));
+  session.applyFills([fill(20, 60, RED), fill(180, 60, BLUE)]);
+  assert.deepEqual(colorAt(session, 130, 60), [0xE0, 0x58, 0x4F]);
+  // 윤곽선을 지우면 틈 둘레에 선 토막이 남지 않는다.
+  const bare = PaintPage.removeLines(page);
+  assert.ok(bare.lineAlpha.every((alpha) => alpha === 0));
+  assert.ok(page.labels.every((label, pos) => !label || bare.labels[pos] === label));
+});
+
+test('한 칸 안에 든 작은 무늬는 그 칸을 따르고, 윤곽선을 지워도 모양이 남는다', () => {
+  const page = readDrawing((x, y) => x >= 90 && x < 112 && y >= 50 && y < 66 && !(x >= 94 && x < 108 && y >= 54 && y < 62));
+  assert.equal(page.cells.length, 1);
+  assert.equal(page.labels[58 * page.width + 100], page.cells[0].label);
+  assert.equal(PaintPage.removeLines(page).lineAlpha[52 * page.width + 100], 255);
+});
+
+test('눈동자 속 반짝임은 흰 종이로 남는다', () => {
+  const page = readDrawing((x, y) => Math.hypot(x - 100, y - 60) < 26 && Math.hypot(x - 108, y - 52) >= 5);
+  const session = PaintEngine.createPaintSession(page);
+  session.applyFills([fill(20, 60, RED)]);
+  assert.deepEqual(colorAt(session, 108, 52), [255, 255, 255]);
+  assert.deepEqual(colorAt(session, 92, 68), [0, 0, 0]);
+  assert.equal(session.getProgress().left, 0);
+  const bare = PaintEngine.createPaintSession(PaintPage.removeLines(page));
+  bare.applyFills([fill(20, 60, RED)]);
+  assert.deepEqual(colorAt(bare, 108, 52), [255, 255, 255]);
+});
+
 test('견본 칠하기는 빈칸을 남기지 않는다', () => {
   const page = createPage();
   for (const isRadial of [true, false]) {

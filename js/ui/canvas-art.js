@@ -5,7 +5,7 @@
   const WARM_UP_DELAY = 60;
   const WARM_UP_GAP = 20;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
-  const COVERS_VERSION = "5";
+  const COVERS_VERSION = "6";
   // 고른 번호의 칸을 알려 주는 빗금. gap·width 는 그림 픽셀, line·ground 는 진하기(0~255)
   const HATCH = { gap: 16, width: 6, line: 62, ground: 20 };
 

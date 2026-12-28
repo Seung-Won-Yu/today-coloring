@@ -99,6 +99,8 @@ function createLineArtwork(item) {
     isLineArt: true,
     // 완성한 뒤 노을과 밤의 빛을 입힐 수 있는 장면 (relight.js)
     hasLights: Boolean(item.lights),
+    // 구도가 같은 다른 도안. 벽에 떨어뜨려 건다 (home.js)
+    twin: item.twin,
     src: src,
     thumbSrc: src
   };

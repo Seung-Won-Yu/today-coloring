@@ -157,6 +157,19 @@ test("첫 화면 앞쪽에 거는 도안이 모두 있다", () => {
   assert.ok(SCENES.every(({ id }) => wall.includes(id)));
 });
 
+test("첫 화면에 모든 도안이 한 번씩 걸리고, 구도가 같은 짝은 떨어져 걸린다", () => {
+  const view = { React: {}, UIComponents: {}, ArtworkView: {}, Replay: {}, OwnArt: { CATEGORY: "내 도안" } };
+  const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js", "js/screens/home.js"], { ...view, Date });
+  const twins = app.WALL_ARTWORKS.filter((art) => app.WALL_ARTWORKS.some(({ id }) => id === art.twin));
+  assert.ok(twins.length > 10);
+  for (let day = 0; day < 60; day++) {
+    const wall = plain(app.Wall.mixArtworks(new Date(Date.UTC(2026, 0, 1 + day)), [app.Wall.SCENES[day % app.Wall.SCENES.length]]).map(({ id }) => id));
+    assert.equal(wall.length, app.WALL_ARTWORKS.length);
+    assert.equal(new Set(wall).size, wall.length);
+    twins.forEach(({ id, twin }) => assert.ok(Math.abs(wall.indexOf(id) - wall.indexOf(twin)) > 12, `${day}일째 ${id} ${twin}`));
+  }
+});
+
 test("벽에서 내린 도안도 칠하던 사람에게는 열린다", () => {
   const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
   const shelved = plain(app.SHELVED_ARTWORKS);

@@ -34,6 +34,10 @@
   const GLASS = "스테인드글라스";
   const GLASS_SPOTS = [2, 9];
 
+  // 구도가 같은 짝(유리 조각판과 원래 도안)은 이만큼 떨어뜨려 건다.
+  const TWINS_APART = 24;
+  const isTwin = (a, b) => a.twin === b.id || b.twin === a.id;
+
   // 분류를 번갈아 걸어 비슷한 그림이 나란히 놓이지 않게 한다. 날마다 앞에 오는 그림이 달라진다.
   function mixArtworks(date, front) {
     const day = Math.floor(date.getTime() / DAY);
@@ -47,10 +51,15 @@
     const glass = turn(rest.filter((art) => art.category === GLASS), 5);
     const others = weave(window.CATEGORIES.slice(1).filter((category) => category !== GLASS).map((category) => turn(rest.filter((art) => art.category === category), 3)));
     const wall = [...front];
+    const isApart = (art) => !wall.slice(-TWINS_APART).some((other) => isTwin(art, other));
+    const take = (lists) => {
+      const list = lists.find((arts) => arts.some(isApart)) || lists.find((arts) => arts.length > 0);
+      return list.splice(Math.max(0, list.findIndex(isApart)), 1)[0];
+    };
     while (scenes.length + glass.length + others.length > 0) {
       const at = wall.length % BIG_EVERY;
       const lists = SCENE_SPOTS.includes(at) ? [scenes, others, glass] : GLASS_SPOTS.includes(at) ? [glass, others, scenes] : [others, scenes, glass];
-      wall.push(lists.find((list) => list.length > 0).shift());
+      wall.push(take(lists));
     }
     return wall;
   }
@@ -137,5 +146,5 @@
   }
 
   window.HomeScreen = HomeScreen;
-  window.Wall = { Tile, TILE_SIZES, BIG_EVERY, SCENES };
+  window.Wall = { Tile, TILE_SIZES, BIG_EVERY, SCENES, mixArtworks };
 })();

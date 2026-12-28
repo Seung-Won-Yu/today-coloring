@@ -161,10 +161,11 @@
       open[pos] = luminance > WALL_LUMINANCE ? 1 : 0;
     }
     const { labels, count } = labelAreas(open, width, height);
-    // 선이 만나는 곳의 눈에 안 띄는 틈은 칠할 칸이 아니라 잉크로 본다.
     const sizes = new Uint32Array(count + 1);
     for (let pos = 0; pos < total; pos++) if (lineAlpha[pos] <= WHITE_LINE_ALPHA) sizes[labels[pos]]++;
-    const isCell = (pos) => labels[pos] && sizes[labels[pos]] >= MIN_CELL_PIXELS;
+    const { owners, between, shines } = findOwners(labels, sizes, width, height);
+    const isKept = Uint8Array.from(owners, (owner, label) => owner || shines.has(label) ? 1 : 0);
+    const isCell = (pos) => labels[pos] && isKept[labels[pos]];
     for (let pos = 0; pos < total; pos++) {
       if (!labels[pos] || isCell(pos)) continue;
       // 틈의 흐린 테두리까지 함께 메운다. 이웃한 칸은 건드리지 않는다.
@@ -179,11 +180,116 @@
         }
       }
     }
-    for (let pos = 0; pos < total; pos++) if (!isCell(pos)) labels[pos] = 0;
-    return { width, height, base: rgba, lineAlpha, labels };
+    for (let pos = 0; pos < total; pos++) labels[pos] = owners[labels[pos]];
+    return { width, height, base: rgba, lineAlpha, labels, between, shines: [...shines.values()].flat() };
   }
 
-  function createPaintPage({ width, height, base, lineAlpha, labels }) {
+  // 도안의 선이 만나는 곳에는 칸이 되기에 너무 작은 틈이 많다. 까맣게 메우면 그림이 뭉쳐 보이므로 이웃한 칸의 색이 이어지게 한다.
+  // 작은 틈이 어느 칸을 따라 칠해질지 정한다.
+  //   owners   번호 → 따라갈 칸의 번호 (칸은 제 번호, 0 = 잉크로 메움)
+  //   shines   눈동자의 반짝임. 흰 종이로 남긴다. 틈의 번호 → 픽셀들
+  //   between  여러 칸 사이에 낀 틈. 틈의 번호 → { owner, pixels }. 한 칸 안에 든 창살이나 점무늬는 넣지 않는다.
+  //   GAP.least, GAP.peel  이보다 작은 점이나, 이만큼 벗겨 내면 남는 것이 없는 가는 틈은 눈에 안 띄므로 잉크로 메운다.
+  //   GAP.past   가장 가까운 칸에 닿은 뒤 이만큼 더 나가며 둘레의 칸을 찾는다.
+  //   GAP.inside 한 칸이 둘레의 이만큼을 차지하면 그 칸 안에 든 것으로 본다.
+  //   GAP.share  가장 많이 맞닿은 칸의 이만큼 넘게 닿은 칸들 가운데, 많이 닿고 넓은 칸을 따른다. 틈은 대개 뒤의 바탕이 비치는 자리다.
+  const GAP = { least: 12, peel: 1, past: 3, inside: 0.85, share: 0.45 };
+  const SHINE = { oval: 1.35, area: [22, 130], full: [0.66, 0.92], even: 0.6, ink: 11, sides: 7 };
+  function findOwners(labels, sizes, width, height) {
+    const owners = Uint16Array.from(sizes, (size, label) => label && size >= MIN_CELL_PIXELS ? label : 0);
+    const total = labels.length;
+    const gaps = new Map();
+    for (let pos = 0; pos < total; pos++) {
+      const label = labels[pos];
+      if (!label || owners[label]) continue;
+      if (!gaps.has(label)) gaps.set(label, []);
+      gaps.get(label).push(pos);
+    }
+    const around = (pos, visit) => {
+      const x = pos % width;
+      if (x > 0) visit(pos - 1);
+      if (x < width - 1) visit(pos + 1);
+      if (pos >= width) visit(pos - width);
+      if (pos < total - width) visit(pos + width);
+    };
+    // 동그랗고, 둘레의 몇 방향으로는 선보다 두꺼운 먹(눈동자)에 닿아 있는 틈
+    const isShine = (pixels) => {
+      if (pixels.length < SHINE.area[0] || pixels.length > SHINE.area[1]) return false;
+      const xs = pixels.map((pos) => pos % width);
+      const ys = pixels.map((pos) => pos / width | 0);
+      const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      const [w, h] = [right - left + 1, bottom - top + 1];
+      if (Math.max(w, h) > Math.min(w, h) * SHINE.oval || pixels.length < w * h * SHINE.full[0] || pixels.length > w * h * SHINE.full[1]) return false;
+      // 반 바퀴 돌려도 겹쳐야 동그라미다.
+      const has = new Set(pixels);
+      if (pixels.filter((pos, at) => has.has((top + bottom - ys[at]) * width + left + right - xs[at])).length < pixels.length * SHINE.even) return false;
+      let count = 0;
+      for (let turn = 0; turn < 24; turn++) {
+        const [dx, dy] = [Math.cos(turn * Math.PI / 12), Math.sin(turn * Math.PI / 12)];
+        let isInk = true;
+        for (let far = 2; far <= SHINE.ink && isInk; far++) {
+          const x = Math.round((left + right) / 2 + dx * (w / 2 + far));
+          const y = Math.round((top + bottom) / 2 + dy * (h / 2 + far));
+          isInk = x >= 0 && y >= 0 && x < width && y < height && !labels[y * width + x];
+        }
+        if (isInk) count++;
+      }
+      return count >= SHINE.sides;
+    };
+    const isWide = (pixels) => {
+      let left = new Set(pixels);
+      for (let step = 0; step < GAP.peel && left.size > 0; step++) {
+        const inside = [...left].filter((pos) => {
+          let isIn = true;
+          around(pos, (near) => { if (!left.has(near)) isIn = false; });
+          return isIn;
+        });
+        left = new Set(inside);
+      }
+      return left.size > 0;
+    };
+    const between = new Map();
+    const shines = new Map();
+    const chosen = new Map();
+    // 마지막으로 다녀간 틈의 번호
+    const seen = new Uint16Array(total);
+    gaps.forEach((pixels, label) => {
+      if (pixels.length < GAP.least || !isWide(pixels)) return;
+      if (isShine(pixels)) {
+        shines.set(label, pixels);
+        return;
+      }
+      const votes = new Map();
+      pixels.forEach((pos) => { seen[pos] = label; });
+      let front = pixels;
+      for (let step = 0, last = ADOPT_REACH; step < last && front.length > 0; step++) {
+        const next = [];
+        front.forEach((pos) => around(pos, (near) => {
+          if (seen[near] === label) return;
+          seen[near] = label;
+          const cell = owners[labels[near]];
+          if (cell) votes.set(cell, (votes.get(cell) || 0) + 1);
+          else next.push(near);
+        }));
+        if (votes.size > 0) last = Math.min(last, step + 1 + GAP.past);
+        front = next;
+      }
+      const most = Math.max(0, ...votes.values());
+      let best = 0;
+      votes.forEach((count, cell) => {
+        const pull = count * Math.sqrt(sizes[cell]);
+        if (count < most * GAP.share || pull <= best) return;
+        best = pull;
+        chosen.set(label, cell);
+      });
+      const all = [...votes.values()].reduce((sum, count) => sum + count, 0);
+      if (best > 0 && most < all * GAP.inside) between.set(label, { owner: chosen.get(label), pixels });
+    });
+    chosen.forEach((cell, label) => { owners[label] = cell; });
+    return { owners, between, shines };
+  }
+
+  function createPaintPage({ width, height, base, lineAlpha, labels, between, shines }) {
     const regions = [];
     for (let y = 0, pos = 0; y < height; y++) {
       for (let x = 0; x < width; x++, pos++) {
@@ -197,7 +303,7 @@
         if (y > region.maxY) region.maxY = y;
       }
     }
-    return { width, height, base, lineAlpha, labels, regions, cells: regions.filter((region) => region && region.size >= MIN_CELL_PIXELS) };
+    return { width, height, base, lineAlpha, labels, between, shines, regions, cells: regions.filter((region) => region && region.size >= MIN_CELL_PIXELS) };
   }
 
   // 칸과 칸 사이의 윤곽선을 지우고 두 칸을 맞붙인다. 한 칸 안에 그은 선(수염, 잎맥)과 까맣게 칠한 자리(눈동자)는 남긴다.
@@ -256,8 +362,10 @@
     return { kept: isEmpty ? null : measureOpenness(isFar, width, height), gaps };
   }
 
-  function removeLines({ width, height, base, lineAlpha, labels, regions }) {
+  function removeLines({ width, height, base, lineAlpha, labels, regions, between = new Map(), shines = [] }) {
+    // 칸 사이에 낀 틈은 다른 칸처럼 보아 둘레의 선을 지우고, 다 지운 뒤에 따라갈 칸으로 되돌린다.
     const joined = Uint16Array.from(labels);
+    between.forEach(({ pixels }, label) => pixels.forEach((pos) => { joined[pos] = label; }));
     const next = { base: Uint8ClampedArray.from(base), lineAlpha: Uint8Array.from(lineAlpha) };
     const isNear = (pos, to) => to >= 0 && to < joined.length && Math.abs(to % width - pos % width) <= 1;
     const steps = [1, -1, width, -width];
@@ -294,10 +402,12 @@
       next.lineAlpha[pos] = 0;
       next.base.fill(255, pos * 4, pos * 4 + 3);
     };
+    const isApart = Uint8Array.from(joined, (label, pos) => label && lineAlpha[pos] && isBetween(pos) ? 1 : 0);
+    for (let pos = 0; pos < joined.length; pos++) if (between.has(joined[pos])) joined[pos] = between.get(joined[pos]).owner;
     const { kept, gaps } = findBlots({ width, height, lineAlpha, regions }, joined);
     gaps.forEach((pos) => { if (joined[pos]) erase(pos); });
     for (let pos = 0; pos < joined.length; pos++) {
-      if (!next.lineAlpha[pos] || !joined[pos] || !isBetween(pos)) continue;
+      if (!next.lineAlpha[pos] || !isApart[pos]) continue;
       const ink = kept ? Math.min(lineAlpha[pos], Math.max(0, Math.min(1, BLOT.depth + 1 - kept[pos])) * 255 | 0) : 0;
       if (ink === 0) erase(pos);
       else if (ink < lineAlpha[pos]) {
@@ -325,6 +435,7 @@
     }
     // 남긴 선에 닿지 않은 흐린 테두리도 함께 지운다.
     for (let pos = 0; pos < joined.length; pos++) if (next.lineAlpha[pos] && !isLeft[pos] && joined[pos] && !steps.some((step) => isNear(pos, pos + step) && isLeft[pos + step])) erase(pos);
+    shines.forEach((pos) => { joined[pos] = 0; });
     return { ...createPaintPage({ width, height, ...next, labels: joined }), anchors: labels };
   }
 
