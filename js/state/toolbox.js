@@ -1,0 +1,80 @@
+// 고른 도구, 재료, 굵기, 색. 설정에 함께 저장해 다음에 열어도 쓰던 그대로다.
+(function() {
+  const TOOLS = [
+    { id: "fill", name: "채우기", icon: "bucket", key: "g" },
+    { id: "brush", name: "붓", icon: "brush", key: "b" },
+    { id: "gradient", name: "그러데이션", icon: "gradient", key: "d" },
+    { id: "blend", name: "블렌딩", icon: "blend", key: "s" },
+    { id: "erase", name: "지우개", icon: "eraser", key: "e" },
+    { id: "pick", name: "스포이트", icon: "dropper", key: "i" }
+  ];
+  const MEDIA = [
+    { id: "pencil", name: "색연필" },
+    { id: "crayon", name: "크레용" },
+    { id: "marker", name: "마카" },
+    { id: "water", name: "수채" },
+    { id: "air", name: "에어브러시" },
+    { id: "metal", name: "금속" },
+    { id: "glitter", name: "반짝이" }
+  ];
+  const SIZE_STEP = 1.16;
+  const FIRST_COLOR_INDEX = 2;
+  const RECENT_LIMIT = 12;
+
+  // 도안에서 고를 수 있는 조합. 사진으로 만든 내 도안이면 그 사진에서 뽑은 색이 맨 앞에 온다. 도안에 어울리는 조합이 그다음이다.
+  function listSets(art) {
+    const own = window.COLOR_SETS.filter((set) => set.id === art.set);
+    return [...(art.ownSet ? [art.ownSet] : []), ...own, ...window.COLOR_SETS.filter((set) => set.id !== art.set)];
+  }
+
+  // 이어 칠하면 마지막에 쓰던 색에서, 처음이면 도안에 어울리는 조합에서 시작한다.
+  function chooseFirstColor(art, fills) {
+    const last = [...fills].reverse().find((fill) => fill.m !== "erase" && fill.m !== "blend");
+    return last ? last.color : listSets(art)[0].colors[FIRST_COLOR_INDEX].c;
+  }
+
+  // settings  { tool, medium, sizes, opacity, second, recent, symmetric, free, round }
+  function useToolbox({ art, fills, settings, onSettings }) {
+    const [color, setColor] = React.useState(() => chooseFirstColor(art, fills));
+    // 스포이트는 한 번 쓰면 쓰던 도구로 돌아가므로 저장하지 않는다.
+    const [isPicking, setIsPicking] = React.useState(false);
+    const { tool, medium, sizes, second } = settings;
+    // 굵기를 재는 이름. 붓이면 재료마다 따로 기억한다.
+    const tip = tool === "brush" ? medium : tool;
+    const setSize = (size) => {
+      const [low, high] = window.AppStorage.SIZE_RANGE;
+      onSettings({ sizes: { ...sizes, [tip]: Math.max(low, Math.min(high, Math.round(size))) } });
+    };
+    return {
+      ...settings,
+      tool: isPicking ? "pick" : tool,
+      color,
+      size: sizes[tip] || 0,
+      hasSize: !isPicking && ["brush", "blend", "erase"].includes(tool),
+      pickTool(next) {
+        setIsPicking(next === "pick");
+        if (next !== "pick" && next !== tool) onSettings({ tool: next });
+      },
+      pickMedium: (next) => onSettings(tool === "erase" || tool === "blend" ? { medium: next, tool: "brush" } : { medium: next }),
+      pickColor(next) {
+        setIsPicking(false);
+        setColor(next);
+        // 지우개나 블렌딩을 쥔 채 색을 고르면 칠하려는 것이다.
+        if (tool === "erase" || tool === "blend") onSettings({ tool: "brush" });
+      },
+      // 칠한 색만 최근 색에 남긴다.
+      rememberColor(used) {
+        if (settings.recent[0] !== used) onSettings({ recent: [used, ...settings.recent.filter((item) => item !== used)].slice(0, RECENT_LIMIT) });
+      },
+      swapColors() {
+        setColor(second);
+        onSettings({ second: color });
+      },
+      setSize,
+      changeSize: (direction) => setSize(direction > 0 ? Math.max(sizes[tip] + 1, sizes[tip] * SIZE_STEP) : Math.min(sizes[tip] - 1, sizes[tip] / SIZE_STEP)),
+      set: onSettings
+    };
+  }
+
+  window.Toolbox = { TOOLS, MEDIA, listSets, useToolbox };
+})();

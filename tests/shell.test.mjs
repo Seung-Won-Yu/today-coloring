@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { render, renderList } from "../scripts/lineart/build.mjs";
 import { listChars } from "../scripts/font-chars.mjs";
+import { GLASS } from "../scripts/lineart/glass.mjs";
 import { ITEMS } from "../scripts/lineart/items.mjs";
 import { listShellFiles, stamp } from "../scripts/stamp.mjs";
 import { loadScripts, plain } from "./helpers.mjs";
@@ -94,21 +95,24 @@ test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합�
   });
 });
 
-test("벽 색마다 그 위의 흰 글자가 또렷하다 (명도 대비 7 이상)", () => {
-  const app = loadScripts(["js/data/palette.js", "js/data/lineart.js", "js/data/artworks.js"]);
-  const luminance = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+test("글자가 어느 바탕에서도 또렷하다 (명도 대비 4.5 이상)", () => {
+  const css = read("css/foundation/base.css");
+  const luminance = (name) => [1, 3, 5].map((at) => parseInt(css.match(new RegExp(`--${name}:(#[0-9A-F]{6});`))[1].slice(at, at + 2), 16) / 255)
     .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
     .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
-  const walls = plain([...app.COLOR_SETS, ...app.ART_BOOKS]).map(({ id, wall }) => ({ id, wall }));
-  assert.deepEqual(walls.filter(({ wall }) => !/^#[0-9A-F]{6}$/.test(wall) || 1.05 / (luminance(wall) + 0.05) < 7), []);
+  const contrast = (text, ground) => (Math.max(luminance(text), luminance(ground)) + 0.05) / (Math.min(luminance(text), luminance(ground)) + 0.05);
+  const pairs = [...["ink", "ink-2", "danger"].flatMap((text) => ["wall", "desk", "panel", "sheet", "key"].map((ground) => [text, ground])), ["key-on-ink", "key-on"], ["key-on-ink", "accent-press"]];
+  assert.deepEqual(pairs.filter((pair) => contrast(...pair) < 4.5), []);
 });
 
-const readGuides = () => Object.fromEntries(ITEMS.map(({ id }) => [id, JSON.parse(read(`assets/guides/${id}.json`))]));
+// 코드로 그린 도안과, 그 윤곽을 유리 조각으로 가른 도안
+const LINE_ITEMS = [...ITEMS, ...GLASS];
+const readGuides = () => Object.fromEntries(LINE_ITEMS.map(({ id }) => [id, JSON.parse(read(`assets/guides/${id}.json`))]));
 
 test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다 (다르면 scripts/guides.html)", () => {
   const guides = readGuides();
   const { width, height } = plain(loadScripts(["js/data/artworks.js"]).LINE_ART_SIZE);
-  assert.deepEqual(readdirSync(new URL("../assets/guides", import.meta.url)).sort(), ITEMS.map((item) => item.id + ".json").sort());
+  assert.deepEqual(readdirSync(new URL("../assets/guides", import.meta.url)).sort(), LINE_ITEMS.map((item) => item.id + ".json").sort());
   Object.entries(guides).forEach(([id, colors]) => {
     assert.ok(colors.length >= 4 && colors.length <= 16, id);
     assert.equal(new Set(colors.map(([color]) => color)).size, colors.length, id);
@@ -123,7 +127,7 @@ test("선 도안의 난이도가 칸 수와 맞는다 (60칸까지 쉬움, 200�
   const guides = readGuides();
   const countCells = (id) => guides[id].reduce((sum, [, , points]) => sum + points.length / 4, 0);
   const levelOf = (cells) => cells <= 60 ? "easy" : cells <= 200 ? "normal" : "hard";
-  assert.deepEqual(ITEMS.filter((item) => item.difficulty !== levelOf(countCells(item.id))).map((item) => `${item.title} ${countCells(item.id)}칸`), []);
+  assert.deepEqual(LINE_ITEMS.filter((item) => item.difficulty !== levelOf(countCells(item.id))).map((item) => `${item.title} ${countCells(item.id)}칸`), []);
 });
 
 test("화면에 나오는 글자가 글꼴에 모두 들어 있다 (빠졌으면 scripts/font.py)", () => {
@@ -132,15 +136,18 @@ test("화면에 나오는 글자가 글꼴에 모두 들어 있다 (빠졌으면
 });
 
 test("선 도안마다 목록에 거는 표지가 있다 (없으면 scripts/guides.html)", () => {
-  assert.deepEqual(ITEMS.filter((item) => !exists(`assets/images/covers/${item.id}.webp`)).map((item) => item.id), []);
+  assert.deepEqual(LINE_ITEMS.filter((item) => !exists(`assets/images/covers/${item.id}.webp`)).map((item) => item.id), []);
 });
 
-test("첫 화면에 거는 도안이 모두 있고, 사진 견본도 있다", () => {
+test("유리 도안은 모두 다른 도안의 윤곽에서 왔고, 그 윤곽이 되는 도안이 있다", () => {
+  assert.deepEqual(GLASS.filter(({ from }) => !ITEMS.some((item) => item.id === from)).map(({ title }) => title), []);
+  assert.equal(new Set(GLASS.map(({ from }) => from)).size, GLASS.length);
+});
+
+test("첫 화면 앞쪽에 거는 도안이 모두 있다", () => {
   const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
   const books = plain(app.ART_BOOKS);
   assert.ok(books.length > 0);
   assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !app.findArtwork(id)), []);
   assert.deepEqual(plain(app.QUICK_ARTS).filter((id) => app.findArtwork(id)?.difficulty !== "easy"), []);
-  const readList = (name) => JSON.parse(read("js/screens/home.js").match(new RegExp(name + " = (\\[[^\\]]+\\])"))[1]);
-  assert.deepEqual(readList("MAKER_SAMPLES").filter((id) => !exists(`assets/images/covers/${id}.webp`)), []);
 });

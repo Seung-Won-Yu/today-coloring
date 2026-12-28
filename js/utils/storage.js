@@ -12,10 +12,12 @@
   const SETTINGS_KEY = "sori_settings_v1";
   const SINGLE_RECENT_KEY = "sori_single_recent_v1";
   const THUMB_PREFIX = "sori_thumb_v1_";
-  const FONT_SCALE_OPTIONS = [1, 1.12, 1.24];
-  const THEME_OPTIONS = ["따뜻", "차분", "고대비"];
-  const MEDIUM_OPTIONS = ["pencil", "marker", "water"];
-  const DEFAULT_SETTINGS = { fontScale: 1, theme: "따뜻", paintFeedback: true, sound: true, medium: "pencil", simple: false, guided: null };
+  const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "air", "metal", "glitter"];
+  const TOOL_OPTIONS = ["fill", "brush", "gradient", "blend", "erase"];
+  // 처음 쓰는 사람의 붓 굵기 (그림 픽셀)
+  const DEFAULT_SIZES = { pencil: 22, crayon: 26, marker: 22, water: 34, air: 60, metal: 12, glitter: 26, blend: 44, erase: 30 };
+  const SIZE_RANGE = [2, 160];
+  const RECENT_COLORS = 12;
 
   function readJson(key, fallback) {
     try {
@@ -79,11 +81,21 @@
     return "#" + hex.toUpperCase();
   }
 
+  const isBetween = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+
+  // 붓질(s)과 그러데이션(to)에만 있는 값이 말이 되는지. 칸을 채운 옛 기록에는 없는 값들이다 (paint.js).
+  function isDrawable(fill) {
+    if (fill.r !== undefined && !window.Symmetry.isSpin(fill.r)) return false;
+    if (fill.s !== undefined) return window.Stroke.isStroke(fill.s) && Number.isFinite(fill.w) && fill.w > 0 && fill.w <= 400;
+    if (fill.to !== undefined) return Boolean(normalizeColor(fill.to)) && Array.isArray(fill.g) && fill.g.length === 4 && fill.g.every(Number.isFinite);
+    return true;
+  }
+
   function normalizeFills(fills) {
     if (!Array.isArray(fills)) return [];
     return fills.reduce((list, fill) => {
       const color = fill && Number.isInteger(fill.x) && fill.x >= 0 && Number.isInteger(fill.y) && fill.y >= 0 ? normalizeColor(fill.color) : null;
-      if (color) list.push(fill.color === color ? fill : { ...fill, color });
+      if (color && isDrawable(fill)) list.push(fill.color === color ? fill : { ...fill, color });
       return list;
     }, []);
   }
@@ -172,7 +184,7 @@
 
   function getFillsSignature(fills) {
     let hash = 2166136261;
-    const text = fills.map((fill) => fill.x + "," + fill.y + "," + fill.color).join(";");
+    const text = fills.map((fill) => fill.x + "," + fill.y + "," + fill.color + (fill.s || fill.to || "")).join(";");
     for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
     return fills.length + "-" + (hash >>> 0).toString(36);
   }
@@ -286,22 +298,31 @@
 
   // ── 설정 ──
 
+  // 예전 버전의 글씨 크기, 색감, 쉬운 색칠 값은 읽지 않고 지나간다.
   function createSettings(settings) {
-    const source = settings || {};
+    const source = isRecord(settings) ? settings : {};
+    const pick = (options, value, fallback) => options.includes(value) ? value : fallback;
+    const sizes = isRecord(source.sizes) ? source.sizes : {};
     return {
-      fontScale: FONT_SCALE_OPTIONS.find((option) => Math.abs(option - Number(source.fontScale)) < 0.001) || DEFAULT_SETTINGS.fontScale,
-      theme: THEME_OPTIONS.includes(source.theme) ? source.theme : DEFAULT_SETTINGS.theme,
       paintFeedback: source.paintFeedback !== false,
       sound: source.sound !== false,
-      medium: MEDIUM_OPTIONS.includes(source.medium) ? source.medium : DEFAULT_SETTINGS.medium,
-      simple: source.simple === true,
       // 번호 따라 칠할지. 아직 고르지 않았으면 null
-      guided: typeof source.guided === "boolean" ? source.guided : DEFAULT_SETTINGS.guided
+      guided: typeof source.guided === "boolean" ? source.guided : null,
+      tool: pick(TOOL_OPTIONS, source.tool, "fill"),
+      medium: pick(MEDIUM_OPTIONS, source.medium, "pencil"),
+      sizes: Object.keys(DEFAULT_SIZES).reduce((map, name) => ({ ...map, [name]: isBetween(sizes[name], ...SIZE_RANGE) ? sizes[name] : DEFAULT_SIZES[name] }), {}),
+      opacity: isBetween(source.opacity, 10, 100) ? source.opacity : 100,
+      // 두 번째 색. 그러데이션의 끝 색이고, 앞 색과 맞바꿔 쓴다.
+      second: normalizeColor(source.second) || "#FFF6EC",
+      recent: (Array.isArray(source.recent) ? source.recent : []).map(normalizeColor).filter(Boolean).slice(0, RECENT_COLORS),
+      symmetric: source.symmetric === true,
+      free: source.free === true,
+      round: source.round === true
     };
   }
 
   function loadSettings() {
-    return createSettings(readJson(SETTINGS_KEY, DEFAULT_SETTINGS));
+    return createSettings(readJson(SETTINGS_KEY, {}));
   }
 
   function saveSettings(settings) {
@@ -321,6 +342,7 @@
     removeGalleryItem,
     clearGallery,
     forgetArtwork,
+    SIZE_RANGE,
     createSettings,
     loadSettings,
     saveSettings

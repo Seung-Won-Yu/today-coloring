@@ -6,7 +6,7 @@ const PROGRESS = 'sori_progress_v1';
 const GALLERY = 'sori_gallery_v1';
 const SNAPSHOT = 'data:image/webp;base64,' + 'A'.repeat(4000);
 const makeFills = (count, color = '#E0584F') => Array.from({ length: count }, (_, i) => ({ x: 100 + i, y: 200 + i, color, v: 2 }));
-const open = (localStorage, files = ['js/data/lineart.js', 'js/data/artworks.js']) => loadScripts([...files, 'js/utils/storage.js'], { localStorage }).AppStorage;
+const open = (localStorage, files = ['js/data/lineart.js', 'js/data/artworks.js']) => loadScripts([...files, 'js/utils/stroke.js', 'js/utils/symmetry.js', 'js/utils/storage.js'], { localStorage }).AppStorage;
 
 // 고치기 전 버전이 실제로 저장하던 모양
 const legacyEntry = (count) => {
@@ -163,9 +163,12 @@ test('미리보기는 칠한 내용이 같을 때만 쓴다', () => {
   assert.equal(app.loadThumb('vertical-02', makeFills(4)), null);
 });
 
-test('설정값은 허용된 값으로 맞춘다', () => {
-  const app = open(createStorage({ sori_settings_v1: JSON.stringify({ fontScale: 1.24, theme: '없는 색', paintFeedback: false }) }));
-  assert.deepEqual(plain(app.loadSettings()), { fontScale: 1.24, theme: '따뜻', paintFeedback: false, sound: true, medium: 'pencil', simple: false, guided: null });
+test('예전 버전이 저장한 설정도 오류 없이 열리고, 없어진 값은 버린다', () => {
+  const app = open(createStorage({ sori_settings_v1: JSON.stringify({ fontScale: 1.24, theme: '고대비', simple: true, paintFeedback: false, medium: 'water', guided: true }) }));
+  const settings = plain(app.loadSettings());
+  assert.deepEqual(['fontScale', 'theme', 'simple'].filter((key) => key in settings), []);
+  assert.deepEqual([settings.paintFeedback, settings.sound, settings.medium, settings.guided, settings.tool], [false, true, 'water', true, 'fill']);
+  ['[]', '3', 'null', '깨진 글'].forEach((text) => assert.equal(open(createStorage({ sori_settings_v1: text })).loadSettings().medium, 'pencil'));
 });
 
 test('칠한 재료가 저장했다 열어도 남고, 재료가 없는 옛 기록에는 생기지 않는다', () => {
@@ -175,10 +178,32 @@ test('칠한 재료가 저장했다 열어도 남고, 재료가 없는 옛 기�
   assert.deepEqual(plain(open(storage).loadProgress()['vertical-02'].fills), fills);
 });
 
-test('새 설정은 저장한 값 그대로 열리고, 모르는 재료는 색연필로 맞춘다', () => {
+test('도구와 색은 고른 대로 다시 열리고, 말이 안 되는 값은 처음 값으로 맞춘다', () => {
   const load = (value) => plain(open(createStorage({ sori_settings_v1: JSON.stringify(value) })).loadSettings());
-  assert.deepEqual(load({ sound: false, medium: 'water', simple: true }), { fontScale: 1, theme: '따뜻', paintFeedback: true, sound: false, medium: 'water', simple: true, guided: null });
-  assert.equal(load({ guided: true }).guided, true);
-  assert.equal(load({ guided: 'yes' }).guided, null);
-  assert.equal(load({ medium: 'oil' }).medium, 'pencil');
+  const chosen = { tool: 'brush', medium: 'metal', opacity: 40, second: '#112233', recent: ['#AABBCC'], symmetric: true, free: true, round: true };
+  const saved = load({ ...chosen, sizes: { metal: 7, pencil: 9000 } });
+  Object.keys(chosen).forEach((key) => assert.deepEqual(saved[key], chosen[key], key));
+  assert.deepEqual([saved.sizes.metal, saved.sizes.pencil], [7, 22]);
+  const wrong = load({ tool: 'saw', medium: 'oil', opacity: 0, second: 'red', recent: ['x', 3, '#abc'], guided: 'yes' });
+  assert.deepEqual([wrong.tool, wrong.medium, wrong.opacity, wrong.second, wrong.recent, wrong.guided], ['fill', 'pencil', 100, '#FFF6EC', ['#AABBCC'], null]);
+});
+
+test('붓질과 그러데이션이 저장했다 열어도 그대로 남고, 망가진 기록만 빠진다', () => {
+  const storage = createStorage();
+  const stroke = { x: 5, y: 6, color: '#E0584F', v: 4, m: 'crayon', s: '0A0AzUUz', w: 24, o: 60, r: [6, 1] };
+  const gradient = { x: 7, y: 8, color: '#E0584F', to: '#3E6FB0', g: [1, 2, 30, 40], k: 1, v: 4 };
+  const fills = [...makeFills(2), stroke, gradient];
+  const broken = [{ ...stroke, s: '!!' }, { ...stroke, w: undefined }, { ...stroke, r: [99, 0] }, { ...gradient, to: 'red' }, { ...gradient, g: [1, 2] }];
+  open(storage).saveProgressEntry('vertical-02', { fills: [...fills, ...broken], undoDepth: 2 });
+  const entry = plain(open(storage).loadProgress()['vertical-02']);
+  assert.deepEqual(entry.fills, fills);
+  assert.equal(entry.undoDepth, 2);
+});
+
+test('붓질이 달라지면 작은 그림을 다시 만든다', () => {
+  const app = open(createStorage());
+  const stroke = { x: 5, y: 6, color: '#E0584F', v: 4, s: '0A0AzUUz', w: 24 };
+  app.saveThumb('vertical-02', [stroke], SNAPSHOT);
+  assert.equal(app.loadThumb('vertical-02', [stroke]), SNAPSHOT);
+  assert.equal(app.loadThumb('vertical-02', [{ ...stroke, s: '0A0AzVVz' }]), null);
 });

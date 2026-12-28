@@ -1,6 +1,7 @@
 // "번호 따라 칠하기"의 색. 칸마다 몇 번 색인지 알려 준다.
 //   앱에 든 도안   미리 정해 둔 색 (assets/guides/도안.json, 만드는 곳은 scripts/guides.html)
-//   내 사진 도안   올린 사진에서 그 칸 자리의 색
+//   내 도안       만들 때 칸마다 정해 둔 색 (끝없는 도안, 사진 도안)
+//   예전 사진 도안   올린 사진에서 그 칸 자리의 색
 // 돌려주는 것: { colors: [{ c, name }], numberOf } — numberOf[칸 번호] 는 1부터 세는 색 번호이고, 칠하지 않는 칸은 0이다.
 (function() {
   // 색을 다시 정하면 올린다.
@@ -12,6 +13,8 @@
   // 사진 색은 종이에 칠하면 어둡고 탁해 보여서 조금 밝고 맑게 한다.
   const PHOTO_LIFT = 26;
   const PHOTO_VIVID = 1.3;
+  const PALE = 224;
+  const WHITE = 0xFFFFFF;
   const PAINT_STEPS = 30;
 
   const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
@@ -20,7 +23,7 @@
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 441;
 
   function canGuide(art) {
-    return Boolean(art.isLineArt && !art.isRetired && (!art.isOwn || art.photoSrc));
+    return Boolean(art.isLineArt && !art.isRetired && (!art.isOwn || art.planSrc || art.photoSrc));
   }
 
   async function fetchColors(art) {
@@ -101,6 +104,32 @@
     return { colors: groups.map(({ color }) => ({ c: toHex(color), name: findName(color) })), numberOf };
   }
 
+  // 칸마다 가장 많이 쓰인 색
+  function commonColors({ width, height, labels, regions, cells }, plan) {
+    const counts = regions.map((region) => region && new Map());
+    for (let y = 0; y < height; y += 2) for (let x = 0; x < width; x += 2) {
+      const count = counts[labels[y * width + x]];
+      if (!count) continue;
+      const at = ((y * plan.height / height | 0) * plan.width + (x * plan.width / width | 0)) * 4;
+      const color = plan.data[at] << 16 | plan.data[at + 1] << 8 | plan.data[at + 2];
+      count.set(color, (count.get(color) || 0) + 1);
+    }
+    return cells.map(({ label }) => {
+      const [[color]] = [...counts[label], [WHITE, 0]].sort((a, b) => b[1] - a[1]);
+      return toHex([color >> 16, color >> 8 & 255, color & 255]);
+    });
+  }
+
+  // 칸마다 한 가지 색으로 칠해 둔 그림이면 그 색을 그대로 쓴다. 거의 흰 색은 칠해도 티가 덜 나므로 맨 뒤 번호로 보낸다.
+  function guideFromPlan(page, plan) {
+    const found = commonColors(page, plan);
+    const light = (color) => lightness(channels(color));
+    const colors = [...new Set(found)].sort((a, b) => (light(a) > PALE) - (light(b) > PALE) || light(b) - light(a));
+    const numberOf = new Uint8Array(page.regions.length || 1);
+    page.cells.forEach(({ label }, index) => { numberOf[label] = colors.indexOf(found[index]) + 1; });
+    return { colors: colors.map((c) => ({ c, name: findName(channels(c)) })), numberOf };
+  }
+
   async function readPhoto(src) {
     const image = new Image();
     image.src = src;
@@ -117,7 +146,7 @@
   const sources = new Map();
   function readSource(art) {
     if (!sources.has(art.id)) {
-      const source = art.isOwn ? readPhoto(art.photoSrc) : fetchColors(art);
+      const source = art.isOwn ? readPhoto(art.planSrc || art.photoSrc) : fetchColors(art);
       sources.set(art.id, source);
       source.catch(() => sources.delete(art.id));
     }
@@ -128,7 +157,7 @@
   async function load(art) {
     if (!canGuide(art)) return null;
     const [page, source] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), readSource(art)]);
-    if (!page.guide) page.guide = art.isOwn ? guideFromPhoto(page, source) : readGuide(page, source);
+    if (!page.guide) page.guide = !art.isOwn ? readGuide(page, source) : art.planSrc ? guideFromPlan(page, source) : guideFromPhoto(page, source);
     return page.guide;
   }
 
@@ -146,5 +175,5 @@
     return Array.from({ length: Math.ceil(fills.length / size) }, (_, index) => fills.slice(index * size, (index + 1) * size));
   }
 
-  window.ColorGuide = { canGuide, load, readGuide, guideFromPhoto, paintAll };
+  window.ColorGuide = { canGuide, load, readGuide, guideFromPhoto, guideFromPlan, paintAll };
 })();

@@ -1,4 +1,4 @@
-// 사용자가 올린 그림으로 만든 도안. 크기가 커서 localStorage 대신 IndexedDB 에 넣는다.
+// 사용자가 만든 도안: 올린 사진과 그림, 끝없는 도안. 크기가 커서 localStorage 대신 IndexedDB 에 넣는다.
 // 올린 사진 자체는 남기지 않는다. 남기는 것은 선만 있는 도안과, 칠하며 곁에 두고 볼 작은 그림뿐이다.
 (function() {
   const DATABASE = "sori_own_art_v1";
@@ -59,24 +59,34 @@
     });
   }
 
-  function toArtwork({ id, title, line, photo, colors, difficulty }) {
-    const made = [URL.createObjectURL(new Blob([line], { type: "image/png" })), photo ? URL.createObjectURL(new Blob([photo], { type: "image/jpeg" })) : null];
-    urls.set(id, made);
+  // line      선 그림. isVector 면 SVG, 아니면 PNG
+  // photo     올린 사진을 작게 줄인 것. 끝없는 도안(set 이 있다)에서는 사진이 아니라 칠할 색을 정해 둔 그림이다.
+  // plan      사진 도안의 칠할 색을 정해 둔 그림. 예전에 만든 사진 도안에는 없다.
+  function toArtwork({ id, title, line, photo, plan, colors, difficulty, set, isVector = false }) {
+    const isEndless = Boolean(set);
+    const toUrl = (bytes, type) => bytes ? URL.createObjectURL(new Blob([bytes], { type })) : null;
+    const lineSrc = toUrl(line, isVector ? "image/svg+xml" : "image/png");
+    const planSrc = toUrl(isEndless ? photo : plan, "image/png");
+    const photoSrc = toUrl(isEndless ? null : photo, "image/jpeg");
+    urls.set(id, [lineSrc, planSrc, photoSrc]);
     const hasColors = Array.isArray(colors) && colors.length >= MIN_COLORS;
     return {
       id,
       title,
       category: CATEGORY,
       difficulty,
-      set: hasColors ? OWN_SET : "blossom",
+      set: hasColors ? OWN_SET : set || "blossom",
       ownSet: hasColors ? { id: OWN_SET, name: "사진 색", colors: colors.map((c, index) => ({ c, name: `사진 색 ${index + 1}` })) } : null,
       version: "1",
       requiresVersionedSave: false,
       isLineArt: true,
       isOwn: true,
-      src: made[0],
-      thumbSrc: made[0],
-      photoSrc: made[1]
+      isVector,
+      isEndless,
+      src: lineSrc,
+      thumbSrc: lineSrc,
+      planSrc,
+      photoSrc
     };
   }
 
@@ -105,9 +115,9 @@
     return Promise.race([records, limit]).catch(() => {}).then(() => window.OWN_ARTWORKS);
   }
 
-  async function add({ title, line, photo, colors, difficulty }) {
+  async function add({ title, line, photo, plan, colors, difficulty, set, isVector }) {
     const createdAt = Date.now();
-    const record = { id: "own-" + createdAt, title, createdAt, line, photo, colors, difficulty };
+    const record = { id: "own-" + createdAt, title, createdAt, line, photo, plan, colors, difficulty, set, isVector };
     await run("readwrite", (store) => store.put(record));
     // 브라우저가 자리를 비울 때 이 앱의 저장소를 먼저 지우지 않도록 부탁한다.
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

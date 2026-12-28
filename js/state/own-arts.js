@@ -1,4 +1,4 @@
-// 사용자가 올린 그림으로 만든 도안
+// 사용자가 만든 도안과, 도안으로 바꾸려고 올린 그림
 (function() {
   const { OwnArt } = window;
 
@@ -7,8 +7,6 @@
     const [arts, setArts] = React.useState(window.OWN_ARTWORKS);
     const [file, setFile] = React.useState(null);
     const inputRef = React.useRef(null);
-    const fileRef = React.useRef(null);
-    fileRef.current = file;
 
     React.useEffect(() => {
       const refresh = () => {
@@ -24,22 +22,17 @@
       arts,
       file,
       inputRef,
-      hasFile: () => Boolean(fileRef.current),
+      setFile,
       pickFile: () => inputRef.current.click(),
-      // 고른 그림을 받아 두었으면 true
-      takeFile(input) {
-        const [next] = input.files;
+      takeFile({ target }) {
+        const [next] = target.files;
         // 같은 그림을 다시 골라도 알아차리도록 비워 둔다.
-        input.value = "";
-        if (!next) return false;
-        fileRef.current = next;
-        setFile(next);
-        return true;
+        target.value = "";
+        if (next) setFile(next);
       },
       async add(made) {
         try {
           const own = await OwnArt.add(made);
-          fileRef.current = null;
           setFile(null);
           return own;
         } catch (error) {

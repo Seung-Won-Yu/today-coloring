@@ -1,10 +1,27 @@
-// 표준 모드의 완성 화면. 칠한 과정을 한 번 되돌려 보여 준 뒤 액자에 넣는다.
+// 완성 화면. 칠한 과정을 한 번 되돌려 보여 준다. 그림 뒤로는 그 그림에 쓴 색이 은은하게 번진다.
 (function() {
   const e = React.createElement;
-  const { Icon, BigButton, Room } = window.UIComponents;
-  const { ReplayPrint, prefersCalm } = window.Replay;
+  const { Icon, BigButton } = window.UIComponents;
+  const { ReplayPrint, getReplayTime, prefersCalm } = window.Replay;
+  const { Shine } = window.Shine;
+  // 다시 그려지는 그림이 끝나고 빛이 지나갈 때까지
+  const SHINE_REST = 700;
 
   const VIDEO_LABELS = { idle: "영상 저장", making: "영상 만드는 중", ready: "영상 내보내기" };
+  const GLOW_SPOTS = ["34% 30%", "12% 78%", "62% 88%"];
+
+  // 가장 많이 쓴 색 셋이 화면 뒤에서 비치는 빛이 된다.
+  function mixGlow(fills) {
+    const counts = new Map();
+    fills.forEach(({ color, m }) => { if (m !== "erase" && m !== "blend") counts.set(color, (counts.get(color) || 0) + 1); });
+    const colors = [...counts].sort((a, b) => b[1] - a[1]).slice(0, GLOW_SPOTS.length).map(([color]) => color);
+    return colors.map((color, index) => `radial-gradient(60vmax 60vmax at ${GLOW_SPOTS[index]}, ${color}, transparent 70%)`).join(", ") || "none";
+  }
+
+  function Stage({ fills, className = "", children, ...rest }) {
+    const glow = React.useMemo(() => mixGlow(fills), [fills]);
+    return e("main", { className: ("screen completion " + className).trim(), ...rest }, e("span", { className: "completion__glow", "aria-hidden": "true", style: { backgroundImage: glow } }), children);
+  }
 
   function ReplayTools({ onReplay, onSaveVideo, videoState }) {
     return e("div", { className: "replay-tools" },
@@ -16,26 +33,26 @@
 
   function CompletionScreen({ art, fills, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack }) {
     const [playKey, setPlayKey] = React.useState(() => calm || prefersCalm() ? 0 : 1);
-    return e(Room, { as: "div", className: "screen completion", wall: window.ColorTools.findWall(art) },
+    return e(Stage, { fills },
       e("div", { className: "completion__art" },
-        e("div", { className: "print print--framed print--framing", "data-picture": art.id }, e(ReplayPrint, { art, fills, playKey }))
+        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills, playKey }), e(Shine, { art, fills, delay: playKey === 1 ? getReplayTime(fills.length) + SHINE_REST : 0 }))
       ),
       e("div", { className: "completion__copy" },
-        e("h1", { className: "completion__title" }, saved ? "갤러리에 담았어요" : "작품이 완성됐어요"),
-        e("p", null, saved ? "이미지로 저장하거나 다음 작품을 골라보세요." : "보관하거나 이미지로 저장할 수 있어요."),
+        e("h1", { className: "completion__title" }, art.title),
+        e("p", null, saved ? "내 작품에 담았어요" : "완성했어요"),
         e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState })
       ),
       e("div", { className: "completion__actions" },
-        saved ? e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장") : e(BigButton, { icon: "frame", onClick: onKeep }, "갤러리에 보관"),
+        saved ? e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장") : e(BigButton, { icon: "frame", onClick: onKeep }, "내 작품에 담기"),
         e("div", { className: "completion__row" },
-          saved ? e(BigButton, { onClick: onNew, variant: "soft" }, "새 작품") : e(BigButton, { onClick: onSave, variant: "soft" }, "이미지 저장"),
+          saved ? e(BigButton, { onClick: onNew, variant: "soft" }, "다음 그림") : e(BigButton, { onClick: onSave, variant: "soft" }, "이미지 저장"),
           e(BigButton, { onClick: onBack, variant: "soft" }, "더 칠하기")
         ),
-        !saved && e(BigButton, { onClick: onNew, variant: "ghost" }, "새 작품 고르기")
+        !saved && e(BigButton, { onClick: onNew, variant: "ghost" }, "담지 않고 다음 그림")
       )
     );
   }
 
   window.CompletionScreen = CompletionScreen;
-  window.ReplayTools = ReplayTools;
+  window.Finished = { Stage, ReplayTools };
 })();

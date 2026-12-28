@@ -5,7 +5,7 @@
   const WARM_UP_DELAY = 60;
   const WARM_UP_GAP = 20;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
-  const COVERS_VERSION = "3";
+  const COVERS_VERSION = "4";
   // 고른 번호의 칸을 알려 주는 빗금. gap·width 는 그림 픽셀, line·ground 는 진하기(0~255)
   const HATCH = { gap: 16, width: 6, line: 62, ground: 20 };
 
@@ -33,16 +33,12 @@
 
   // 번호 따라 칠할 때 그림 위에 얹는 한 겹: 빈칸의 번호와, 고른 번호의 칸을 알려 주는 빗금.
   // 숫자의 화면 크기는 확대해도 일정하고, 너무 작게 보일 칸의 숫자는 확대할 때까지 감춘다 (canvas-feedback.css).
-  function GuideLayer({ page, numberOf, number, fills }) {
+  // left 는 아직 빈칸인 칸들
+  function GuideLayer({ page, numberOf, number, left }) {
     const canvasRef = React.useRef(null);
     const markedRef = React.useRef(new Set());
     const [image] = React.useState(() => new ImageData(page.width, page.height));
     const spots = React.useMemo(() => page.spots || (page.spots = window.PaintPage.findSpots(page)), [page]);
-    const left = React.useMemo(() => {
-      const painted = new Set(fills.map(({ x, y }) => page.labels[y * page.width + x]));
-      return page.cells.filter((cell) => !painted.has(cell.label));
-    }, [page, fills]);
-
     // 달라진 칸 둘레만 다시 그린다.
     React.useLayoutEffect(() => {
       const { width, labels, lineAlpha } = page;
@@ -72,6 +68,17 @@
     );
   }
 
+  // 손이 하는 일을 그림 위에 잠깐 보여 준다: 그러데이션의 방향, 집으려는 색.
+  function TraceLayer({ width, height, kind, from, to, color, second }) {
+    const place = ({ x, y }) => ({ left: x / width * 100 + "%", top: y / height * 100 + "%" });
+    if (kind === "pick") return e("span", { className: "trace-pick" + (color ? "" : " trace-pick--empty"), style: { ...place(from), "--pick": color || "transparent" }, "aria-hidden": "true" });
+    return e(React.Fragment, null,
+      e("svg", { className: "trace-line", viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true" }, e("line", { x1: from.x, y1: from.y, x2: to.x, y2: to.y }), e("line", { x1: from.x, y1: from.y, x2: to.x, y2: to.y })),
+      e("span", { className: "trace-end", style: { ...place(from), "--pick": color }, "aria-hidden": "true" }),
+      e("span", { className: "trace-end", style: { ...place(to), "--pick": second }, "aria-hidden": "true" })
+    );
+  }
+
   // 확대하면 캔버스의 선이 흐려진다. 화면에 보이는 자리만 원본 선(SVG)으로 또렷하게 다시 그려 그림 위에 겹친다.
   // 그림과 함께 움직이도록 자리와 크기는 그림에서의 비율로 준다.
   function drawSharpLines(canvas, { lines, width, height }, view) {
@@ -90,8 +97,8 @@
   }
 
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
-  // brush 는 { onFill, onRub, onMiss, isCalm }. 색칠 화면에서만 준다.
-  // guide 는 { numberOf, number }. 번호 따라 칠할 때만 준다.
+  // brush 는 { onFill, onRub, onMiss, onPick, isCalm }. 색칠 화면에서만 준다.
+  // guide 는 { numberOf, number, left }. 번호 따라 칠할 때만 준다.
   // willPaint 는 곧 이 자리에서 칠해질 그림인지. 다 칠한 그림을 보여 주기만 할 때는 주지 않는다.
   function CanvasArt({ art, fills, apiRef, brush, willPaint = Boolean(brush), guide, onDraw }) {
     const canvasRef = React.useRef(null);
@@ -103,6 +110,7 @@
     const [session, setSession] = React.useState(null);
     const [failed, setFailed] = React.useState(false);
     const [attempt, setAttempt] = React.useState(0);
+    const [trace, setTrace] = React.useState(null);
 
     React.useEffect(() => {
       let cancelled = false;
@@ -139,12 +147,14 @@
 
     React.useEffect(() => {
       if (!session || !brushOptionsRef.current) return;
-      brushRef.current = window.Brush.createBrush({
+      brushRef.current = window.Hand.createHand({
         canvas: canvasRef.current,
         session,
         onFill: (fill) => brushOptionsRef.current.onFill(fill),
-        onRub: (distance) => brushOptionsRef.current.onRub(distance),
+        onRub: (distance, name) => brushOptionsRef.current.onRub(distance, name),
         onMiss: (point) => brushOptionsRef.current.onMiss(point),
+        onPick: (color) => brushOptionsRef.current.onPick(color),
+        onTrace: setTrace,
         isCalm: () => brushOptionsRef.current.isCalm
       });
       return () => {
@@ -169,6 +179,12 @@
         getBrush: () => brushRef.current,
         getProgress: session.getProgress,
         getRemainingCells: session.getRemainingCells,
+        getSymmetry: session.getSymmetry,
+        // 짝이 되는 칸끼리 번호가 같은지. 다르면 번호를 따라갈 때 대칭으로 칠할 수 없다.
+        isSymmetricBy: (spin, numberOf) => session.page.cells.every((cell) => {
+          const point = window.PaintPage.findInside(session.page, cell);
+          return !point || session.imagesOf({ ...point, r: spin }).every(({ label }) => numberOf[label] === numberOf[cell.label]);
+        }),
         labelAt: session.labelAt,
         sharpenLines: (view) => { if (linesRef.current) drawSharpLines(linesRef.current, session.page, view); },
         createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
@@ -190,8 +206,9 @@
       !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false" }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
       apiRef && session && session.page.lines && e("canvas", { ref: linesRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
-      session && guide && e(GuideLayer, { page: session.page, fills, ...guide }),
+      session && guide && e(GuideLayer, { page: session.page, ...guide }),
       apiRef && e("canvas", { ref: maskRef, className: "canvas-art-remaining", "aria-hidden": "true" }),
+      session && trace && e(TraceLayer, { width: session.width, height: session.height, ...trace }),
       !session && !failed && e("div", { className: "canvas-art-status", role: "status" }, "도안을 펼치는 중"),
       failed && e("div", { className: "canvas-art-status canvas-art-status--failed", role: "alert" },
         e("span", null, "도안을 불러오지 못했어요"),

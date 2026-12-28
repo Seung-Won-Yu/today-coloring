@@ -57,7 +57,8 @@
     // 한 번 칠하고 끝나는 세션이라 진행 기록이나 갤러리를 불러오지도, 남기지도 않는다.
     const [paint, setPaint] = React.useState({ fills: [], undoDepth: 0 });
     const { fills } = paint;
-    const [medium, setMedium] = React.useState("pencil");
+    // 고른 도구는 이 세션 동안만 기억한다. 바깥 앱 안에서 열리므로 소리는 내지 않는다.
+    const [settings, setSettings] = React.useState(() => window.AppStorage.createSettings({ sound: false }));
     const [saved, setSaved] = React.useState(false);
     const autoReturnSeconds = Math.ceil(modeConfig.autoReturnMs / 1000);
     const [remainingSeconds, setRemainingSeconds] = React.useState(autoReturnSeconds);
@@ -173,15 +174,14 @@
       setScreen("color");
     };
 
-    return e("div", { ref: appRef, className: `app app--${screen}`, "data-theme": modeConfig.tone === "calm" ? "cool" : "warm" },
+    return e("div", { ref: appRef, className: `app app--${screen}` },
       screen === "intro" && e(SingleIntro, { art, modeConfig, onStart: startColoring }),
       screen === "color" && e(ColoringScreen, {
         art,
         paint,
         onPaintChange: setPaint,
-        medium,
-        onMedium: setMedium,
-        simple: modeConfig.selectionPolicy === "care",
+        settings,
+        onSettings: (patch) => setSettings((current) => window.AppStorage.createSettings({ ...current, ...patch })),
         onExit: () => setScreen("intro"),
         onFinish: finish,
         exitLabel: "안내"

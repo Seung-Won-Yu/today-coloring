@@ -3,73 +3,52 @@
   const e = React.createElement;
   const { Icon, useToast, useWall } = window.UIComponents;
   const { ConfirmDialog, OwnArtDialog, SettingsDialog } = window.Dialogs;
-  const { AppStorage, OwnArt, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, HowToModal, LobbyScreen, MakerScreen, findArtwork } = window;
+  const { AppStorage, OwnArt, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, MakerScreen, findArtwork } = window;
   const { GalleryScreen, ViewScreen } = window.GalleryScreens;
   const { enterAppDisplay } = window.AppDisplay;
 
-  const THEME_ATTRIBUTES = { "차분": "cool", "고대비": "contrast" };
-  const FIRST_TAB = "추천";
-  // 처음 온 사람에게 저절로 칠해 보여 주는 도안. 첫 화면에 묶어 건 모음에서 고른다.
-  const BLOOM_ARTWORKS = window.ART_BOOKS.flatMap((book) => book.arts).map(findArtwork);
-  // 오늘의 도안은 번호와 색이 정해져 있는 것에서 고른다.
-  const TODAY_ARTWORKS = window.ARTWORKS.filter(window.ColorGuide.canGuide);
+  const FIRST_TAB = window.CATEGORIES[0];
+  // 처음 온 사람에게 저절로 칠해 보여 주는 오늘의 그림. 공들여 묶은 모음에서 날마다 하나를 고른다.
+  const TODAY_ARTWORKS = window.ART_BOOKS.flatMap((book) => book.arts).map(findArtwork);
+  const ROOT_SCREEN = "home";
+  const NAV_ITEMS = [{ id: "home", name: "그림", icon: "grid" }, { id: "make", name: "만들기", icon: "plus" }, { id: "gallery", name: "내 작품", icon: "frame" }];
 
-  function BottomNav({ active, galleryCount, onHome, onGallery }) {
-    const items = [
-      { key: "home", label: "작품", icon: "grid", onClick: onHome },
-      { key: "gallery", label: "갤러리", icon: "frame", onClick: onGallery, count: galleryCount }
-    ];
-    return e("nav", { className: "bottom-nav", "aria-label": "하단 이동" }, items.map((item) => e("button", {
-      key: item.key,
+  function Nav({ active, onGo }) {
+    return e("nav", { className: "nav", "aria-label": "메뉴" }, NAV_ITEMS.map(({ id, name, icon }) => e("button", {
+      key: id,
       type: "button",
-      className: "bottom-nav__item" + (active === item.key ? " bottom-nav__item--on" : ""),
-      "aria-current": active === item.key ? "page" : undefined,
-      onClick: item.onClick
-    },
-      e(Icon, { name: item.icon, size: 24 }),
-      e("span", null, item.label),
-      item.count > 0 && e("small", null, item.count)
-    )));
+      className: "nav__item" + (active === id ? " nav__item--on" : ""),
+      "aria-current": active === id ? "page" : undefined,
+      onClick: () => onGo(id)
+    }, e(Icon, { name: icon, size: 23 }), name)));
   }
 
   function useSettings() {
     const [settings, setSettings] = React.useState(AppStorage.loadSettings);
+    // 한 번의 손짓에서 여러 값이 잇달아 바뀌기도 하므로 화면이 다시 그려지기 전의 값도 이어받는다.
+    const latestRef = React.useRef(settings);
     const update = (patch) => {
-      const next = AppStorage.createSettings({ ...settings, ...patch });
-      AppStorage.saveSettings(next);
-      setSettings(next);
+      latestRef.current = AppStorage.createSettings({ ...latestRef.current, ...patch });
+      AppStorage.saveSettings(latestRef.current);
+      setSettings(latestRef.current);
     };
     return [settings, update];
   }
 
   // 목록은 보던 자리로 돌아온다. 돌려받은 함수를 부르면 맨 위로 올라간다.
-  // 칠하고 돌아오면 맨 위에 "칠하던 그림" 방이 새로 생겨 아래가 밀리므로, 보던 구역(section)의 자리를 기준으로 맞춘다.
   function useHomeScroll(appRef, screen) {
     const topRef = React.useRef(0);
-    const placeRef = React.useRef(null);
     const findScroller = () => appRef.current.querySelector(".home");
     React.useLayoutEffect(() => {
       if (screen !== "home") return undefined;
       const scroller = findScroller();
-      const listSections = () => Array.from(scroller.querySelectorAll("main > section[aria-label]"), (element) => ({ name: element.getAttribute("aria-label"), rect: element.getBoundingClientRect() }));
       scroller.scrollTop = topRef.current;
-      const place = placeRef.current;
-      const section = place && listSections().find(({ name }) => name === place.name);
-      if (section) scroller.scrollTop += section.rect.top - place.top;
-      const remember = () => {
-        topRef.current = scroller.scrollTop;
-        const middle = window.innerHeight / 2;
-        const [first, ...rest] = listSections();
-        // 첫 구역을 보고 있었으면 새로 생긴 방이 보이도록 그대로 둔다.
-        const seen = first && first.rect.bottom < middle && rest.find(({ rect }) => rect.bottom >= middle);
-        placeRef.current = seen ? { name: seen.name, top: seen.rect.top } : null;
-      };
+      const remember = () => { topRef.current = scroller.scrollTop; };
       scroller.addEventListener("scroll", remember, { passive: true });
       return () => scroller.removeEventListener("scroll", remember);
     }, [screen]);
     return () => {
       topRef.current = 0;
-      placeRef.current = null;
       const scroller = findScroller();
       if (scroller) scroller.scrollTop = 0;
     };
@@ -89,37 +68,35 @@
     const own = window.OwnArtState.useOwnArts(flash, reloadRecords);
     const [tab, setTab] = React.useState(FIRST_TAB);
     const [level, setLevel] = React.useState("all");
-    // 쓰던 사람은 소개를 건너뛰고 도안부터 본다.
-    const [rootScreen] = React.useState(() => Object.keys(painting.progress).length + gallery.items.length + own.arts.length > 0 ? "home" : "lobby");
-    const [screen, setScreen] = React.useState(rootScreen);
-    // 열려 있는 창 하나: { kind: "settings" | "guide" | "own" } 또는 확인을 묻는 창(confirmations 의 이름)
+    const [screen, setScreen] = React.useState(ROOT_SCREEN);
+    // 만들기 화면에서 고른 것: "endless" | "photo"
+    const [makeMode, setMakeMode] = React.useState("endless");
+    // 열려 있는 창 하나: { kind: "settings" | "own" } 또는 확인을 묻는 창(confirmations 의 이름)
     const [dialog, setDialog] = React.useState(null);
     const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, screen);
     const scrollHomeToTop = useHomeScroll(appRef, screen);
-    useWall(appRef, [screen, painting.artId, gallery.viewed, settings.theme]);
+    useWall(appRef, [screen, painting.artId, gallery.viewed]);
 
     const { art, paint, progress } = painting;
     const { viewed } = gallery;
+    const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
     const todayArt = React.useMemo(() => ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date(), usedIds), [progress, gallery.items]);
     const go = (next) => navRef.current.go(next);
     const ask = (kind, detail) => setDialog({ kind, ...detail });
     const closeDialog = () => setDialog(null);
 
-    // 시작 화면을 보는 동안 다음 화면 맨 위에 걸 오늘의 도안을 미리 받아 둔다.
-    React.useEffect(() => {
-      if (screen !== "lobby") return undefined;
-      const timer = setTimeout(() => { new Image().src = todayArt.src; }, 1200);
-      return () => clearTimeout(timer);
-    }, [screen, todayArt]);
-
     // 화면 이동 처리기는 처음 한 번만 만들므로, 최신 상태는 여기서 읽는다.
     const latestRef = React.useRef({});
     latestRef.current = { painting, gallery, own, screen, settings };
     React.useEffect(() => {
       const leaveColoring = () => latestRef.current.painting.leave();
+      // 끝없는 도안을 펴 보기만 하고 나오면 내 도안에 남기지 않는다. 화면이 다 바뀐 뒤에 거둔다.
+      const dropBlank = (next) => {
+        const { screen: from, own: { remove }, painting: { art, paint } } = latestRef.current;
+        if (from === "color" && next !== "done" && art && art.isEndless && paint.fills.length === 0) window.setTimeout(() => remove(art.id).catch(() => {}), 1000);
+      };
       const canShow = {
-        make: () => latestRef.current.own.hasFile(),
         view: () => latestRef.current.gallery.hasViewed(),
         color: () => latestRef.current.painting.hasArt(),
         done: () => latestRef.current.painting.hasArt()
@@ -128,10 +105,11 @@
       // 색칠, 완성, 작품 보기에는 그림이 한 장 걸려 있다. 그리로 가거나 거기서 떠날 때 그 그림을 이어 준다.
       const findPicture = (name) => ["color", "done"].includes(name) ? latestRef.current.painting.getArtId() : name === "view" ? latestRef.current.gallery.getViewedArtId() : null;
       const nav = window.ScreenHistory.createScreenHistory({
-        root: rootScreen,
+        root: ROOT_SCREEN,
         canShow: (next) => !canShow[next] || canShow[next](),
         onChange: (next) => {
           leaveColoring();
+          dropBlank(next);
           const { screen: from, settings: { paintFeedback } } = latestRef.current;
           carry.move({
             from,
@@ -166,16 +144,14 @@
 
     // ── 도안 고르기 ──
 
-    // guided  번호 따라 칠할지를 미리 정하고 들어갈 때만 준다.
-    const pickArt = (id, guided) => {
+    const pickArt = (id) => {
       enterAppDisplay();
-      if (typeof guided === "boolean") updateSettings({ guided });
       painting.open(id);
       go("color");
     };
-    // 아직 손대지 않은 도안에서 하나를 뽑는다. 쉬운 색칠이면 쉬운 도안에서만 고른다.
+    // 아직 손대지 않은 도안에서 하나를 뽑는다.
     const pickAnyArt = () => {
-      const pool = window.ARTWORKS.filter((item) => !settings.simple || item.difficulty === "easy");
+      const pool = window.ARTWORKS.filter((item) => item.isLineArt);
       const fresh = pool.filter((item) => !usedIds.includes(item.id));
       const list = fresh.length > 0 ? fresh : pool;
       pickArt(list[Math.floor(Math.random() * list.length)].id);
@@ -191,11 +167,24 @@
 
     // ── 내 도안 ──
 
+    const openMaker = (mode) => {
+      setMakeMode(mode);
+      go("make");
+    };
+    // 사진을 끌어 놓거나 고르면 어느 쪽을 보고 있었든 사진 쪽으로 넘어간다.
+    const takePhoto = (file) => {
+      own.setFile(file);
+      setMakeMode("photo");
+    };
     const saveOwnArt = async (made) => {
-      const { id } = await own.add(made);
-      changeTab(OwnArt.CATEGORY);
+      const { id, isEndless } = await own.add(made);
       painting.open(id);
-      // 뒤로 가면 이미 끝난 만들기 화면이 아니라 목록이 나오게 한다.
+      if (isEndless) {
+        go("color");
+        return;
+      }
+      changeTab(OwnArt.CATEGORY);
+      // 뒤로 가면 이미 끝난 만들기 화면이 아니라 앞 화면이 나오게 한다.
       navRef.current.replace("color");
     };
     const renameOwnArt = (title) => {
@@ -237,7 +226,7 @@
     const resetProgress = () => {
       painting.clear();
       closeDialog();
-      flash("도안 색칠 기록을 초기화했어요");
+      flash("색칠 기록을 초기화했어요");
     };
     const deleteAllRecords = () => {
       painting.clear();
@@ -248,39 +237,39 @@
     };
 
     const confirmations = {
-      delete: { title: "갤러리에서 삭제할까요?", message: "삭제한 완성작은 다시 복구할 수 없어요.", confirmLabel: "삭제", onConfirm: deleteViewed },
-      resetProgress: { title: "색칠 기록을 초기화할까요?", message: "모든 도안의 색칠 진행 기록만 지워져요. 갤러리에 보관한 완성 작품은 그대로 남아요.", confirmLabel: "초기화", onConfirm: resetProgress },
-      deleteAll: { title: "모든 기록을 삭제할까요?", message: "진행 중인 작품과 갤러리, 내 도안이 모두 지워져요. 되돌릴 수 없어요.", confirmLabel: "전체 삭제", onConfirm: deleteAllRecords },
-      deleteOwn: { title: "이 도안을 삭제할까요?", message: "이 도안에 칠한 기록과 갤러리에 보관한 작품도 함께 지워져요. 되돌릴 수 없어요.", confirmLabel: "삭제", onConfirm: deleteOwnArt },
-      recolor: { title: "칠하던 그림이 있어요", message: "갤러리 그림으로 시작하면 이 도안에서 지금 칠하던 내용은 사라져요.", confirmLabel: "갤러리 그림으로", cancelLabel: "취소", onConfirm: recolor }
+      delete: { title: "이 작품을 삭제할까요?", message: "삭제한 완성작은 다시 복구할 수 없어요.", confirmLabel: "삭제", onConfirm: deleteViewed },
+      resetProgress: { title: "색칠 기록을 초기화할까요?", message: "모든 도안의 색칠 진행 기록만 지워져요. 완성해서 담아 둔 작품은 그대로 남아요.", confirmLabel: "초기화", onConfirm: resetProgress },
+      deleteAll: { title: "모든 기록을 삭제할까요?", message: "칠하던 그림과 완성작, 내 도안이 모두 지워져요. 되돌릴 수 없어요.", confirmLabel: "전체 삭제", onConfirm: deleteAllRecords },
+      deleteOwn: { title: "이 도안을 삭제할까요?", message: "이 도안에 칠한 기록과 완성작도 함께 지워져요. 되돌릴 수 없어요.", confirmLabel: "삭제", onConfirm: deleteOwnArt },
+      recolor: { title: "칠하던 그림이 있어요", message: "완성작에서 다시 시작하면 이 도안에 지금 칠하던 내용은 사라져요.", confirmLabel: "완성작에서", cancelLabel: "취소", onConfirm: recolor }
     };
 
     const screens = {
-      lobby: () => e(LobbyScreen, {
-        art: ProgressRules.pickTodayArtwork(BLOOM_ARTWORKS, new Date(), [todayArt.id]),
-        medium: settings.medium,
-        onStart: () => {
-          enterAppDisplay();
-          go("home");
-        }
-      }),
       home: () => e(HomeScreen, {
         todayArt,
-        resumeArts: ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork),
+        resumeArts,
         ownArts: own.arts,
         progress,
         tab,
         level,
-        simple: settings.simple,
         onTab: changeTab,
         onLevel: setLevel,
         onPick: pickArt,
         onPickAny: pickAnyArt,
-        onMake: own.pickFile,
+        onMake: openMaker,
         onManage: (item) => ask("own", { art: item }),
         onSettings: () => ask("settings")
       }),
-      make: () => e(MakerScreen, { file: own.file, defaultTitle: `내 도안 ${own.arts.length + 1}`, onBack: () => go("home"), onSave: saveOwnArt, onPickAnother: own.pickFile }),
+      make: () => e(MakerScreen, {
+        mode: makeMode,
+        onMode: setMakeMode,
+        file: own.file,
+        onFile: takePhoto,
+        number: own.arts.length + 1,
+        onPickFile: own.pickFile,
+        onSave: saveOwnArt,
+        onFail: () => flash("무늬를 불러오지 못했어요. 인터넷 연결을 확인해 주세요")
+      }),
       color: () => e(ColoringScreen, {
         key: art.id,
         art,
@@ -288,14 +277,9 @@
         onPaintChange: painting.change,
         onExit: () => go("home"),
         onFinish: finish,
-        medium: settings.medium,
-        onMedium: (medium) => updateSettings({ medium }),
-        sound: settings.sound,
-        onSound: (sound) => updateSettings({ sound }),
-        calm: !settings.paintFeedback,
-        simple: settings.simple,
-        guided: settings.guided,
-        onGuided: (guided) => updateSettings({ guided }),
+        settings,
+        onSettings: updateSettings,
+        hasNumbers: true,
         shaded: true,
         artApiRef: painting.artApiRef
       }),
@@ -313,6 +297,8 @@
       }),
       gallery: () => e(GalleryScreen, {
         items: gallery.items,
+        resumeArts,
+        progress,
         onBack: () => go("home"),
         onPick: pickArt,
         onView: (item) => {
@@ -336,23 +322,21 @@
         settings,
         onChange: updateSettings,
         onClose: closeDialog,
-        onGuide: () => ask("guide"),
         progressCount: Object.keys(progress).length,
         galleryCount: gallery.items.length,
         ownCount: own.arts.length,
         onResetProgress: () => ask("resetProgress"),
         onDeleteAllRecords: () => ask("deleteAll")
       }),
-      own: () => e(OwnArtDialog, { art: dialog.art, onRename: renameOwnArt, onDelete: () => ask("deleteOwn", { art: dialog.art }), onClose: closeDialog }),
-      guide: () => e(HowToModal, { art: todayArt, onClose: closeDialog })
+      own: () => e(OwnArtDialog, { art: dialog.art, onRename: renameOwnArt, onDelete: () => ask("deleteOwn", { art: dialog.art }), onClose: closeDialog })
     };
     const renderDialog = ({ kind }) => dialogs[kind] ? dialogs[kind]() : e(ConfirmDialog, { key: kind, danger: true, ...confirmations[kind], onCancel: closeDialog });
 
-    return e("div", { ref: appRef, className: "app app--" + screen, "data-theme": THEME_ATTRIBUTES[settings.theme] || "warm", style: { "--fs": settings.fontScale } },
+    return e("div", { ref: appRef, className: "app app--" + screen },
       screens[screen](),
-      e("input", { ref: own.inputRef, type: "file", accept: "image/*", hidden: true, onChange: (event) => { if (own.takeFile(event.target)) go("make"); } }),
+      e("input", { ref: own.inputRef, type: "file", accept: "image/*", hidden: true, onChange: own.takeFile }),
       toast && e("div", { className: "toast toast--" + screen, role: "status" }, toast),
-      ["home", "gallery"].includes(screen) && e(BottomNav, { active: screen, galleryCount: gallery.items.length, onHome: () => go("home"), onGallery: () => go("gallery") }),
+      NAV_ITEMS.some(({ id }) => id === screen) && e(Nav, { active: screen, onGo: go }),
       dialog && renderDialog(dialog)
     );
   }

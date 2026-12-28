@@ -1,179 +1,86 @@
-/* ── 도안 목록과 갤러리 ── */
-.home, .gallery { --hang-gap:clamp(14px, 1.4vw, 20px); padding-bottom:calc(60px + env(safe-area-inset-bottom)); }
+/* ── 그림 벽 ── 그림 고르기와 내 작품이 함께 쓴다. */
+.home, .gallery { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+.home > .appbar,
+.gallery > .appbar { padding-right:max(4px, var(--side)); }
+.appbar__tools { display:flex; align-items:center; }
+.appbar__any { display:flex; align-items:center; gap:7px; min-height:40px; padding:0 12px 0 9px; border-radius:var(--radius); font-weight:600; }
 
-/* 그림 한 장을 크게 건 방: 첫 화면을 채우고, 아래쪽에 색연필이 꽂혀 있다. */
-.featured { display:grid; justify-items:center; gap:16px; padding:18px var(--gutter) 0; }
-.featured__print { width:min(100%, 420px, max(190px, (100 * var(--vh) - 355px) * .747)); }
-.featured__copy { display:grid; grid-template-columns:minmax(0, 1fr) auto; column-gap:12px; width:100%; }
-.featured p { color:var(--ink-2); font-size:var(--t-small); font-weight:600; }
-.featured__facts { grid-area:1 / 2; }
-.featured h2 { grid-column:1 / -1; font-size:var(--t-title); font-weight:700; line-height:1.25; letter-spacing:-.025em; text-wrap:balance; }
-.featured__starts { grid-column:1 / -1; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:10px; margin-top:12px; }
-.featured__starts .bigbtn { padding-inline:10px; }
-/* 자리에 들어가는 만큼만 한 줄로 꽂는다. */
-.featured__tools { display:grid; grid-template-columns:repeat(auto-fit, minmax(38px, 1fr)); grid-template-rows:70px; grid-auto-rows:0; width:100%; margin-top:4px; overflow:hidden; pointer-events:none; }
-.featured__tools .tool { display:flex; justify-content:center; min-width:0; overflow:hidden; }
-.featured__tools .tool svg { flex:0 0 auto; width:min(38px, 100%); height:99px; translate:none; }
-
-.featured--work { padding-bottom:26px; }
-
-/* 여섯 칸 격자. 좁은 화면에서는 세 칸이다. 모든 방과 목록이 같은 칸을 쓴다. */
-.hang { --gap:10px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); grid-auto-flow:dense; gap:var(--gap); }
-.hang .print > * { height:100%; object-fit:cover; }
-.hang .is-big { position:relative; grid-column:span 2; grid-row:span 2; }
-.hang .is-big .print { position:absolute; inset:0; aspect-ratio:auto; }
-.hang__more { display:flex; align-items:flex-end; padding:12px; border-radius:2px; box-shadow:inset 0 0 0 1px var(--line); font-size:var(--t-small); font-weight:600; line-height:1.4; text-align:left; }
-
-/* 모음 하나가 쓰는 방 */
-.book { padding:40px var(--gutter) 44px; }
-.book > header { margin-bottom:20px; }
-.book h2 { font-size:var(--t-title); font-weight:700; line-height:1.3; letter-spacing:-.025em; }
-.book header p { color:var(--ink-2); }
-
-/* 금방 끝나는 도안 */
-.light { padding:26px var(--gutter) 40px; }
-.light > header,
-.shelf > header { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px; }
-.light > header { margin-bottom:10px; }
-.light .hang { row-gap:22px; }
-.light .artcard__label { font-size:var(--t-small); }
-.light h2,
-.shelf h2 { font-size:var(--t-head); font-weight:700; letter-spacing:-.015em; }
-.light .text-btn,
-.shelf .text-btn { flex:0 0 auto; padding-right:0; color:var(--ink-2); font-size:var(--t-small); }
-
-/* 옆으로 넘겨 보는 선반 */
-.shelf { padding:26px 0 22px; }
-.shelf > header { padding:0 var(--gutter); }
-.shelf__track { display:grid; grid-auto-flow:column; grid-auto-columns:min(37vw, 190px); justify-content:start; gap:16px; padding:8px var(--gutter) 18px; overflow-x:auto; overscroll-behavior-x:contain; scroll-padding-inline:var(--gutter); scroll-snap-type:x proximity; scrollbar-width:none; }
-.shelf__track::-webkit-scrollbar { display:none; }
-.shelf__track > * { scroll-snap-align:start; }
-
-.home-all { display:grid; gap:10px; padding:40px var(--gutter); }
-
-/* 배경이 그려진 도안을 모은 자리 */
-.scenes { padding-top:18px; border-top:1px solid var(--line); }
-.scenes > header { padding:14px var(--gutter) 0; }
-.scenes h2 { font-size:var(--t-head); font-weight:700; letter-spacing:-.015em; }
-.scenes p { color:var(--ink-2); font-size:var(--t-small); }
-.scenes .cardgrid { padding-top:18px; }
-
-/* ── 내 도안 ── */
-.maker-intro { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px 10px; padding:44px var(--gutter); }
-.maker-intro__copy { grid-column:1 / -1; }
-.maker-intro__line { position:absolute; inset:0; background:#fff; clip-path:polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
-.maker-intro h2 { font-size:var(--t-title); font-weight:700; line-height:1.3; letter-spacing:-.025em; text-wrap:balance; }
-.maker-intro p { max-width:30em; margin:6px 0 18px; color:var(--ink-2); text-wrap:balance; }
-.makecard .print { display:grid; place-items:center; color:var(--ink-2); }
-.owncard { position:relative; min-width:0; }
-.owncard .artcard { width:100%; }
-.owncard .artcard__label { padding-right:40px; }
-.owncard__more { position:absolute; right:-12px; bottom:0; color:var(--ink-2); }
-
-.levels { display:flex; gap:6px; padding:16px var(--gutter) 0; overflow-x:auto; scrollbar-width:none; }
-.level { flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:22px; color:var(--ink-2); font-size:var(--t-small); font-weight:600; white-space:nowrap; box-shadow:inset 0 0 0 1px var(--line); }
-.level small { margin-left:5px; font-size:inherit; font-weight:500; font-variant-numeric:tabular-nums; }
-.level--on { background:var(--ink); color:var(--wall); box-shadow:none; }
-
-.cats {
+.filters {
   position:sticky;
   top:0;
   z-index:3;
   display:flex;
+  align-items:center;
   gap:6px;
-  padding:0 calc(var(--gutter) - 9px);
+  padding:6px var(--gutter) 10px;
   overflow-x:auto;
   background:var(--wall);
-  border-bottom:1px solid var(--line);
+  overscroll-behavior-x:contain;
   scrollbar-width:none;
 }
-.cats::-webkit-scrollbar { display:none; }
-.cat { position:relative; flex:0 0 auto; min-height:52px; padding:0 9px; color:var(--ink-2); white-space:nowrap; }
-.cat--on { color:var(--ink); font-weight:700; }
-/* 밑줄은 누르는 자리가 아니라 글자 폭에 맞춘다. */
-.cat--on::after { content:""; position:absolute; inset:auto 9px 0; height:2px; background:var(--ink); }
-.cat:focus-visible { outline-offset:-4px; }
+.filters::-webkit-scrollbar { display:none; }
+.filter { flex:0 0 auto; min-height:36px; padding:0 13px; border-radius:18px; background:var(--key); color:var(--ink-2); font-size:var(--t-small); font-weight:600; white-space:nowrap; }
+.filter--on { background:var(--key-on); color:var(--key-on-ink); font-weight:700; }
+.filter:focus-visible { outline-offset:-3px; }
+.filters__gap { flex:0 0 1px; height:18px; margin:0 5px; background:var(--track); }
 
-.cardgrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:28px 18px; padding:24px var(--gutter) 40px; }
-.artcard { display:flex; flex-direction:column; min-width:0; text-align:left; }
-.artcard .print { transition:translate .22s cubic-bezier(.16, 1, .3, 1); }
-.artcard__label,
-.artcard__hint,
-.artcard__date { display:block; line-height:1.4; }
-.artcard__label { margin-top:12px; font-weight:600; }
-.artcard__hint { color:var(--accent); font-size:var(--t-small); font-weight:600; }
-.artcard__date { color:var(--ink-2); font-size:var(--t-small); }
-.artcard:active .print { translate:0 1px; }
-.artcard:focus-visible { outline-offset:6px; border-radius:2px; }
+/* 작은 그림은 한 칸, 큰 그림은 가로세로 두 칸을 쓰며 빈칸 없이 맞물린다. */
+.wall { --gap:6px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-auto-flow:dense; gap:var(--gap); padding:0 var(--gap) 20px; }
+.wall__empty { grid-column:1 / -1; padding:12vh 0; color:var(--ink-2); text-align:center; }
+.tile { position:relative; display:block; min-width:0; overflow:hidden; border-radius:4px; text-align:left; isolation:isolate; }
+.tile--big { grid-column:span 2; grid-row:span 2; }
+.tile__print { position:relative; display:block; height:100%; aspect-ratio:269 / 360; overflow:hidden; background:#fff; }
+/* 큰 자리는 사이 간격 때문에 비율이 조금 달라지므로 그림이 자리를 꽉 채우게 한다. */
+.tile__print > * { width:100%; height:100%; object-fit:cover; }
+.tile:focus-visible { z-index:2; overflow:visible; outline-offset:2px; }
 
-.gallery-empty { padding:6vh var(--gutter) 40px; text-align:center; }
-.empty__title { font-size:var(--t-head); font-weight:700; letter-spacing:-.015em; }
-.gallery-empty > p { margin-top:4px; color:var(--ink-2); }
-.gallery-empty__suggestions { display:grid; grid-template-columns:repeat(3, minmax(0, 200px)); justify-content:center; gap:16px; margin:34px 0; }
-.gallery-empty__suggestions .artcard__label { font-size:var(--t-small); text-align:center; }
+.tile__name { position:absolute; inset:auto 0 0; z-index:1; display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:44px 14px 12px; background:linear-gradient(to top, rgba(18, 18, 20, .82), rgba(18, 18, 20, 0)); color:#fff; font-weight:600; opacity:0; transition:opacity .16s; pointer-events:none; }
+.tile__name small { flex:0 0 auto; color:rgba(255, 255, 255, .78); font-size:var(--t-small); font-weight:500; }
+.tile__badge { position:absolute; left:10px; bottom:14px; z-index:2; padding:7px 13px; border-radius:18px; background:rgba(24, 24, 26, .9); color:#fff; font-size:var(--t-small); font-weight:600; }
+.tile__progress { position:absolute; inset:auto 0 0; z-index:2; height:5px; background:rgba(24, 24, 26, .5); }
+.tile__progress > span { display:block; height:100%; background:#fff; }
+
+.tile--make .tile__print { background:var(--key); }
+.tile__half { position:absolute; inset:0; background:#fff; clip-path:polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
+.tile__make { position:absolute; inset:auto 0 0; z-index:1; display:flex; align-items:center; gap:8px; padding:12px; background:rgba(24, 24, 26, .9); font-weight:600; white-space:nowrap; }
+
+.tilebox { position:relative; min-width:0; }
+.tilebox .tile { width:100%; }
+.tilebox__more { position:absolute; right:6px; top:6px; z-index:2; width:40px; height:40px; background:rgba(24, 24, 26, .82); }
+
+.gallery h2 { padding:14px var(--gutter) 10px; font-size:var(--t-lead); font-weight:700; }
+.gallery h2 small { margin-left:8px; color:var(--ink-2); font-size:var(--t-small); font-weight:500; font-variant-numeric:tabular-nums; }
+.gallery-empty { display:grid; justify-items:center; align-content:center; gap:22px; min-height:calc(100 * var(--vh) - 200px); padding:24px var(--gutter); text-align:center; }
+.gallery-empty__fan { position:relative; width:min(56vw, 240px); aspect-ratio:269 / 360; }
+.gallery-empty__fan > span { position:absolute; inset:0; overflow:hidden; border-radius:4px; background:#fff; box-shadow:var(--print-shadow); }
+.gallery-empty__fan > span > * { width:100%; height:100%; object-fit:cover; }
+.gallery-empty__fan > :nth-child(1) { rotate:-9deg; translate:-24% 3%; }
+.gallery-empty__fan > :nth-child(2) { rotate:7deg; translate:22% 2%; }
+.gallery-empty p { font-size:var(--t-lead); font-weight:600; }
 
 @media (hover:hover) and (pointer:fine) {
-  .artcard:hover .print { translate:0 -4px; }
-  .cat:hover { color:var(--ink); }
+  .tile:hover .tile__name { opacity:1; }
+  .tile:hover .tile__badge { opacity:0; }
+  .tile__print > * { transition:scale .5s cubic-bezier(.16, 1, .3, 1); }
+  .tile:hover .tile__print > :not(.tile__half) { scale:1.03; }
+  .filter:hover:not(.filter--on) { color:var(--ink); }
+  .appbar__any:hover { background:var(--key); }
+  .nav__item:hover { color:var(--ink); }
 }
-@media (max-width:359px) {
-  .featured__starts { grid-auto-flow:row; }
-}
-@media (min-width:700px) {
-  .cardgrid { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:40px var(--hang-gap); padding-top:32px; }
-  .shelf__track { gap:var(--hang-gap); }
-  .hang { --gap:var(--hang-gap); grid-template-columns:repeat(6, minmax(0, 1fr)); }
-  .hang .is-wide { position:relative; grid-column:span 2; grid-row:span 2; }
-  .hang .is-wide .print { position:absolute; inset:0; aspect-ratio:auto; }
-  .hang--big .is-big .print,
-  .hang--big .is-wide .print { position:relative; aspect-ratio:269 / 360; }
-  .hang__more { padding:16px; }
-  .book { padding-block:64px 72px; }
-  .book > header { display:flex; align-items:baseline; justify-content:space-between; gap:24px; margin-bottom:28px; }
-  .book h2 { font-size:var(--t-display); }
-  .light { padding-block:48px 64px; }
-  .maker-intro { grid-template-columns:repeat(6, minmax(0, 1fr)); align-items:center; gap:var(--hang-gap); padding-block:72px; }
-  .maker-intro > .print { grid-column:span 2; }
-  .maker-intro__copy { grid-column:span 2; padding-right:24px; }
-  .maker-intro h2 { font-size:var(--t-display); }
-  .maker-intro p { margin:12px 0 26px; }
-  .home-all { padding-block:56px 72px; }
-}
-/* 가로가 긴 화면: 글은 왼쪽 선에, 그림은 오른쪽 선에 맞춘다. */
-@media (min-width:700px) {
-  .featured { grid-template:minmax(0, 1fr) auto / minmax(0, 1fr) auto; column-gap:clamp(36px, 7vw, 110px); padding-top:0; }
-  .featured__print { grid-area:1 / 2 / -1 / 3; width:min(40vw, 520px, max(210px, (100 * var(--vh) - 264px) * .747)); margin-block:48px; }
-  .featured__copy { align-self:center; display:block; padding-top:32px; }
-  .featured h2 { margin-top:4px; font-size:min(var(--t-poster), 6vw); line-height:1.15; letter-spacing:-.035em; }
-  .featured__facts { margin-top:12px; }
-  .featured p { font-size:var(--t-lead); }
-  .featured__starts { justify-content:start; grid-auto-columns:auto; margin-top:30px; }
-  .featured__starts .bigbtn { padding-inline:28px; }
-  .featured__tools { grid-template-columns:repeat(auto-fit, minmax(42px, 1fr)); grid-template-rows:92px; }
-  .featured__tools .tool svg { width:44px; height:114px; }
-  .home-all { grid-auto-flow:column; justify-content:center; gap:12px; }
-  .home-all .bigbtn { padding-inline:40px; }
-  /* 갤러리에서 가장 최근 작품을 건 방 */
-  .featured--work .featured__copy { padding-block:32px; }
-}
-/* 눕힌 휴대폰: 첫눈에 제목과 버튼이 모두 들어온다. */
-@media (min-width:700px) and (max-height:500px) {
-  .featured__print { margin-block:20px; }
-  .featured__copy,
-  .featured--work .featured__copy { align-self:start; padding-top:16px; }
-  .featured h2 { margin-top:0; font-size:var(--t-title); }
-  .featured__facts { margin-top:2px; }
-  .featured p { font-size:var(--t-small); }
-  .featured__starts { margin-top:14px; }
+@media (min-width:600px) {
+  .wall { grid-template-columns:repeat(auto-fill, minmax(168px, 1fr)); }
 }
 @media (min-width:900px), (min-width:700px) and (max-height:500px) {
   .home, .gallery { padding-bottom:0; }
-  .cats { top:var(--bar); }
+  .home > .appbar,
+  .gallery > .appbar { position:sticky; top:0; z-index:4; padding-right:calc(var(--gutter) - 10px); background:var(--wall); }
+  .filters { top:var(--bar); padding-block:4px 14px; }
 }
-/* 눕힌 휴대폰에서는 그림이 보이는 높이를 남기려고 종류 메뉴를 함께 올려 보낸다. */
+@media (min-width:900px) {
+  .wall { --gap:10px; grid-template-columns:repeat(auto-fill, minmax(204px, 1fr)); padding:0 var(--gutter) 32px; }
+  .tile { border-radius:6px; }
+}
+/* 눕힌 휴대폰에서는 그림이 보이는 높이를 남기려고 분류 줄을 함께 올려 보낸다. */
 @media (min-width:700px) and (max-height:500px) {
-  .cats { position:static; }
-}
-@media (min-width:1200px) {
-  .cardgrid { grid-template-columns:repeat(6, minmax(0, 1fr)); }
+  .filters { position:static; }
 }

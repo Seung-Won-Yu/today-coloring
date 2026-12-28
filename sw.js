@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = '7c5c81fd';
+const VERSION = 'f1abe4bd';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -10,8 +10,6 @@ const SHELL_FILES = [
   'css/screens/artworks/base.css',
   'css/screens/coloring/base.css',
   'css/screens/completion/reward.css',
-  'css/screens/guide/modal.css',
-  'css/screens/lobby/landing.css',
   'css/screens/maker/base.css',
   'css/screens/single/base.css',
   'js/app.js',
@@ -23,7 +21,8 @@ const SHELL_FILES = [
   'js/screens/completion.js',
   'js/screens/gallery.js',
   'js/screens/home.js',
-  'js/screens/lobby.js',
+  'js/screens/maker-endless.js',
+  'js/screens/maker-photo.js',
   'js/screens/maker.js',
   'js/screens/single.js',
   'js/single-app.js',
@@ -32,38 +31,60 @@ const SHELL_FILES = [
   'js/state/numbers.js',
   'js/state/own-arts.js',
   'js/state/painting.js',
+  'js/state/toolbox.js',
   'js/ui/brush.js',
   'js/ui/canvas-art.js',
-  'js/ui/color-tools.js',
+  'js/ui/color-picker.js',
   'js/ui/components.js',
   'js/ui/dialogs.js',
-  'js/ui/method-dialog.js',
+  'js/ui/endless-view.js',
+  'js/ui/hand.js',
   'js/ui/pan-zoom.js',
   'js/ui/replay.js',
+  'js/ui/shine.js',
+  'js/ui/tool-panel.js',
   'js/utils/assets.js',
   'js/utils/carry.js',
   'js/utils/color-guide.js',
   'js/utils/display.js',
+  'js/utils/endless-worker.mjs',
+  'js/utils/endless.mjs',
+  'js/utils/faces.js',
   'js/utils/feel.js',
+  'js/utils/glass-cuts.js',
   'js/utils/host.js',
+  'js/utils/ink.js',
+  'js/utils/materials.js',
   'js/utils/navigation.js',
   'js/utils/own-art.js',
   'js/utils/paint-page.js',
   'js/utils/paint.js',
+  'js/utils/pen.js',
+  'js/utils/photo-art.js',
   'js/utils/progress.js',
+  'js/utils/regions.js',
   'js/utils/save-image.js',
   'js/utils/sketch.js',
   'js/utils/storage.js',
+  'js/utils/stroke.js',
+  'js/utils/symmetry.js',
   'js/utils/texture.js',
+  'js/utils/tracing.js',
   'js/utils/viewport.js',
   'js/vendor/react-dom.production.min.js',
   'js/vendor/react.production.min.js',
-  'manifest.webmanifest'
+  'manifest.webmanifest',
+  'scripts/lineart/guide.mjs',
+  'scripts/lineart/ink.mjs',
+  'scripts/lineart/kit.mjs',
+  'scripts/lineart/mandala.mjs',
+  'scripts/lineart/tones.mjs'
 ];
 const PAGES = ['./', './index.html', './single.html'];
 const SHELL_CACHE = 'today-coloring-shell-v' + VERSION;
 // 도안은 파일 주소에 버전이 붙어 있어 앱이 바뀌어도 다시 받지 않고 계속 쓴다.
-const ART_CACHE = 'today-coloring-art';
+// 이름 끝의 번호를 올리면 쓰던 기기에 쌓인 옛 그림 파일이 모두 지워진다. 칠한 기록과 작품은 여기에 없다.
+const ART_CACHE = 'today-coloring-art-v2';
 const ART_PATHS = ['/assets/images/artworks/', '/assets/images/thumbs/', '/assets/images/thumbs-2x/', '/assets/images/lineart/', '/assets/images/covers/', '/assets/guides/', '/assets/fonts/', '/assets/regionmaps/', '/assets/linelayers/'];
 
 self.addEventListener('install', function(event) {
@@ -105,7 +126,8 @@ self.addEventListener('fetch', function(event) {
     return;
   }
 
-  event.respondWith(caches.match(request).then(function(cached) {
+  // 모듈(.mjs)이 서로를 부르는 주소에는 버전이 없다.
+  event.respondWith(caches.match(request, { ignoreSearch: url.pathname.endsWith('.mjs') }).then(function(cached) {
     if (cached) return cached;
     return fetch(request).then(function(response) {
       const isArtwork = ART_PATHS.some(function(path) { return url.pathname.includes(path); });

@@ -34,6 +34,13 @@
       remaining.forEach((cell) => { counts[guide.numberOf[cell.label]] += 1; });
       return counts;
     }, [guide, remaining]);
+    // totals[번호] 는 그 번호가 붙은 칸 수
+    const totals = React.useMemo(() => {
+      if (!guide) return [];
+      const counts = Array(guide.colors.length + 1).fill(0);
+      Object.values(guide.numberOf).forEach((own) => { counts[own] += 1; });
+      return counts;
+    }, [guide]);
     const findNext = (from) => [...left.keys()].slice(1).sort((a, b) => (a <= from) - (b <= from) || a - b).find((other) => left[other] > 0);
 
     // 칠하다 만 그림을 열면 아직 남은 첫 번호부터 시작한다.
@@ -64,6 +71,7 @@
       isPlaced,
       number,
       left,
+      totals,
       pick,
       noteFill: () => { hasFilledRef.current = true; },
       numberAt: (label) => isGuided ? guide.numberOf[label] : 0,

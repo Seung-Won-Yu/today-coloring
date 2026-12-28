@@ -1,9 +1,9 @@
 // 번호 따라 칠하기의 색을 칸에 잇는 계산
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadScripts, plain } from './helpers.mjs';
+import { ENGINE, loadScripts, plain } from './helpers.mjs';
 
-const { ColorGuide, PaintEngine, PaintPage } = loadScripts(['js/data/palette.js', 'js/utils/texture.js', 'js/utils/paint-page.js', 'js/utils/paint.js', 'js/utils/color-guide.js']);
+const { ColorGuide, PaintEngine, PaintPage } = loadScripts(['js/data/palette.js', ...ENGINE, 'js/utils/color-guide.js']);
 const WIDTH = 120;
 const HEIGHT = 60;
 const point = (x, y) => [x, y].map((value) => value.toString(36).padStart(2, '0')).join('');

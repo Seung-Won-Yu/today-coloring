@@ -13,9 +13,21 @@
 <script src="../js/data/artworks.js"></script>
 <script src="../js/utils/texture.js"></script>
 <script src="../js/utils/paint-page.js"></script>
+<script src="../js/utils/materials.js"></script>
+<script src="../js/utils/stroke.js"></script>
+<script src="../js/utils/symmetry.js"></script>
+<script src="../js/utils/ink.js"></script>
 <script src="../js/utils/paint.js"></script>
 <script src="../js/utils/assets.js"></script>
+<script src="../js/utils/color-guide.js"></script>
+<script src="../js/utils/pen.js"></script>
+<script src="../js/utils/faces.js"></script>
+<script src="../js/utils/regions.js"></script>
+<script src="../js/utils/tracing.js"></script>
+<script src="../js/utils/glass-cuts.js"></script>
+<script src="../js/utils/photo-art.js"></script>
 <script type="module">
+  import { GLASS } from "./lineart/glass.mjs";
   import { ITEMS } from "./lineart/items.mjs";
   import { createPage } from "./lineart/kit.mjs";
   import { chooseColors, packGuide } from "./lineart/guide.mjs";
@@ -52,9 +64,9 @@
     return { page, picks, points, guide: packGuide(picks, points) };
   }
 
-  function paintAll({ page, picks, points }) {
+  function paintAll({ page, picks, points }, medium = "pencil") {
     const session = PaintEngine.createPaintSession(page);
-    session.applyFills(points.flatMap((point, index) => point ? [{ ...point, color: picks[index].color, m: "pencil", v: 3 }] : []));
+    session.applyFills(points.flatMap((point, index) => point ? [{ ...point, color: picks[index].color, v: 3, ...(medium === "marker" ? {} : { m: medium }) }] : []));
     return createCanvas(W, H, (context) => context.putImageData(new ImageData(session.pixels, W, H), 0, 0));
   }
 
@@ -79,6 +91,13 @@
     }
   }
 
+  function shrink(full) {
+    return createCanvas(COVER_WIDTH, Math.round(COVER_WIDTH * H / W), (context) => {
+      context.imageSmoothingQuality = "high";
+      context.drawImage(full, 0, 0, context.canvas.width, context.canvas.height);
+    });
+  }
+
   function drawCover(item, made) {
     const painted = createCanvas(W, H, (context) => {
       drawRubbing(context, item.id);
@@ -90,10 +109,92 @@
       context.putImageData(new ImageData(new Uint8ClampedArray(made.page.base), W, H), 0, 0);
       context.drawImage(painted, 0, 0);
     });
-    return createCanvas(COVER_WIDTH, Math.round(COVER_WIDTH * H / W), (context) => {
-      context.imageSmoothingQuality = "high";
-      context.drawImage(full, 0, 0, context.canvas.width, context.canvas.height);
+    return shrink(full);
+  }
+
+  // ── 스테인드글라스 ──
+
+  const GLASS_COLORS = 16;
+  const GRID = { w: W / 2, h: H / 2 };
+  // 이보다 작은 칸은 옆 칸에 붙인다 (격자의 px 수).
+  const SMALL = 34;
+  // 닮은 색의 이웃한 칸은 한 면으로 본다. 깃털 하나하나가 아니라 몸의 윤곽이 남는다.
+  const FACES = 14;
+  // 빛이 닿는 곳은 밝게, 먼 곳은 어둡게 한다. 넓은 면에도 조각마다 색이 조금씩 달라 유리처럼 보인다.
+  const GLOW = 0.16;
+  const RIPPLE = 0.05;
+
+  function createRipple(seed) {
+    const waves = Array.from({ length: 6 }, (_, index) => {
+      const turn = (seed * 1.7 + index * 2.4) % 6.283;
+      const pace = 0.006 + index * 0.0035;
+      return [Math.cos(turn) * pace, Math.sin(turn) * pace, seed + index * 1.3];
     });
+    return (x, y) => waves.reduce((sum, [u, v, shift]) => sum + Math.sin(x * u + y * v + shift), 0) / waves.length;
+  }
+
+  // 선이 있던 자리까지 가까운 칸의 번호로 메운다.
+  function fillLines(labels, cells) {
+    const order = new Map(cells.map(({ label }, index) => [label, index + 1]));
+    const near = Int32Array.from(labels, (label) => order.get(label) || 0);
+    let edge = [...near.keys()].filter((pos) => near[pos]);
+    while (edge.length > 0) {
+      const next = [];
+      edge.forEach((pos) => [1, -1, W, -W].forEach((step) => {
+        const to = pos + step;
+        if (to < 0 || to >= near.length || near[to] || Math.abs(to % W - pos % W) > 1) return;
+        near[to] = near[pos];
+        next.push(to);
+      }));
+      edge = next;
+    }
+    return near;
+  }
+
+  // 원래 도안의 칸에서 윤곽을 그대로 가져와 면을 나누고, 조각마다 색이 달라지게 빛을 넣는다.
+  async function readFaces({ id, from, light }) {
+    const { w, h } = GRID;
+    const { page, picks } = await makeGuide(ITEMS.find((item) => item.id === from));
+    const near = fillLines(page.labels, page.cells);
+    const cellAt = Int32Array.from({ length: w * h }, (_, pos) => near[Math.floor(pos / w) * 2 * W + pos % w * 2] - 1);
+    const labs = picks.map(({ color }) => Regions.toLab(...[1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))));
+    const faces = Regions.limitColors(labs.map((lab, index) => ({ lab, size: page.cells[index].size })), FACES);
+    const joined = Regions.joinSameColors(cellAt, w, h, faces, SMALL);
+    const ripple = createRipple(Number(id.slice(-2)));
+    const planes = [0, 1, 2].map(() => new Float32Array(w * h));
+    cellAt.forEach((cell, pos) => {
+      const [x, y] = [pos % w, Math.floor(pos / w)];
+      const far = Math.hypot(x / w - light[0], (y / h - light[1]) * h / w);
+      const shade = GLOW * (0.55 - far) + RIPPLE * ripple(x * 2, y * 2);
+      const lab = joined.colors[joined.labels[pos]];
+      planes[0][pos] = Math.min(0.99, lab[0] + shade);
+      planes[1][pos] = lab[1] * (1 + shade);
+      planes[2][pos] = lab[2] * (1 + shade) + 0.02 * Math.max(0, 0.6 - far);
+    });
+    return { ...joined, planes, ink: null, w, h };
+  }
+
+  async function makeGlass(item) {
+    const size = { width: W, height: H, style: "glass", limit: GLASS_COLORS, least: 170, ...item };
+    const { svg, plan } = PhotoArt.drawRegions(await readFaces(item), size);
+    const src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const page = await ArtworkAssets.loadPaintPage({ id: item.id, src, isLineArt: true, version: "1" });
+    const small = createCanvas(plan.width, plan.height, (context) => context.putImageData(new ImageData(plan.rgba, plan.width, plan.height), 0, 0));
+    const { colors, numberOf } = ColorGuide.guideFromPlan(page, createCanvas(W, H, (context) => {
+      context.imageSmoothingEnabled = false;
+      context.drawImage(small, 0, 0, W, H);
+    }).getContext("2d").getImageData(0, 0, W, H));
+    const picks = page.cells.map(({ label }) => ({ color: colors[numberOf[label] - 1].c, name: colors[numberOf[label] - 1].name }));
+    const points = page.cells.map((cell) => PaintPage.findInside(page, cell));
+    return { svg, page, picks, points, guide: packGuide(picks, points) };
+  }
+
+  // 조각을 하나씩 끼워 가다 만 모습. 오른쪽 아래가 아직 비어 있다.
+  function drawGlassCover(item, { page, picks, points }) {
+    const isPlaced = ({ x, y }) => x / W + y / H * 0.9 < 1.5;
+    const placed = points.map((point, index) => ({ point, pick: picks[index] })).filter(({ point }) => point && isPlaced(point));
+    const full = paintAll({ page, points: placed.map(({ point }) => point), picks: placed.map(({ pick }) => pick) }, "marker");
+    return shrink(full);
   }
 
   // 만든 파일을 하나씩 write(경로, 내용) 로 넘긴다. 경로는 assets 폴더 안에서의 자리다.
@@ -102,6 +203,18 @@
       const made = await makeGuide(item);
       await write("guides/" + item.id + ".json", new Blob([JSON.stringify(made.guide) + "\n"], { type: "application/json" }));
       const cover = await new Promise((resolve) => drawCover(item, made).toBlob(resolve, "image/webp", COVER_QUALITY));
+      await write("images/covers/" + item.id + ".webp", cover);
+    }
+  }
+
+  // 스테인드글라스는 아직 그림이 없는 것만 만든다. 이미 있는 것을 다시 만들면 조각이 달라진다.
+  async function makeGlassFiles(write) {
+    for (const item of GLASS) {
+      if ((await fetch(`../assets/images/lineart/${item.id}.svg`, { method: "HEAD" })).ok) continue;
+      const made = await makeGlass(item);
+      await write("images/lineart/" + item.id + ".svg", new Blob([made.svg + "\n"], { type: "image/svg+xml" }));
+      await write("guides/" + item.id + ".json", new Blob([JSON.stringify(made.guide) + "\n"], { type: "application/json" }));
+      const cover = await new Promise((resolve) => drawGlassCover(item, made).toBlob(resolve, "image/webp", COVER_QUALITY));
       await write("images/covers/" + item.id + ".webp", cover);
     }
   }
@@ -120,13 +233,15 @@
     const state = document.getElementById("state");
     const root = await showDirectoryPicker({ mode: "readwrite" });
     let count = 0;
-    await makeFiles(async (path, blob) => {
+    const write = async (path, blob) => {
       await saveInto(root, path, blob);
-      state.textContent = `${++count} / ${ITEMS.length * 2}`;
+      state.textContent = `${++count}개 저장`;
       if (blob.type === "image/webp") document.getElementById("shelf").append(Object.assign(new Image(), { src: URL.createObjectURL(blob), alt: path }));
-    });
+    };
+    await makeGlassFiles(write);
+    await makeFiles(write);
     state.textContent = "모두 저장했어요. canvas-art.js 의 COVERS_VERSION 과 color-guide.js 의 GUIDES_VERSION 을 올려 주세요.";
   });
 
-  window.GuideTool = { ITEMS, makeGuide, paintAll, createCanvas, makeFiles };
+  window.GuideTool = { ITEMS, makeGuide, makeGlass, drawGlassCover, paintAll, createCanvas, makeFiles, makeGlassFiles };
 </script>

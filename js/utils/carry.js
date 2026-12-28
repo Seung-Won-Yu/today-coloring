@@ -9,9 +9,6 @@
   const isShown = ({ width, bottom, right, top, left }) => width > 0 && bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth;
   const findCenter = ({ left, top, width, height }) => ({ x: left + width / 2, y: top + height / 2 });
 
-  // 액자에 든 그림은 액자를 빼고 그림만 옮긴다. 그래야 앞뒤 화면의 선이 어긋나지 않는다.
-  const pickSheet = (element) => element.classList.contains("print--framed") ? element.firstElementChild : element;
-
   // findRoot  그림을 찾을 곳
   function createCarry(findRoot) {
     // 마지막으로 누른 자리와, 화면마다 그림이 떠난 자리. 한 도안이 여러 곳에 걸려 있으면 여기서 가장 가까운 그림을 고른다.
@@ -32,7 +29,7 @@
         const center = findCenter(rect);
         return spot ? Math.hypot(center.x - spot.x, center.y - spot.y) : 0;
       };
-      return Array.from(findRoot().querySelectorAll(`[data-picture="${CSS.escape(picture)}"]`), pickSheet)
+      return Array.from(findRoot().querySelectorAll(`[data-picture="${CSS.escape(picture)}"]`))
         .map((element) => ({ element, rect: element.getBoundingClientRect() }))
         .filter(({ rect }) => isShown(rect))
         .sort((a, b) => far(a) - far(b))[0];

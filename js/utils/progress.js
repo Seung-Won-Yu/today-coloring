@@ -4,7 +4,7 @@
   const DAY_STEP = 37;
 
   function sameFill(a, b) {
-    return Boolean(a && b) && a.x === b.x && a.y === b.y && a.color === b.color && a.m === b.m;
+    return Boolean(a && b) && a.x === b.x && a.y === b.y && a.color === b.color && a.m === b.m && a.s === b.s && a.to === b.to;
   }
 
   // next 가 previous 에서 이어 칠한 그림인지 (같은 그림도 포함)

@@ -9,7 +9,7 @@ const isShown = (char) => char > "~" && char.trim() !== "";
 
 // 주석은 화면에 나오지 않는다.
 export function listChars() {
-  const scripts = readdirSync(new URL("js", ROOT), { recursive: true }).map((file) => "js/" + file.replaceAll("\\", "/")).filter((file) => file.endsWith(".js") && !file.includes("/vendor/"));
+  const scripts = readdirSync(new URL("js", ROOT), { recursive: true }).map((file) => "js/" + file.replaceAll("\\", "/")).filter((file) => /\.m?js$/.test(file) && !file.includes("/vendor/"));
   const text = [
     ...scripts.map((file) => read(file).replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/\s.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")),
     ...["index.html", "single.html"].map((file) => read(file).replace(/<!--[\s\S]*?-->/g, ""))

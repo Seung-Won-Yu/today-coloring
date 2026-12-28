@@ -1,376 +1,78 @@
-// 내 도안 만들기. 고른 사진이나 그림을 종이에 맞춰 놓으면 곧바로 선 도안으로 바뀐다.
+// 만들기. 끝없이 이어지는 무늬의 벽에서 마음에 드는 것을 고르거나, 내 사진과 그림을 도안으로 바꾼다.
 (function() {
   const e = React.createElement;
-  const { Icon, BigButton } = window.UIComponents;
-
-  const PAPER = window.LINE_ART_SIZE;
-  const PHOTO_WIDTH = 448;
-  // 아주 큰 사진은 끌어 옮길 때 버거우므로 먼저 이 크기로 줄여 둔다.
-  const WORK_LIMIT = 2200;
-  const MAX_ZOOM = 5;
-  const SETTLE_TIME = 260;
-  const NUDGE = 40;
-  const HARD_CELLS = 170;
-  const EASY_CELLS = 48;
-  const TITLE_LIMIT = 20;
-  const KINDS = [
-    { id: "photo", name: "사진" },
-    { id: "lines", name: "선 그림" }
+  const { Icon } = window.UIComponents;
+  const { ANY, LEVELS, EndlessWall, state: endlessWall } = window.EndlessWall;
+  const { PhotoStart, PhotoMaker } = window.PhotoMaker;
+  const MODES = [
+    { id: "endless", name: "끝없는 도안" },
+    { id: "photo", name: "내 사진으로" }
   ];
-  const DETAILS = {
-    photo: { label: "칸 크기", first: "medium", options: [{ id: "large", name: "큼직하게" }, { id: "medium", name: "보통" }, { id: "small", name: "촘촘하게" }] },
-    lines: { label: "살릴 선", first: "normal", options: [{ id: "bold", name: "진한 선만" }, { id: "normal", name: "보통" }, { id: "faint", name: "연한 선도" }] }
-  };
+  // 한 번 읽은 무늬 종류. 다시 들어왔을 때 분류 줄이 늦게 뜨지 않게 한다.
+  let loadedKinds = [];
 
-  // ── 그림 읽기와 바꾸기 ──
-
-  async function openPicture(file) {
-    const url = URL.createObjectURL(file);
-    try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const scale = Math.min(1, WORK_LIMIT / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext("2d");
-      // 배경이 투명한 그림은 흰 종이 위에 놓인 것으로 본다.
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      return canvas;
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  }
-
-  function turn(picture) {
-    const canvas = document.createElement("canvas");
-    canvas.width = picture.height;
-    canvas.height = picture.width;
-    const context = canvas.getContext("2d");
-    context.translate(canvas.width, 0);
-    context.rotate(Math.PI / 2);
-    context.drawImage(picture, 0, 0);
-    return canvas;
-  }
-
-  // 바꾸는 계산(sketch.js)은 이 화면에서만 쓰므로 여기서 불러온다. 주소는 index.html 에 적혀 있다.
-  const SKETCH_SRC = document.getElementById("late-files").content.querySelector("script[src*='utils/sketch.js']").getAttribute("src");
-  let sketchLoading = null;
-  function loadSketch() {
-    if (!sketchLoading) {
-      sketchLoading = new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = SKETCH_SRC;
-        script.onload = () => resolve(window.Sketch);
-        script.onerror = () => {
-          sketchLoading = null;
-          script.remove();
-          reject(new Error("도안을 만드는 파일을 불러오지 못했습니다"));
-        };
-        document.head.append(script);
-      });
-    }
-    return sketchLoading;
-  }
-
-  // 계산은 워커에 맡겨 화면이 멈추지 않게 한다. 워커를 열 수 없으면 여기서 바로 한다.
-  function createConverter() {
-    const waiting = new Map();
-    let worker = null;
-    let count = 0;
-    const convertHere = async (request) => {
-      const { PaintPage } = window;
-      const Sketch = await loadSketch();
-      // 화면에 '바꾸는 중'이 먼저 보이게 한다.
-      await new Promise((resolve) => window.setTimeout(resolve, 30));
-      const kind = request.kind || (Sketch.looksLikeLines(request.rgba, request.width, request.height) ? "lines" : "photo");
-      const { rgba, colors } = Sketch.draw({ ...request, kind });
-      return { kind, rgba, colors, cells: PaintPage.createPaintPage(PaintPage.readOwnArt(rgba, request.width, request.height)).cells.length };
-    };
-    const giveUp = () => {
-      worker = null;
-      waiting.forEach(({ request, resolve, reject }) => convertHere(request).then(resolve, reject));
-      waiting.clear();
-    };
-    try {
-      worker = new Worker(SKETCH_SRC);
-      worker.onerror = giveUp;
-      worker.onmessage = ({ data }) => {
-        const job = waiting.get(data.id);
-        if (!job) return;
-        waiting.delete(data.id);
-        if (data.error) job.reject(new Error(data.error));
-        else job.resolve(data);
-      };
-    } catch (_) {
-    }
-    return {
-      convert(request) {
-        if (!worker) return convertHere(request);
-        return new Promise((resolve, reject) => {
-          const id = ++count;
-          waiting.set(id, { request, resolve, reject });
-          worker.postMessage({ id, ...request });
-        });
-      },
-      dispose: () => { if (worker) worker.terminate(); }
-    };
-  }
-
-  const toBuffer = (canvas, type, quality) => new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? blob.arrayBuffer().then(resolve, reject) : reject(new Error("그림을 저장할 수 없습니다")), type, quality));
-
-  // ── 종이 위의 자리 ──
-  // view 는 그림 가운데가 종이의 어디에 있는지(x, y)와 배율(scale). 단위는 모두 종이의 픽셀이다.
-
-  const fitScale = (picture) => Math.min(PAPER.width / picture.width, PAPER.height / picture.height);
-  const fillScale = (picture) => Math.max(PAPER.width / picture.width, PAPER.height / picture.height);
-
-  function keepOnPaper(picture, view) {
-    const scale = Math.max(fitScale(picture), Math.min(fillScale(picture) * MAX_ZOOM, view.scale));
-    const hold = (value, paper, length) => {
-      const slack = (length * scale - paper) / 2;
-      return slack <= 0 ? paper / 2 : Math.max(paper / 2 - slack, Math.min(paper / 2 + slack, value));
-    };
-    return { scale, x: hold(view.x, PAPER.width, picture.width), y: hold(view.y, PAPER.height, picture.height) };
-  }
-
-  const placeCenter = (picture, scale) => keepOnPaper(picture, { scale, x: PAPER.width / 2, y: PAPER.height / 2 });
-
-  function zoomAt(picture, view, point, scale) {
-    const limited = keepOnPaper(picture, { ...view, scale }).scale;
-    const ratio = limited / view.scale;
-    return keepOnPaper(picture, { scale: limited, x: point.x + (view.x - point.x) * ratio, y: point.y + (view.y - point.y) * ratio });
-  }
-
-  function drawOnPaper(canvas, picture, view) {
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.imageSmoothingQuality = "high";
-    context.drawImage(picture, view.x - picture.width * view.scale / 2, view.y - picture.height * view.scale / 2, picture.width * view.scale, picture.height * view.scale);
-  }
-
-  // 끌기·벌리기·휠로 그림을 옮긴다. 손을 대는 동안 onMove, 멈추면 onRest 를 부른다.
-  function usePlacing(paperRef, optionsRef) {
+  // 그림 파일을 화면 아무 데나 끌어 놓거나 붙여 넣으면 onFile 이 받는다.
+  function useDroppedFile(onFile) {
+    const onFileRef = React.useRef(onFile);
+    onFileRef.current = onFile;
     React.useEffect(() => {
-      const paper = paperRef.current;
-      const pointers = new Map();
-      let restTimer = 0;
-      const toPaper = (point) => {
-        const rect = paper.getBoundingClientRect();
-        return { x: (point.x - rect.left) / rect.width * PAPER.width, y: (point.y - rect.top) / rect.height * PAPER.height };
-      };
-      const middle = (points) => ({ x: points.reduce((sum, point) => sum + point.x, 0) / points.length, y: points.reduce((sum, point) => sum + point.y, 0) / points.length });
-      const gap = ([a, b]) => b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 1;
-      const handleDown = (event) => {
-        if (!optionsRef.current.picture || event.pointerType === "mouse" && event.button !== 0 || pointers.size >= 2) return;
-        paper.setPointerCapture(event.pointerId);
-        pointers.set(event.pointerId, toPaper({ x: event.clientX, y: event.clientY }));
-      };
-      const handleMove = (event) => {
-        if (!pointers.has(event.pointerId)) return;
-        const { picture, view, onMove } = optionsRef.current;
-        const before = [...pointers.values()];
-        pointers.set(event.pointerId, toPaper({ x: event.clientX, y: event.clientY }));
-        const after = [...pointers.values()];
-        const [from, to] = [middle(before), middle(after)];
-        const moved = { ...view, x: view.x + to.x - from.x, y: view.y + to.y - from.y };
-        onMove(after.length === 2 ? zoomAt(picture, moved, to, view.scale * gap(after) / gap(before)) : keepOnPaper(picture, moved));
-      };
-      const handleUp = (event) => {
-        if (pointers.delete(event.pointerId) && pointers.size === 0) optionsRef.current.onRest();
-      };
-      const handleWheel = (event) => {
-        const { picture, view, onMove } = optionsRef.current;
-        if (!picture) return;
+      const take = (event, files) => {
+        const file = Array.from(files).find(({ type }) => type.startsWith("image/"));
+        if (!file) return;
         event.preventDefault();
-        onMove(zoomAt(picture, view, toPaper({ x: event.clientX, y: event.clientY }), view.scale * Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.002))));
-        window.clearTimeout(restTimer);
-        restTimer = window.setTimeout(() => optionsRef.current.onRest(), SETTLE_TIME);
+        onFileRef.current(file);
       };
-      const listeners = [["pointerdown", handleDown], ["pointermove", handleMove], ["pointerup", handleUp], ["pointercancel", handleUp], ["wheel", handleWheel, { passive: false }]];
-      listeners.forEach(([name, listener, options]) => paper.addEventListener(name, listener, options));
-      return () => {
-        window.clearTimeout(restTimer);
-        listeners.forEach(([name, listener]) => paper.removeEventListener(name, listener));
+      const handleOver = (event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); };
+      const handleDrop = (event) => {
+        // 그림이 아니어도 브라우저가 그 파일을 열어 앱을 떠나지 않게 한다.
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+        take(event, event.dataTransfer.files);
       };
+      const handlePaste = (event) => take(event, event.clipboardData.files);
+      const listeners = [["dragover", handleOver], ["drop", handleDrop], ["paste", handlePaste]];
+      listeners.forEach(([name, listener]) => window.addEventListener(name, listener));
+      return () => listeners.forEach(([name, listener]) => window.removeEventListener(name, listener));
     }, []);
   }
 
-  function Segment({ label, options, value, onSelect }) {
-    return e("div", { className: "settings-field", role: "group", "aria-label": label },
-      e("h3", null, label),
-      e("div", { className: "settings-segment", style: { "--count": options.length } }, options.map((option) => e("button", {
-        key: option.id,
-        type: "button",
-        className: "settings-segment__btn",
-        "aria-pressed": option.id === value,
-        onClick: () => onSelect(option.id)
-      }, option.name)))
-    );
-  }
-
-  // onSave 는 { title, line, photo, colors, difficulty } 를 받아 저장하고, 저장하지 못하면 던진다.
-  function MakerScreen({ file, defaultTitle, onBack, onSave, onPickAnother }) {
-    const paperRef = React.useRef(null);
-    const photoRef = React.useRef(null);
-    const lineRef = React.useRef(null);
-    const converterRef = React.useRef(null);
-    const requestRef = React.useRef(0);
-    const [picture, setPicture] = React.useState(null);
-    const [failed, setFailed] = React.useState(false);
-    const [view, setView] = React.useState(null);
-    // 종류를 사람이 고르기 전에는 비워 두고, 그림을 보고 알아서 정한다.
-    const [kind, setKind] = React.useState(null);
-    const [details, setDetails] = React.useState({ photo: DETAILS.photo.first, lines: DETAILS.lines.first });
-    const [result, setResult] = React.useState(null);
-    const [isMoving, setIsMoving] = React.useState(false);
-    const [isSaving, setIsSaving] = React.useState(false);
-    const [title, setTitle] = React.useState(defaultTitle);
-    const shownKind = kind || result && result.kind || "photo";
-
+  // onSave 는 OwnArt.add 가 받는 도안을 넘겨받아 저장하고, 저장하지 못하면 던진다.
+  function MakerScreen({ mode, onMode, file, onFile, number, onPickFile, onSave, onFail }) {
+    const screenRef = React.useRef(null);
+    const [kinds, setKinds] = React.useState(loadedKinds);
+    // 고른 종류가 바뀔 때마다 벽을 새로 건다.
+    const [version, setVersion] = React.useState(0);
+    const isEndless = mode === "endless";
+    useDroppedFile(onFile);
     React.useEffect(() => {
-      converterRef.current = createConverter();
-      return () => converterRef.current.dispose();
+      window.EndlessView.load().then(({ KINDS: all }) => {
+        loadedKinds = all;
+        setKinds(all);
+      }).catch(onFail);
     }, []);
-
-    React.useEffect(() => {
-      let cancelled = false;
-      // 앞 그림에서 늦게 온 결과가 새 그림의 것으로 보이지 않게 한다.
-      requestRef.current++;
-      setPicture(null);
-      setFailed(false);
-      setResult(null);
-      setKind(null);
-      openPicture(file).then((opened) => {
-        if (cancelled) return;
-        setPicture(opened);
-        setView(placeCenter(opened, fillScale(opened)));
-      }).catch(() => { if (!cancelled) setFailed(true); });
-      return () => { cancelled = true; };
-    }, [file]);
-
-    React.useLayoutEffect(() => { if (picture) drawOnPaper(photoRef.current, picture, view); }, [picture, view]);
-
-    // 자리나 고른 값이 바뀌고 잠시 멈추면 다시 바꾼다. 늦게 온 옛 결과는 버린다.
-    const detail = details[shownKind];
-    React.useEffect(() => {
-      if (!picture || isMoving) return;
-      const id = ++requestRef.current;
-      setResult((current) => current && { ...current, isOld: true });
-      const timer = window.setTimeout(async () => {
-        const { width, height } = PAPER;
-        const rgba = photoRef.current.getContext("2d").getImageData(0, 0, width, height).data;
-        try {
-          const made = await converterRef.current.convert({ rgba, width, height, kind, detail });
-          if (id !== requestRef.current) return;
-          lineRef.current.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(made.rgba.buffer), width, height), 0, 0);
-          setResult({ id, kind: made.kind, colors: made.colors, cells: made.cells });
-        } catch (_) {
-          if (id === requestRef.current) setFailed(true);
-        }
-      }, 60);
-      return () => window.clearTimeout(timer);
-    }, [picture, isMoving, isMoving ? null : view, kind, kind ? detail : details]);
-
-    const place = (next) => {
-      requestRef.current++;
-      setResult((current) => current && { ...current, isOld: true });
-      setView(next);
+    React.useLayoutEffect(() => { if (isEndless) screenRef.current.scrollTop = endlessWall.top; }, [isEndless, kinds.length > 0]);
+    const rehang = (patch) => {
+      Object.assign(endlessWall, { patterns: [], top: 0 }, patch);
+      screenRef.current.scrollTop = 0;
+      setVersion(version + 1);
     };
-    const optionsRef = React.useRef({});
-    optionsRef.current = {
-      picture,
-      view,
-      onMove: (next) => {
-        optionsRef.current.view = next;
-        setIsMoving(true);
-        place(next);
-      },
-      onRest: () => setIsMoving(false)
-    };
-    usePlacing(paperRef, optionsRef);
-
-    const isFilled = Boolean(picture && view) && view.scale >= fillScale(picture) * 0.999;
-    const handleKey = (event) => {
-      if (!picture) return;
-      const steps = { ArrowLeft: [-NUDGE, 0], ArrowRight: [NUDGE, 0], ArrowUp: [0, -NUDGE], ArrowDown: [0, NUDGE] };
-      const zooms = { "+": 1.15, "=": 1.15, "-": 1 / 1.15 };
-      if (steps[event.key]) place(keepOnPaper(picture, { ...view, x: view.x + steps[event.key][0], y: view.y + steps[event.key][1] }));
-      else if (zooms[event.key]) place(zoomAt(picture, view, { x: PAPER.width / 2, y: PAPER.height / 2 }, view.scale * zooms[event.key]));
-      else return;
-      event.preventDefault();
-    };
-    const rotate = () => {
-      const turned = turn(picture);
-      setPicture(turned);
-      place(placeCenter(turned, isFilled ? fillScale(turned) : fitScale(turned)));
-    };
-
-    const isReady = Boolean(result) && !result.isOld && !isMoving;
-    const save = async () => {
-      setIsSaving(true);
-      try {
-        let photo = null;
-        if (result.kind === "photo") {
-          const small = document.createElement("canvas");
-          small.width = PHOTO_WIDTH;
-          small.height = PHOTO_WIDTH * PAPER.height / PAPER.width;
-          drawOnPaper(small, photoRef.current, { x: small.width / 2, y: small.height / 2, scale: small.width / PAPER.width });
-          photo = await toBuffer(small, "image/jpeg", 0.82);
-        }
-        await onSave({
-          title: title.trim() || defaultTitle,
-          line: await toBuffer(lineRef.current, "image/png"),
-          photo,
-          colors: result.colors,
-          difficulty: result.cells <= EASY_CELLS ? "easy" : result.cells <= HARD_CELLS ? "normal" : "hard"
-        });
-      } catch (_) {
-        setIsSaving(false);
-      }
-    };
-
-    const { label, options } = DETAILS[shownKind];
-    const status = isReady ? result.cells > 0 ? `칠할 칸 ${result.cells}개` : "칠할 칸을 찾지 못했어요. 다른 그림을 골라 주세요." : "선을 그리는 중";
-    return e("div", { className: "screen maker" },
-      e("header", { className: "appbar maker__bar" },
-        e("button", { type: "button", className: "appbar__back icon-btn", onClick: onBack, "aria-label": "목록" }, e(Icon, { name: "back", size: 26 })),
-        e("h1", { className: "appbar__center-title" }, "내 도안 만들기"),
-        e("button", { type: "button", className: "text-btn", onClick: onPickAnother }, "다른 그림")
+    const filter = (name, isOn, onClick) => e("button", { key: name, type: "button", className: "filter" + (isOn ? " filter--on" : ""), "aria-pressed": isOn, onClick }, name);
+    return e("div", { ref: screenRef, className: "screen maker" + (isEndless ? " maker--endless" : ""), onScroll: () => { if (isEndless) endlessWall.top = screenRef.current.scrollTop; } },
+      e("header", { className: "appbar" },
+        e("h1", { className: "wordmark" }, "오늘의 색칠"),
+        isEndless && e("div", { className: "appbar__tools" }, e("button", { type: "button", className: "appbar__any", onClick: () => rehang({}) }, e(Icon, { name: "dice", size: 22 }), "다시 섞기"))
       ),
-      e("div", { className: "maker__stage" },
-        e("div", {
-          ref: paperRef,
-          className: "print maker__paper" + (isReady ? " is-drawn" : "") + (isMoving ? " is-moving" : ""),
-          tabIndex: 0,
-          role: "group",
-          "aria-label": "그림 자리. 화살표로 옮기고 더하기, 빼기로 크기를 바꿔요.",
-          onKeyDown: handleKey
-        },
-          e("canvas", { ref: photoRef, width: PAPER.width, height: PAPER.height, "aria-hidden": "true" }),
-          e("canvas", { ref: lineRef, className: "maker__line", width: PAPER.width, height: PAPER.height, "aria-hidden": "true" }),
-          failed && e("p", { className: "maker__failed", role: "alert" }, "이 그림은 열 수 없어요. JPG나 PNG 그림을 골라 주세요.")
+      e("div", { className: "filters", role: "group", "aria-label": "만드는 방법과 무늬" },
+        MODES.map(({ id, name }) => filter(name, id === mode, () => onMode(id))),
+        isEndless && kinds.length > 0 && e(React.Fragment, null,
+          e("span", { className: "filters__gap", "aria-hidden": "true" }),
+          [{ id: ANY, name: ANY }, ...kinds].map(({ id, name }) => filter(name, id === endlessWall.kind, () => rehang({ kind: id }))),
+          e("span", { className: "filters__gap", "aria-hidden": "true" }),
+          LEVELS.map(({ id, name }) => filter(name, id === endlessWall.level, () => rehang({ level: id })))
         )
       ),
-      e("div", { className: "maker__panel" },
-        e("div", { className: "maker__place" },
-          e("p", { role: "status" }, failed ? "" : status),
-          e("button", { type: "button", className: "text-btn", disabled: !picture, onClick: () => place(placeCenter(picture, isFilled ? fitScale(picture) : fillScale(picture))) }, isFilled ? "전체 담기" : "꽉 채우기"),
-          e("button", { type: "button", className: "text-btn", disabled: !picture, onClick: rotate }, "돌리기")
-        ),
-        e(Segment, { label: "올린 그림", options: KINDS, value: shownKind, onSelect: setKind }),
-        e(Segment, { label, options, value: detail, onSelect: (id) => setDetails({ ...details, [shownKind]: id }) }),
-        e("label", { className: "settings-field name-field" },
-          e("h3", null, "이름"),
-          e("input", { type: "text", value: title, maxLength: TITLE_LIMIT, enterKeyHint: "done", onChange: (event) => setTitle(event.target.value), onKeyDown: (event) => { if (event.key === "Enter") event.target.blur(); } })
-        ),
-        e(BigButton, { className: "maker__save", onClick: save, disabled: !isReady || isSaving || result.cells === 0 }, isSaving ? "저장하는 중" : "이 도안 칠하기"),
-        e("p", { className: "maker__note" }, "올린 그림은 이 기기 밖으로 나가지 않아요.")
-      )
+      isEndless ? e(EndlessWall, { key: version, kinds, version, onSave, onFail })
+        : file ? e(PhotoMaker, { file, defaultTitle: `내 도안 ${number}`, onSave, onPick: onPickFile })
+        : e(PhotoStart, { onPick: onPickFile })
     );
   }
 

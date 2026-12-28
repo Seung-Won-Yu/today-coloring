@@ -53,7 +53,7 @@
     React.useEffect(() => {
       let timer = 0;
       let cancelled = false;
-      const colors = window.ColorTools.findSet(art.set, window.ColorTools.listSets(art)).colors.map((item) => item.c);
+      const colors = window.Toolbox.listSets(art)[0].colors.map((item) => item.c);
       const guiding = window.ColorGuide.load(art).catch(() => null);
       Promise.all([window.ArtworkAssets.loadPaintPage(art), guiding]).then(([page, guide]) => {
         if (cancelled) return;

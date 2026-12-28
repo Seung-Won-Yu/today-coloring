@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadScripts, plain } from './helpers.mjs';
+import { ENGINE, loadScripts, plain } from './helpers.mjs';
 
-const { PaintEngine, PaintPage } = loadScripts(['js/utils/texture.js', 'js/utils/paint-page.js', 'js/utils/paint.js']);
+const { PaintEngine, PaintPage } = loadScripts(ENGINE);
 const RED = '#E0584F';
 const BLUE = '#3E6FB0';
 

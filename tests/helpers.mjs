@@ -36,3 +36,6 @@ export function createStorage(initial = {}, limit = Infinity) {
 
 // vm 안에서 만든 객체는 원형이 달라 deepStrictEqual 이 실패하므로 값만 떼어 비교한다.
 export const plain = (value) => JSON.parse(JSON.stringify(value));
+
+// 색칠 엔진을 이루는 파일들
+export const ENGINE = ['texture', 'paint-page', 'materials', 'stroke', 'symmetry', 'ink', 'paint'].map((name) => `js/utils/${name}.js`);

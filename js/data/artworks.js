@@ -12,7 +12,7 @@ var ARTWORK_IDS = [
 // 선 도안은 SVG 한 장이고, 이 크기로 그린 자리를 기준으로 색칠 기록을 남긴다. 바꾸면 저장된 그림이 어긋난다.
 var LINE_ART_SIZE = { width: 896, height: 1200 };
 
-var CATEGORY_ORDER = ['만다라', '무늬', '꽃과 식물', '동물과 자연', '풍경 여행', '일상 소품', '전통과 공예'];
+var CATEGORY_ORDER = ['스테인드글라스', '만다라', '무늬', '꽃과 식물', '동물과 자연', '풍경 여행', '일상 소품', '전통과 공예'];
 
 // difficulty 는 칸 수로 정한다. easy 60칸까지, normal 200칸까지, 나머지는 hard. 선 도안은 시험이 확인한다 (tests/shell.test.mjs).
 // set 은 먼저 권하는 색 조합 (palette.js)
@@ -105,7 +105,9 @@ function createLineArtwork(item) {
 window.LINE_ART_SIZE = LINE_ART_SIZE;
 window.ARTWORKS = ARTWORK_IDS.map(function(label) {
   return createVerticalArtwork(Number(label));
-}).concat((window.LINE_ARTWORKS || []).map(createLineArtwork));
+}).concat((window.LINE_ARTWORKS || []).filter(function(item) { return !item.isShelved; }).map(createLineArtwork));
+// 벽에서 내린 도안. 칠하던 그림과 완성한 그림을 열 때만 쓴다.
+window.SHELVED_ARTWORKS = (window.LINE_ARTWORKS || []).filter(function(item) { return item.isShelved; }).map(createLineArtwork);
 window.ARTWORK_SAVE_VERSION = ARTWORK_SAVE_VERSION;
 // 다시 그리기 전의 도안. 목록에는 내놓지 않고, 칠하던 그림을 열 때만 쓴다.
 window.RETIRED_ARTWORKS = (window.RETIRED_LINE_ARTWORKS || []).map(function(item) {
@@ -115,7 +117,7 @@ window.RETIRED_ARTWORKS = (window.RETIRED_LINE_ARTWORKS || []).map(function(item
 window.OWN_ARTWORKS = [];
 window.findArtwork = function(id) {
   var matches = function(art) { return art.id === id; };
-  return window.ARTWORKS.find(matches) || window.OWN_ARTWORKS.find(matches) || window.RETIRED_ARTWORKS.find(matches) || null;
+  return window.ARTWORKS.find(matches) || window.OWN_ARTWORKS.find(matches) || window.SHELVED_ARTWORKS.find(matches) || window.RETIRED_ARTWORKS.find(matches) || null;
 };
 
 window.CATEGORIES = ['전체'].concat(CATEGORY_ORDER);

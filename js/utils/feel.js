@@ -6,7 +6,13 @@
   const BASE_FREQUENCY = 392;
   const VOICES = {
     pencil: { frequency: 3100, q: 0.7, level: 0.05 },
+    crayon: { frequency: 1900, q: 0.5, level: 0.06 },
     marker: { frequency: 1150, q: 1.1, level: 0.032 },
+    air: { frequency: 5200, q: 0.4, level: 0.022 },
+    metal: { frequency: 1500, q: 1.4, level: 0.026 },
+    glitter: { frequency: 6400, q: 1.6, level: 0.05 },
+    erase: { frequency: 900, q: 0.6, level: 0.055 },
+    blend: { frequency: 640, q: 0.7, level: 0.03 },
     water: { frequency: 520, q: 0.6, level: 0.05 }
   };
   let audio = null;

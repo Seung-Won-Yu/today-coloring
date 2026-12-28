@@ -4,8 +4,10 @@ import { readdirSync } from "node:fs";
 import test from "node:test";
 import { read, ROOT } from "./helpers.mjs";
 
+// 화면이 실제로 부르는 파일만 본다.
+const pages = ["index.html", "single.html", "scripts/guides.html"].map(read).join("\n");
 const files = readdirSync(ROOT + "/js", { recursive: true }).map((file) => "js/" + file.replaceAll("\\", "/"))
-  .filter((file) => file.endsWith(".js") && !file.includes("/vendor/"));
+  .filter((file) => file.endsWith(".js") && !file.includes("/vendor/") && pages.includes(file));
 const sources = files.map((file) => ({ file, code: read(file).replace(/^\s*\/\/.*$/gm, "") }));
 const splitNames = (list) => list.split(",").map((item) => item.trim().split(":")[0].trim()).filter((name) => /^\w+$/.test(name));
 

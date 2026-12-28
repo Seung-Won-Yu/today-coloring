@@ -1,45 +1,26 @@
 /* 색·글자 크기·그림자의 기준과 여러 화면이 함께 쓰는 부품.
-   원칙: 그림자는 그림(.print, .canvasinner)만 가진다. 나머지는 글자와 얇은 선으로 그린다. */
+   원칙: 화면은 색기 없는 어두운 회색 하나로 두고, 색은 그림과 물감에만 있다. */
 /* 앱에 나오는 글자만 담은 글꼴 (scripts/font.py). 사용자가 적은 이름처럼 여기 없는 글자는 다음 글꼴이 맡는다. */
-@font-face { font-family:"Today Sans"; src:url("../../assets/fonts/today-sans.woff2?v=1") format("woff2"); font-weight:500 800; font-display:swap; }
+@font-face { font-family:"Today Sans"; src:url("../../assets/fonts/today-sans.woff2?v=3") format("woff2"); font-weight:500 800; font-display:swap; }
 
-:root,
-[data-theme="warm"] {
-  --wall:#F2F1ED;
-  --sheet:#FCFBF9;
-  --ink:#24221E;
-  --ink-2:#625E56;
-  --line:rgba(36, 34, 30, .14);
-  --track:rgba(36, 34, 30, .14);
-  --accent:#2C5B49;
-  --accent-press:#234A3B;
-  --danger:#9E3A2B;
-  --print-shadow:0 1px 2px rgba(36, 34, 30, .18), 0 14px 28px -14px rgba(36, 34, 30, .38);
-}
-
-[data-theme="cool"] {
-  --wall:#ECF0F2;
-  --sheet:#FAFCFD;
-  --ink:#1E2830;
-  --ink-2:#53606A;
-  --line:rgba(30, 40, 48, .15);
-  --track:rgba(30, 40, 48, .15);
-  --accent:#2D5D83;
-  --accent-press:#234A69;
-  --print-shadow:0 1px 2px rgba(30, 40, 48, .18), 0 14px 28px -14px rgba(30, 40, 48, .38);
-}
-
-[data-theme="contrast"] {
-  --wall:#fff;
-  --sheet:#fff;
-  --ink:#000;
-  --ink-2:#1F1F1F;
-  --line:#000;
-  --track:#C4C4C4;
-  --accent:#000;
-  --accent-press:#333;
-  --danger:#8E1600;
-  --print-shadow:0 0 0 2px #000;
+:root {
+  color-scheme:dark;
+  --wall:#232325;
+  --desk:#3B3B3D;
+  --panel:#29292B;
+  --sheet:#2E2E31;
+  --key:#38383B;
+  --key-on:#F4F3F0;
+  --key-on-ink:#1D1D1F;
+  --ink:#F2F1EE;
+  --ink-2:#ABABAF;
+  --line:rgba(255, 255, 255, .1);
+  --track:rgba(255, 255, 255, .16);
+  --accent:#F4F3F0;
+  --accent-press:#DDDCD8;
+  --danger:#FF8F7C;
+  --radius:10px;
+  --print-shadow:0 1px 2px rgba(0, 0, 0, .3), 0 18px 40px -18px rgba(0, 0, 0, .6);
 }
 
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -69,19 +50,16 @@ button:disabled { cursor:default; }
 :focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 [tabindex="-1"]:focus { outline:none; }
 
-/* 글자 크기는 역할마다 하나. 설정의 글씨 크기(--fs)가 모두에 곱해진다. */
+/* 글자 크기는 역할마다 하나 */
 .app {
-  --t-poster:calc(56px * var(--fs, 1));
-  --t-display:calc(38px * var(--fs, 1));
-  --t-title:calc(28px * var(--fs, 1));
-  --t-head:calc(21px * var(--fs, 1));
-  --t-lead:calc(17px * var(--fs, 1));
-  --t-body:calc(16px * var(--fs, 1));
-  --t-small:calc(14px * var(--fs, 1));
-  --t-label:calc(12px * var(--fs, 1));
-  --bar:64px;
-  --gutter:max(18px, var(--side), calc((100% - var(--content)) / 2));
-  --content:1240px;
+  --t-title:28px;
+  --t-head:21px;
+  --t-lead:17px;
+  --t-body:16px;
+  --t-small:14px;
+  --t-label:12px;
+  --bar:56px;
+  --gutter:max(12px, var(--side));
   position:relative;
   height:100%;
   overflow:hidden;
@@ -103,8 +81,6 @@ button:disabled { cursor:default; }
   min-height:var(--bar);
   padding:env(safe-area-inset-top) var(--gutter) 0;
 }
-/* 둥근 누름 영역이 아니라 아이콘 모양이 오른쪽 선에 맞게 */
-.appbar__settings { margin-right:-12px; }
 
 /* ── 벽에 걸린 그림 한 장 ── */
 .print {
@@ -116,43 +92,14 @@ button:disabled { cursor:default; }
   background:#fff;
   box-shadow:var(--print-shadow);
 }
-.print--framed {
-  --mat:9px;
-  aspect-ratio:auto;
-  padding:var(--mat);
-}
-.print--framed > .canvas-art-shell,
-.print--framed > .painted-thumb,
-.print--framed > .painted-print { height:auto; aspect-ratio:269 / 360; }
-
 /* 사파리는 소수점 폭의 틀에서 그림을 잘라 내면 가장자리에 흰 실금을 남긴다.
    그림이 틀과 같은 크기일 때는 자르지 않고, 흰 종이와 둥근 모서리도 그림이 직접 갖는다. */
-.print:not(.print--framed):has(> :is(img, .canvas-art-shell, .painted-thumb)) { overflow:visible; background:none; }
-.print:not(.print--framed) :is(img, .canvas-art-shell) { border-radius:2px; }
-.print:not(.print--framed) :is(img, .canvas-art-shell:not(.is-ready)) { background:#fff; }
+.print:has(> :is(img, .canvas-art-shell, .painted-thumb)) { overflow:visible; background:none; }
+.print :is(img, .canvas-art-shell) { border-radius:2px; }
+.print :is(img, .canvas-art-shell:not(.is-ready)) { background:#fff; }
 
 /* 크게 걸 때 표지 위에 겹치는 도안의 선 */
 .artwork-image--lines { position:absolute; inset:0; mix-blend-mode:multiply; }
-
-/* ── 벽 색이 있는 방 ──
-   그림이 가장 돋보이도록 미술관처럼 벽을 짙게 칠한다. 방 안의 글자와 버튼은 벽에 맞춰 밝아지고, 걸린 그림은 그대로다.
-   고대비 색감에서는 벽을 칠하지 않는다. */
-.app:not([data-theme="contrast"]) .room {
-  --wall:var(--room);
-  --sheet:rgba(255, 255, 255, .08);
-  --ink:#FFFDF8;
-  --ink-2:rgba(255, 253, 248, .78);
-  --line:rgba(255, 253, 248, .34);
-  --accent:#FFFDF8;
-  --accent-press:#E9E5DB;
-  --danger:#FFC9BC;
-  --print-shadow:0 1px 2px rgba(0, 0, 0, .34), 0 20px 34px -14px rgba(0, 0, 0, .6);
-  background:var(--room);
-  color:var(--ink);
-}
-.app:not([data-theme="contrast"]) .room .bigbtn--solid { color:var(--room); }
-.app:not([data-theme="contrast"]) .room .print { --sheet:#FCFBF9; --accent:#2C5B49; color:#24221E; }
-[data-theme="contrast"] section.room { border-block:1px solid var(--line); }
 
 /* ── 버튼 ── */
 .bigbtn {
@@ -162,17 +109,17 @@ button:disabled { cursor:default; }
   gap:9px;
   min-height:54px;
   padding:8px 22px;
-  border-radius:14px;
+  border-radius:12px;
   font-size:var(--t-lead);
   font-weight:600;
   line-height:1.25;
   transition:background-color .16s, box-shadow .16s, opacity .16s;
 }
-.bigbtn--solid { background:var(--accent); color:#fff; }
-.bigbtn--soft { background:var(--sheet); box-shadow:inset 0 0 0 1px var(--line); }
+.bigbtn--solid { background:var(--accent); color:var(--key-on-ink); }
+.bigbtn--soft { background:var(--key); }
 .bigbtn--ghost { color:var(--ink-2); }
 .bigbtn--danger { color:var(--danger); }
-.bigbtn--danger-solid { background:var(--danger); color:#fff; }
+.bigbtn--danger-solid { background:var(--danger); color:#2A0F09; }
 .bigbtn:active { opacity:.82; }
 .bigbtn:disabled { opacity:.4; }
 
@@ -184,65 +131,44 @@ button:disabled { cursor:default; }
   height:48px;
   border-radius:50%;
 }
-.text-btn { min-height:48px; padding:0 4px; font-weight:600; text-decoration:underline; text-decoration-color:var(--line); text-decoration-thickness:1px; text-underline-offset:6px; }
+.chip { flex:0 0 auto; min-height:36px; padding:0 13px; border-radius:18px; background:var(--key); font-size:var(--t-small); font-weight:600; }
+.chip[aria-pressed="true"] { background:var(--key-on); color:var(--key-on-ink); }
+.chip:disabled { opacity:.4; }
 
 @media (hover:hover) and (pointer:fine) {
   .bigbtn--solid:hover:not(:disabled) { background:var(--accent-press); }
-  .bigbtn--soft:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--ink-2); }
+  .bigbtn--soft:hover:not(:disabled) { background:#434347; }
   .bigbtn--ghost:hover:not(:disabled) { color:var(--ink); }
   .icon-btn:hover { background:var(--line); }
-  .text-btn:hover { text-decoration-color:currentColor; }
 }
 
-/* ── 작품 / 갤러리 이동 ── */
-.bottom-nav {
+/* ── 그림, 만들기, 내 작품 ── 휴대폰에서는 아래, 넓은 화면에서는 위쪽 막대 안 */
+.nav {
   position:absolute;
   left:0;
   right:0;
   bottom:0;
   z-index:10;
   display:grid;
-  grid-template-columns:1fr 1fr;
-  padding-bottom:env(safe-area-inset-bottom);
-  background:var(--wall);
-  border-top:1px solid var(--line);
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0, 1fr);
+  padding:0 max(8px, var(--side)) calc(env(safe-area-inset-bottom) * .6);
+  background:var(--panel);
 }
-.bottom-nav__item {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:9px;
-  min-height:60px;
-  color:var(--ink-2);
-}
-.bottom-nav__item small { font-size:var(--t-small); font-variant-numeric:tabular-nums; }
-.bottom-nav__item--on { color:var(--ink); font-weight:700; }
-.bottom-nav__item:focus-visible { outline-offset:-4px; }
+.nav__item { display:grid; justify-items:center; align-content:center; gap:3px; min-height:56px; color:var(--ink-2); font-size:11px; font-weight:600; }
+.nav__item--on { color:var(--ink); }
+.nav__item:focus-visible { outline-offset:-4px; }
 
-/* 넓은 화면과 눕힌 휴대폰에서는 위쪽 막대 가운데로 올린다. */
 @media (min-width:900px) {
-  .app { --bar:76px; }
+  .app { --bar:64px; --gutter:max(24px, var(--side)); }
 }
 @media (min-width:700px) and (max-height:500px) {
-  .app { --bar:52px; }
+  .app { --bar:48px; }
 }
 @media (min-width:900px), (min-width:700px) and (max-height:500px) {
-  .home > .appbar,
-  .gallery > .appbar { position:sticky; top:0; z-index:4; background:var(--wall); }
-  .bottom-nav {
-    top:0;
-    bottom:auto;
-    left:50%;
-    right:auto;
-    gap:26px;
-    height:var(--bar);
-    padding:0;
-    border:0;
-    background:none;
-    transform:translateX(-50%);
-  }
-  .bottom-nav__item { min-height:0; padding:0 6px; }
-  .bottom-nav__item--on { box-shadow:inset 0 -2px 0 var(--ink); }
+  .nav { top:0; bottom:auto; left:calc(var(--gutter) + 122px); right:auto; gap:2px; height:var(--bar); padding:0; background:none; align-items:center; grid-auto-columns:auto; }
+  .nav__item { grid-auto-flow:column; align-items:center; gap:8px; min-height:40px; padding:0 14px 0 11px; border-radius:var(--radius); font-size:var(--t-body); }
+  .nav__item--on { background:var(--key); }
 }
 
 /* ── 알림 ── */
@@ -255,8 +181,9 @@ button:disabled { cursor:default; }
   max-width:calc(100% - 36px);
   padding:12px 18px;
   border-radius:12px;
-  background:var(--ink);
-  color:var(--wall);
+  background:var(--key-on);
+  color:var(--key-on-ink);
+  box-shadow:0 8px 24px rgba(0, 0, 0, .35);
   font-size:var(--t-body);
   font-weight:600;
   text-align:center;
@@ -264,11 +191,7 @@ button:disabled { cursor:default; }
   transform:translateX(-50%);
   animation:rise .22s cubic-bezier(.16, 1, .3, 1);
 }
-.toast--color { bottom:calc(236px + env(safe-area-inset-bottom)); }
-/* 벽 색이 짙은 화면에서는 밝은 테두리를 둘러 벽과도 종이와도 구분한다. */
-.app--lobby .toast,
-.app--done .toast,
-.app--view .toast { background:#24221E; color:#FFFDF8; box-shadow:0 0 0 1.5px rgba(255, 253, 248, .5), 0 8px 20px rgba(0, 0, 0, .3); }
+.toast--color { bottom:calc(196px + env(safe-area-inset-bottom)); }
 /* 버튼이 아래에 모인 화면에서는 위쪽에 띄운다. */
 .app--done .toast,
 .app--view .toast { top:max(16px, env(safe-area-inset-top)); bottom:auto; }

@@ -1,0 +1,183 @@
+// 붓질, 그러데이션, 대칭
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ENGINE, loadScripts, plain } from './helpers.mjs';
+
+const { PaintEngine, PaintPage, Stroke, Symmetry, Materials } = loadScripts(ENGINE);
+const RED = '#E0584F';
+const BLUE = '#3E6FB0';
+
+// 가운데 십자 선으로 나뉜 네 칸
+function createPage(width = 160, height = 160) {
+  const base = new Uint8ClampedArray(width * height * 4).fill(255);
+  const lineAlpha = new Uint8Array(width * height);
+  const labels = new Uint16Array(width * height);
+  const isLine = (at, length) => at < 2 || at >= length - 2 || Math.abs(at + 0.5 - length / 2) <= 2;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const pos = y * width + x;
+    if (isLine(x, width) || isLine(y, height)) {
+      lineAlpha[pos] = 255;
+      base.fill(0, pos * 4, pos * 4 + 3);
+    } else labels[pos] = 1 + (x > width / 2 ? 1 : 0) + (y > height / 2 ? 2 : 0);
+  }
+  return PaintPage.createPaintPage({ width, height, base, lineAlpha, labels });
+}
+
+// 손으로 긋듯 점을 하나씩 넣는다.
+function draw(session, look, points) {
+  const [first] = points;
+  const stroke = session.openStroke({ x: Math.floor(first[0]), y: Math.floor(first[1]), color: RED, v: 4, w: 24, ...look });
+  const recorder = Stroke.createRecorder(3, stroke.add);
+  points.forEach(([x, y, p = 0.6]) => {
+    recorder.add(x, y, p);
+    stroke.flush();
+  });
+  return stroke.end(recorder.end()).fill;
+}
+const zigzag = (x, y, size = 40) => Array.from({ length: 12 }, (_, index) => [x + (index % 2 ? size : 0), y + index * 4, 0.3 + index * 0.05]);
+const again = (page, fills) => {
+  const session = PaintEngine.createPaintSession(page);
+  session.applyFills(plain(fills));
+  return session;
+};
+const colorAt = (session, x, y) => [...session.pixels.slice((y * session.width + x) * 4, (y * session.width + x) * 4 + 3)];
+const TOOLS = Object.keys(Materials.CODES);
+
+test('적은 점을 다시 읽으면 같은 자리와 힘이 나온다', () => {
+  const seen = [];
+  const recorder = Stroke.createRecorder(2, (point) => seen.push(point));
+  [[3.4, 7.1, 0], [40, 90, 1], [41, 90, 0.5], [895.9, 1199.2, 0.25]].forEach((point) => recorder.add(...point));
+  const text = recorder.end();
+  assert.ok(Stroke.isStroke(text));
+  assert.deepEqual(plain(Stroke.readPoints(text)), plain(seen));
+  assert.deepEqual([seen.at(-1).x, seen.at(-1).y], [896, 1199]);
+  ['', 'abc', 'abcde!gh', 12, null].forEach((bad) => assert.equal(Stroke.isStroke(bad), false));
+});
+
+test('도구마다 손으로 그은 그림과 기록에서 다시 그린 그림이 픽셀까지 같다', () => {
+  const page = createPage();
+  TOOLS.forEach((name) => {
+    const m = name === 'marker' ? undefined : name;
+    const live = PaintEngine.createPaintSession(page);
+    const fills = [{ x: 20, y: 20, color: BLUE, v: 3, m: 'pencil' }];
+    live.applyFills(fills);
+    fills.push(draw(live, { m }, zigzag(20, 12)), draw(live, { m, color: '#F6C84C', o: 60 }, zigzag(30, 20)));
+    assert.equal(live.applyFills(fills), null, '이미 그린 붓질은 다시 그리지 않는다');
+    assert.deepEqual(live.pixels, again(page, fills).pixels, name);
+  });
+});
+
+test('붓질은 시작한 칸을 벗어나지 않고, 선을 넘기로 하면 옆 칸에도 칠해진다', () => {
+  const page = createPage();
+  const cross = [[40, 40], [120, 40]];
+  const inside = PaintEngine.createPaintSession(page);
+  draw(inside, { m: 'marker' }, cross);
+  assert.notDeepEqual(colorAt(inside, 60, 40), [255, 255, 255]);
+  assert.deepEqual(colorAt(inside, 110, 40), [255, 255, 255]);
+  assert.deepEqual(colorAt(inside, 80, 40), [0, 0, 0]);
+  const free = PaintEngine.createPaintSession(page);
+  const fill = draw(free, { m: 'marker', f: 1 }, cross);
+  assert.notDeepEqual(colorAt(free, 110, 40), [255, 255, 255]);
+  assert.deepEqual(colorAt(free, 80, 40), [0, 0, 0]);
+  assert.deepEqual(free.pixels, again(page, [fill]).pixels);
+});
+
+test('되돌리면 긋기 전으로, 다시 넣으면 그은 뒤로 돌아온다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const fills = [{ x: 20, y: 20, color: BLUE, v: 3, m: 'water' }];
+  session.applyFills(fills);
+  const steps = [session.pixels.slice()];
+  ['pencil', 'blend', 'erase', 'metal', 'air'].forEach((m) => {
+    fills.push(draw(session, { m }, zigzag(20, 12)));
+    steps.push(session.pixels.slice());
+  });
+  for (let count = fills.length - 1; count > 0; count--) {
+    session.applyFills(fills.slice(0, count));
+    assert.deepEqual(session.pixels, steps[count - 1], `${count}번째까지`);
+  }
+  session.applyFills(fills.slice(0, 3));
+  assert.deepEqual(session.pixels, steps[2]);
+  session.applyFills([]);
+  assert.deepEqual([...session.pixels], [...page.base]);
+});
+
+test('칸을 새로 채우면 그 칸의 붓질이 덮이고, 옆 칸의 붓질은 그대로다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const fills = [draw(session, { m: 'crayon' }, zigzag(20, 12)), draw(session, { m: 'crayon' }, zigzag(100, 12))];
+  const beside = colorAt(session, 110, 30);
+  fills.push({ x: 20, y: 20, color: BLUE, v: 2 });
+  session.applyFills(fills);
+  assert.deepEqual(colorAt(session, 30, 30), [0x3E, 0x6F, 0xB0]);
+  assert.deepEqual(colorAt(session, 110, 30), beside);
+  assert.deepEqual(session.pixels, again(page, fills).pixels);
+});
+
+test('붓으로 절반 넘게 채운 칸만 칠한 칸으로 세고, 지우면 다시 빈칸이 된다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  draw(session, { m: 'marker', w: 10 }, [[10, 10], [60, 10]]);
+  assert.equal(session.getProgress().done, 0);
+  const rows = Array.from({ length: 8 }, (_, row) => [[4, 8 + row * 9], [74, 8 + row * 9]]).flat();
+  draw(session, { m: 'marker', w: 20 }, rows);
+  assert.equal(session.getProgress().done, 1);
+  draw(session, { m: 'erase', w: 30 }, rows);
+  assert.equal(session.getProgress().done, 0);
+  assert.deepEqual(colorAt(session, 40, 40), [255, 255, 255]);
+});
+
+test('지우개로 칸을 톡 누르면 그 칸이 비고, 되돌리면 돌아온다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const fills = [{ x: 20, y: 20, color: BLUE, v: 3 }, { x: 120, y: 20, color: RED, v: 3 }, { x: 20, y: 20, color: '#FFFFFF', m: 'erase', v: 4 }];
+  session.applyFills(fills);
+  assert.equal(session.getProgress().done, 1);
+  assert.deepEqual(colorAt(session, 30, 30), [255, 255, 255]);
+  session.applyFills(fills.slice(0, 2));
+  assert.equal(session.getProgress().done, 2);
+  assert.deepEqual(colorAt(session, 30, 30), [0x3E, 0x6F, 0xB0]);
+});
+
+test('그러데이션은 두 색을 잇고, 칸 밖으로 나가지 않는다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const fill = { x: 40, y: 40, color: RED, to: BLUE, g: [6, 40, 74, 40], v: 4 };
+  session.tryFill({ ...fill, g: [40, 6, 40, 74] });
+  session.tryFill(null);
+  assert.deepEqual([...session.pixels], [...page.base]);
+  session.applyFills([fill]);
+  const [left, , right] = [[4, 40], [40, 40], [75, 40]].map(([x, y]) => colorAt(session, x, y));
+  assert.ok(Math.abs(left[0] - 0xE0) < 6 && Math.abs(right[2] - 0xB0) < 6, `${left} ${right}`);
+  assert.deepEqual(colorAt(session, 110, 40), [255, 255, 255]);
+  assert.equal(session.getProgress().done, 1);
+  assert.deepEqual(session.pixels, again(page, [fill]).pixels);
+});
+
+test('대칭인 그림을 알아보고, 한 번에 짝이 되는 칸까지 칠하고 되돌린다', () => {
+  const page = createPage();
+  assert.deepEqual(plain(Symmetry.findSymmetry(page)), [4, 1]);
+  const session = PaintEngine.createPaintSession(page);
+  const r = [4, 0];
+  const fills = [{ x: 20, y: 20, color: BLUE, v: 3, r }];
+  assert.equal(session.imagesOf(fills[0]).length, 4);
+  session.applyFills(fills);
+  assert.equal(session.getProgress().left, 0);
+  const before = session.pixels.slice();
+  fills.push(draw(session, { m: 'marker', r, w: 12 }, [[30, 20], [50, 20]]));
+  // 네 귀퉁이에 같은 붓질이 돌아가며 생긴다.
+  [[40, 20], [139, 40], [119, 139], [20, 119]].forEach(([x, y]) => assert.notDeepEqual(colorAt(session, x, y), [0x3E, 0x6F, 0xB0], `${x},${y}`));
+  assert.deepEqual(session.pixels, again(page, fills).pixels);
+  session.applyFills(fills.slice(0, 1));
+  assert.deepEqual(session.pixels, before);
+});
+
+test('자리의 색을 집는다', () => {
+  const session = PaintEngine.createPaintSession(createPage());
+  assert.equal(session.colorNear(20, 20), null);
+  session.applyFills([{ x: 20, y: 20, color: BLUE, m: 'pencil', v: 3 }]);
+  assert.equal(session.colorNear(30, 30), BLUE);
+  draw(session, { m: 'marker', w: 30 }, [[20, 20], [60, 60]]);
+  assert.match(session.colorNear(40, 40), /^#[0-9A-F]{6}$/);
+  assert.notEqual(session.colorNear(40, 40), BLUE);
+});

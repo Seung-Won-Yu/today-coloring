@@ -7,6 +7,7 @@ const { ARTWORKS } = loadScripts(['js/data/lineart.js', 'js/data/artworks.js']);
 const WIDTH = 300;
 const HEIGHT = 400;
 
+// 사진을 도안으로 바꾸는 시험은 photo-art.test.mjs 에 있다.
 // (x, y) 의 색을 돌려주는 함수로 그림을 만든다. 사진처럼 조금씩 얼룩지게 한다.
 function createPicture(colorAt, grain = 0) {
   const rgba = new Uint8ClampedArray(WIDTH * HEIGHT * 4).fill(255);
@@ -37,18 +38,8 @@ test('사진과 선 그림을 알아서 구분한다', () => {
   assert.equal(Sketch.looksLikeLines(drawing, WIDTH, HEIGHT), true);
 });
 
-test('사진의 물체마다 서로 다른 닫힌 칸이 된다', () => {
-  const { rgba, colors } = Sketch.draw({ rgba: landscape, width: WIDTH, height: HEIGHT, kind: 'photo', detail: 'medium' });
-  const page = readCells(rgba);
-  const [sky, ball, field] = [cellAt(page, 30, 40), cellAt(page, 150, 170), cellAt(page, 150, 360)];
-  assert.equal(new Set([sky, ball, field]).size, 3);
-  assert.ok(sky && ball && field);
-  assert.ok(page.cells.length >= 3 && page.cells.length < 12, `칸 ${page.cells.length}개`);
-  assert.ok(colors.length >= 3 && colors.every((color) => /^#[0-9A-F]{6}$/i.test(color)));
-});
-
 test('손으로 그은 선이 끊겨 있어도 안과 밖이 따로 칠해진다', () => {
-  const { rgba } = Sketch.draw({ rgba: drawing, width: WIDTH, height: HEIGHT, kind: 'lines', detail: 'normal' });
+  const { rgba } = Sketch.convert({ rgba: drawing, width: WIDTH, height: HEIGHT, kind: 'lines', detail: 'normal' });
   const page = readCells(rgba);
   assert.ok(cellAt(page, 150, 170));
   assert.notEqual(cellAt(page, 150, 170), cellAt(page, 20, 20));
@@ -58,7 +49,7 @@ test('손으로 그은 선이 끊겨 있어도 안과 밖이 따로 칠해진다
 
 test('종이를 찍은 사진 둘레에 흰 여백이 있어도 종이 가장자리가 까맣게 되지 않는다', () => {
   const rgba = createPicture((x, y) => y < 40 || y > 360 ? [255, 255, 255] : Math.abs(Math.hypot(x - 150, y - 200) - 80) < 2.4 ? [60, 60, 60] : [188, 186, 176]);
-  const made = Sketch.draw({ rgba, width: WIDTH, height: HEIGHT, kind: 'lines', detail: 'faint' }).rgba;
+  const made = Sketch.convert({ rgba, width: WIDTH, height: HEIGHT, kind: 'lines', detail: 'faint' }).rgba;
   const darkRows = [38, 42, 46, 354, 358, 362].filter((y) => made[(y * WIDTH + 20) * 4] < 250);
   assert.deepEqual(darkRows, []);
 });
@@ -123,4 +114,61 @@ test('내 도안의 이름은 앱에 든 도안의 이름을 가리지 않는다
   assert.equal(app.findArtwork(OWN.id), OWN);
   assert.equal(app.findArtwork('vertical-02').title, ARTWORKS.find((art) => art.id === 'vertical-02').title);
   assert.equal(app.findArtwork('없는 도안'), null);
+});
+
+// ── 저장해 둔 도안 ──
+
+// 시험에 필요한 만큼만 흉내 낸 IndexedDB
+function createDatabase(records) {
+  const later = (request, result) => { setTimeout(() => { request.result = result; request.onsuccess?.(); }); return request; };
+  const store = {
+    getAll: () => ({ result: [...records] }),
+    put: (record) => { records.push(record); return { result: record.id }; }
+  };
+  const database = {
+    transaction() {
+      const transaction = { objectStore: () => store };
+      setTimeout(() => transaction.oncomplete());
+      return transaction;
+    }
+  };
+  return { open: () => later({}, database) };
+}
+const openOwnArt = (records) => loadScripts(['js/utils/own-art.js'], { indexedDB: createDatabase(records), setTimeout, navigator: {}, Blob, URL });
+
+test('예전에 사진으로 만든 도안이 그대로 열린다', async () => {
+  const bytes = new Uint8Array([1, 2, 3]).buffer;
+  const colors = ['#112233', '#445566', '#778899', '#AABBCC', '#DDEEFF'];
+  const app = openOwnArt([
+    { id: 'own-1', title: '우리 집', createdAt: 1, line: bytes, photo: bytes, colors, difficulty: 'hard' },
+    { id: 'own-2', title: '손그림', createdAt: 2, line: bytes, photo: null, colors: null, difficulty: 'easy' }
+  ]);
+  const [drawing, photo] = await app.OwnArt.load();
+  assert.deepEqual([photo.title, photo.difficulty, photo.set, photo.isVector, photo.isEndless, photo.planSrc], ['우리 집', 'hard', 'own', false, false, null]);
+  assert.match(photo.photoSrc, /^blob:/);
+  assert.deepEqual(plain(photo.ownSet.colors.map(({ c }) => c)), colors);
+  assert.deepEqual([drawing.title, drawing.set, drawing.photoSrc, drawing.isVector], ['손그림', 'blossom', null, false]);
+});
+
+test('끝없는 도안은 정해 둔 색 조합과 함께 저장되고 다시 열린다', async () => {
+  const records = [];
+  const app = openOwnArt(records);
+  app.OWN_ARTWORKS = [];
+  await app.OwnArt.add({ title: '만다라', line: new ArrayBuffer(4), photo: new ArrayBuffer(4), colors: null, difficulty: 'normal', set: 'ocean', isVector: true });
+  const [art] = await openOwnArt(records).OwnArt.load();
+  assert.deepEqual([art.title, art.set, art.isVector, art.isEndless, art.photoSrc, art.ownSet], ['만다라', 'ocean', true, true, null, null]);
+  assert.match(art.planSrc, /^blob:/);
+});
+
+test('사진 도안은 원본 사진과 칠할 색을 따로 저장하고 다시 연다', async () => {
+  const records = [];
+  const app = openOwnArt(records);
+  app.OWN_ARTWORKS = [];
+  const bytes = () => new ArrayBuffer(4);
+  await app.OwnArt.add({ title: '바닷가', line: bytes(), photo: bytes(), plan: bytes(), colors: ['#112233', '#445566', '#778899', '#AABBCC', '#DDEEFF'], difficulty: 'normal', isVector: true });
+  const [art] = await openOwnArt(records).OwnArt.load();
+  assert.deepEqual([art.title, art.set, art.isVector, art.isEndless], ['바닷가', 'own', true, false]);
+  assert.match(art.planSrc, /^blob:/);
+  assert.match(art.photoSrc, /^blob:/);
+  assert.notEqual(art.planSrc, art.photoSrc);
 });

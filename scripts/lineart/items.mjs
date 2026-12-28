@@ -30,10 +30,21 @@ const SERIES = [
   ["calm", null, calm]
 ];
 
+// 벽에서 내린 도안. 칠하던 사람에게는 그대로 열리고, 목록에만 나오지 않는다.
+const SHELVED = {
+  patch: [1, 4],
+  heritage: [1, 2, 4],
+  object: [5, 6],
+  plant: [2, 5, 8, 10, 12],
+  animal: [4, 7, 8],
+  scene: [1, 5, 6],
+  calm: [1]
+};
+
 // redrawn: true  이미 공개한 도안을 다시 그린 것. 새 이름(b)으로 낸다. 같은 이름을 쓰면 저장된 그림에 빈칸이 생기거나 자리가 어긋난다.
 //   옛 그림은 lineart/old/ 에 두고, 그 도안을 칠하던 사람에게만 계속 열어 준다.
 export const ITEMS = SERIES.flatMap(([series, category, items]) => items.map(({ title, set, level, category: own = category, redrawn = false, draw }, index) => {
   const name = `${series}-${String(index + 1).padStart(2, "0")}`;
   const file = redrawn ? { id: name + "b", version: "2", file: name } : { id: name, version: "1" };
-  return { id: file.id, title, category: own, difficulty: level, set, ...file, draw };
+  return { id: file.id, title, category: own, difficulty: level, set, ...file, ...(SHELVED[series]?.includes(index + 1) ? { isShelved: true } : {}), draw };
 }));

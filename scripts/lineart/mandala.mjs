@@ -57,7 +57,7 @@ const back = {
   }
 };
 
-const make = (background, rings, heart) => (page) => {
+export const make = (background, rings, heart) => (page) => {
   back[background](page);
   rosette(page, CX, CY, rings, heart);
 };

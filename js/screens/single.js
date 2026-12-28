@@ -30,7 +30,7 @@
     };
     return e("main", { className: "screen completion single-completion", onPointerDownCapture: handlePointerDown },
       e("div", { className: "completion__art" },
-        e("div", { className: "print print--framed print--framing" }, e(CanvasArt, { art, fills }))
+        e("div", { className: "print" }, e(CanvasArt, { art, fills }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, saved ? "작품을 저장했어요" : "작품이 완성됐어요"),

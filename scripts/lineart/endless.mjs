@@ -6,7 +6,7 @@ const UP = -Math.PI / 2;
 const sheet = (page) => page.shape(rect(0, 0, W, H), 1);
 
 // ── 마블링: 물 위에 물감을 한 방울씩 떨어뜨리고 빗으로 끈다. 넓이가 보존되는 변형이라 칸이 서로 겹치지 않는다. ──
-function createBath() {
+export function createBath() {
   let shapes = [];
   const refine = (points, closed) => points.flatMap((point, i) => {
     const next = points[i + 1] || (closed ? points[0] : null);

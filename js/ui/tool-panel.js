@@ -1,0 +1,112 @@
+// 도구 고르기와 재료, 굵기.
+(function() {
+  const e = React.createElement;
+  const { Icon } = window.UIComponents;
+  const { TOOLS, MEDIA } = window.Toolbox;
+  const SAMPLE = { width: 232, height: 60, brush: 26 };
+
+  function ToolButton({ icon, name, hint, isOn, ...rest }) {
+    return e("button", { type: "button", className: "toolbtn" + (isOn ? " toolbtn--on" : ""), title: hint, "aria-pressed": isOn, ...rest }, e(Icon, { name: icon, size: 24, stroke: 1.8 }), e("span", null, name));
+  }
+
+  // hidden 은 숨길 도구들. symmetry 는 대칭으로 칠할 수 있는 그림인지.
+  function ToolBar({ box, hidden = [], symmetry }) {
+    return e("div", { className: "toolbar", role: "group", "aria-label": "도구" },
+      TOOLS.filter(({ id }) => !hidden.includes(id)).map(({ id, name, icon, key }) => e(ToolButton, { key: id, icon, name, hint: `${name} (${key.toUpperCase()})`, isOn: box.tool === id, onClick: () => box.pickTool(id) })),
+      symmetry && e(ToolButton, { icon: "symmetry", name: "대칭", hint: "짝이 되는 칸도 함께 칠하기 (M)", isOn: box.symmetric, onClick: () => box.set({ symmetric: !box.symmetric }) })
+    );
+  }
+
+  // 정말로 그어 본 견본. 칠했을 때와 같은 엔진이 그린다.
+  const samples = new Map();
+  function drawSample(medium, color) {
+    const key = medium + color;
+    if (samples.has(key)) return samples.get(key);
+    const { width, height, brush } = SAMPLE;
+    const size = width * height;
+    const page = window.PaintPage.createPaintPage({ width, height, base: new Uint8ClampedArray(size * 4).fill(255), lineAlpha: new Uint8Array(size), labels: new Uint16Array(size).fill(1) });
+    const session = window.PaintEngine.createPaintSession(page);
+    const stroke = session.openStroke({ x: 20, y: 30, color, v: 4, w: medium === "air" ? brush * 1.5 : brush, ...(medium === "marker" ? {} : { m: medium }) });
+    const recorder = window.Stroke.createRecorder(2, stroke.add);
+    for (let step = 0; step <= 40; step++) {
+      const t = step / 40;
+      recorder.add(20 + t * (width - 40), height / 2 + Math.sin(t * Math.PI * 2) * 9, 0.25 + Math.sin(t * Math.PI) * 0.7);
+    }
+    stroke.end(recorder.end());
+    // 종이의 흰색은 비워, 어떤 바탕에도 어울리게 한다.
+    const image = new ImageData(session.pixels, width, height);
+    samples.set(key, image);
+    if (samples.size > 60) samples.delete(samples.keys().next().value);
+    return image;
+  }
+  function StrokeSample({ medium, color }) {
+    const canvasRef = React.useRef(null);
+    React.useEffect(() => { canvasRef.current.getContext("2d").putImageData(drawSample(medium, color), 0, 0); }, [medium, color]);
+    return e("canvas", { ref: canvasRef, className: "stroke-sample", width: SAMPLE.width, height: SAMPLE.height, "aria-hidden": "true" });
+  }
+
+  function MediumList({ medium, color, onSelect }) {
+    return e("div", { className: "media", role: "group", "aria-label": "재료" }, MEDIA.map((item) => e("button", {
+      key: item.id,
+      type: "button",
+      className: "medium" + (item.id === medium ? " medium--on" : ""),
+      "aria-pressed": item.id === medium,
+      onClick: () => onSelect(item.id)
+    }, e(StrokeSample, { medium: item.id, color }), e("span", null, item.name))));
+  }
+
+  // 작은 값일수록 섬세하게 움직이도록 bend 만큼 휘어 둔 눈금
+  function Slider({ label, value, min, max, bend = 1, unit = "", onChange }) {
+    const toShare = (number) => ((number - min) / (max - min)) ** (1 / bend);
+    const share = toShare(value);
+    return e("label", { className: "slider" },
+      e("span", { className: "slider__label" }, label, e("output", null, value + unit)),
+      e("input", { type: "range", min: 0, max: 1000, value: Math.round(share * 1000), style: { "--share": share * 100 + "%" }, "aria-valuetext": value + unit, onChange: (event) => onChange(Math.round(min + (Number(event.target.value) / 1000) ** bend * (max - min))) })
+    );
+  }
+
+  function Toggle({ label, checked, onChange }) {
+    return e("label", { className: "switch" }, e("span", null, label), e("input", { type: "checkbox", checked, onChange: (event) => onChange(event.target.checked) }), e("span", { className: "switch__track", "aria-hidden": "true" }));
+  }
+
+  // 고른 도구에서 바꿀 수 있는 것들. 번호를 따라갈 때는 늘 선 안에만 칠한다.
+  function ToolOptions({ box, isGuided }) {
+    const [low, high] = window.AppStorage.SIZE_RANGE;
+    const { tool } = box;
+    return e(React.Fragment, null,
+      box.hasSize && e(Slider, { label: "굵기", value: box.size, min: low, max: high, bend: 1.9, onChange: box.setSize }),
+      tool === "brush" && e(Slider, { label: "진하기", value: box.opacity, min: 10, max: 100, unit: "%", onChange: (opacity) => box.set({ opacity }) }),
+      box.hasSize && !isGuided && e(Toggle, { label: "선 안에만 칠하기", checked: !box.free, onChange: (inside) => box.set({ free: !inside }) }),
+      tool === "gradient" && e(Toggle, { label: "둥글게 퍼지기", checked: box.round, onChange: (round) => box.set({ round }) })
+    );
+  }
+
+  // 마우스를 따라다니는 붓 크기 동그라미
+  function BrushRing({ areaRef, boxRef, size, paperWidth, isShown }) {
+    const ringRef = React.useRef(null);
+    React.useEffect(() => {
+      const [area, ring] = [areaRef.current, ringRef.current];
+      const follow = (event) => {
+        const isOver = isShown && event.pointerType !== "touch" && event.target instanceof Element && boxRef.current.contains(event.target);
+        ring.hidden = !isOver;
+        if (!isOver) return;
+        const rect = area.getBoundingClientRect();
+        const shown = Math.max(4, size * boxRef.current.getBoundingClientRect().width / paperWidth);
+        ring.style.width = ring.style.height = shown + "px";
+        ring.style.transform = `translate(${event.clientX - rect.left - shown / 2}px, ${event.clientY - rect.top - shown / 2}px)`;
+      };
+      const hide = () => { ring.hidden = true; };
+      area.addEventListener("pointermove", follow);
+      area.addEventListener("pointerdown", follow);
+      area.addEventListener("pointerleave", hide);
+      return () => {
+        area.removeEventListener("pointermove", follow);
+        area.removeEventListener("pointerdown", follow);
+        area.removeEventListener("pointerleave", hide);
+      };
+    }, [size, paperWidth, isShown]);
+    return e("span", { ref: ringRef, className: "brush-ring", hidden: true, "aria-hidden": "true" });
+  }
+
+  window.ToolPanel = { ToolBar, ToolOptions, MediumList, BrushRing };
+})();

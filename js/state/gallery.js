@@ -41,7 +41,7 @@
       removeViewed() {
         const result = AppStorage.removeGalleryItem(viewed.id);
         setItems(result.value);
-        flash(result.saved ? "갤러리에서 삭제했어요" : "삭제하지 못했어요. 잠시 후 다시 시도해 주세요");
+        flash(result.saved ? "작품을 삭제했어요" : "삭제하지 못했어요. 잠시 후 다시 시도해 주세요");
         return result.saved;
       },
       forgetArtwork: (artId) => setItems(AppStorage.forgetArtwork(artId)),

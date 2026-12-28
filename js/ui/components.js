@@ -23,17 +23,27 @@ function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
     frame: e("g", { ...p }, e("rect", { x: "4", y: "3.5", width: "16", height: "17", rx: "1.5" }), e("rect", { x: "8", y: "7.5", width: "8", height: "9" })),
     close: e("path", { ...p, d: "M6 6l12 12M18 6L6 18" }),
     settings: e("g", { ...p }, e("circle", { cx: "12", cy: "12", r: "3" }), e("path", { d: "M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1A2 2 0 014.2 17l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9l-.1-.1A2 2 0 017 4.2l.1.1a1.7 1.7 0 001.9.3 1.7 1.7 0 001-1.6V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1A2 2 0 0119.8 7l-.1.1a1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.6 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z" })),
+    redo: e("g", { ...p }, e("path", { d: "M15 14l5-5-5-5" }), e("path", { d: "M20 9H10a5 5 0 000 10h3" })),
+    bucket: e("g", { ...p }, e("path", { d: "M10.5 3.5l8 8-6.6 6.6a2 2 0 01-2.8 0l-5.2-5.2a2 2 0 010-2.8z" }), e("path", { d: "M4 11.8h14" }), e("path", { d: "M20.2 15.2c1 1.5 1.5 2.4 1.5 3.2a1.5 1.5 0 01-3 0c0-.8.5-1.7 1.5-3.2z", fill: color })),
+    brush: e("g", { ...p }, e("path", { d: "M20.5 3.5c-4 1.5-8 5-10.5 8.7l2 2C15.7 11.6 19.1 7.6 20.5 3.5z" }), e("path", { d: "M9.3 13.2c-2.5-.3-4 1.2-4.2 3.3-.1 1.4-.8 2.4-2.1 3 3.8 1.3 8.4.3 8.3-4.2z", fill: color })),
+    gradient: e("g", null, e("rect", { ...p, x: "3.5", y: "5", width: "17", height: "14", rx: "2.5" }), e("g", { fill: color }, e("rect", { x: "5.5", y: "7", width: "4", height: "10" }), e("rect", { x: "9.5", y: "7", width: "3.5", height: "10", opacity: ".6" }), e("rect", { x: "13", y: "7", width: "3", height: "10", opacity: ".28" }))),
+    blend: e("g", { ...p }, e("path", { d: "M12 3.5c3.5 4.3 5.5 7.3 5.5 10.3a5.5 5.5 0 01-11 0c0-3 2-6 5.5-10.3z" }), e("path", { d: "M12 8.5v10.7a5.4 5.4 0 01-5.4-5.4c0-1.8 1.6-3.6 5.4-5.3z", fill: color, stroke: "none" })),
+    eraser: e("g", { ...p }, e("path", { d: "M8.5 19.5l-4.3-4.3a2 2 0 010-2.8l8.2-8.2a2 2 0 012.8 0l4.6 4.6a2 2 0 010 2.8l-7.9 7.9z" }), e("path", { d: "M8.3 8.3l7.4 7.4M7.5 19.5h12.5" })),
+    dropper: e("g", { ...p }, e("path", { d: "M13 7l4 4M11.5 8.5l4 4-7.7 7.7c-.7.7-3.8 1.3-4 1-.3-.3.3-3.3 1-4z" }), e("path", { d: "M13.5 7.5l3-3a2.1 2.1 0 013 3l-3 3z", fill: color })),
+    symmetry: e("g", { ...p }, e("path", { d: "M12 3v18", strokeDasharray: "2.6 2.6" }), e("path", { d: "M9 7L3.5 17H9z", fill: color }), e("path", { d: "M15 7l5.5 10H15z" })),
+    swap: e("g", { ...p }, e("path", { d: "M7 4L4 7l3 3M4 7h11a4 4 0 014 4M17 20l3-3-3-3" }), e("path", { d: "M20 17H9a4 4 0 01-4-4" })),
+    dice: e("g", { ...p }, e("rect", { x: "4", y: "4", width: "16", height: "16", rx: "3.5" }), e("g", { fill: color, stroke: "none" }, e("circle", { cx: "8.7", cy: "8.7", r: "1.5" }), e("circle", { cx: "15.3", cy: "15.3", r: "1.5" }), e("circle", { cx: "12", cy: "12", r: "1.5" }))),
+    photo: e("g", { ...p }, e("rect", { x: "3.5", y: "5", width: "17", height: "14", rx: "2.5" }), e("path", { d: "M4 16l4.5-4.5 4 4 2.5-2.5 5 5" }), e("circle", { cx: "15.5", cy: "9.5", r: "1.3", fill: color, stroke: "none" })),
+    minus: e("path", { ...p, d: "M5.5 12h13" }),
+    restart: e("path", { ...p, d: "M5 5v5h5M5.6 10A7.5 7.5 0 1112 19.5a7.4 7.4 0 01-5.5-2.4" }),
+    keyboard: e("g", { ...p }, e("rect", { x: "3", y: "6", width: "18", height: "12", rx: "2.5" }), e("path", { d: "M7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8 14h8" })),
+    fit: e("path", { ...p, d: "M4 9V5.5A1.5 1.5 0 015.5 4H9M15 4h3.5A1.5 1.5 0 0120 5.5V9M20 15v3.5a1.5 1.5 0 01-1.5 1.5H15M9 20H5.5A1.5 1.5 0 014 18.5V15" }),
     search: e("g", { ...p }, e("circle", { cx: "12", cy: "12", r: "8", strokeDasharray: "3.2 3.1" }), e("circle", { cx: "12", cy: "12", r: "2.6", fill: color, stroke: "none" }))
   };
   return e("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true", style: { display: "block" } }, paths[name]);
 }
 function BigButton({ children, variant = "solid", icon, className = "", ...rest }) {
   return e("button", { type: "button", className: `bigbtn bigbtn--${variant} ${className}`.trim(), ...rest }, icon && e(Icon, { name: icon, size: 22 }), e("span", null, children));
-}
-
-// 벽 색이 있는 방. 안에 있는 글자와 버튼은 벽에 맞춰 밝아진다 (base.css 의 .room).
-function Room({ as = "section", wall, className = "", children, ...rest }) {
-  return e(as, { className: `room ${className}`.trim(), style: { "--room": wall }, ...rest }, children);
 }
 
 function useWindowSize() {
@@ -69,5 +79,5 @@ function useToast() {
   return [message, flash];
 }
 
-  window.UIComponents = { Icon, BigButton, Room, useWindowSize, useWall, useToast };
+  window.UIComponents = { Icon, BigButton, useWindowSize, useWall, useToast };
 })();

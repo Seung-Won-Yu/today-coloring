@@ -80,6 +80,36 @@
     );
   }
 
+  // 아래에서 올라오는 창
+  function SheetDialog({ title, onClose, children }) {
+    const dialogRef = React.useRef(null);
+    useDialogKeyboard(dialogRef, onClose);
+    return e("div", { className: "dialog-layer dialog-layer--sheet", role: "presentation", onClick: onClose },
+      e("section", { ref: dialogRef, tabIndex: -1, className: "dialog sheet", role: "dialog", "aria-modal": "true", "aria-label": title, onClick: (event) => event.stopPropagation() },
+        e("header", null,
+          e("h2", null, title),
+          e("button", { type: "button", className: "icon-btn", onClick: onClose, "aria-label": "닫기" }, e(Icon, { name: "close", size: 24 }))
+        ),
+        children
+      )
+    );
+  }
+
+  const MORE_KEYS = [["되돌리기, 다시 실행", "⌘Z, ⇧⌘Z"], ["굵기", "[  ]"], ["두 색 바꾸기", "X"], ["대칭", "M"], ["번호 옮기기", "←  →"], ["크게, 작게, 전체", "+  −  0"], ["그림 옮기기", "스페이스 누른 채 끌기"], ["색 집기", "Alt 누른 채 누르기"]];
+  function ShortcutDialog({ tools, onClose }) {
+    const dialogRef = React.useRef(null);
+    useDialogKeyboard(dialogRef, onClose);
+    return e("div", { className: "dialog-layer", role: "presentation", onClick: onClose },
+      e("section", { ref: dialogRef, tabIndex: -1, className: "dialog keys", role: "dialog", "aria-modal": "true", "aria-label": "단축키", onClick: (event) => event.stopPropagation() },
+        e("header", null,
+          e("h2", null, "단축키"),
+          e("button", { type: "button", className: "icon-btn", onClick: onClose, "aria-label": "닫기" }, e(Icon, { name: "close", size: 24 }))
+        ),
+        e("dl", null, [...tools.map(({ name, key }) => [name, key.toUpperCase()]), ...MORE_KEYS].map(([name, key]) => e("div", { key: name }, e("dt", null, name), e("dd", null, key))))
+      )
+    );
+  }
+
   // 내 도안의 이름을 바꾸거나 지운다.
   const TITLE_LIMIT = 20;
   function OwnArtDialog({ art, onRename, onDelete, onClose }) {
@@ -105,33 +135,9 @@
     );
   }
 
-  const FONT_SCALE_OPTIONS = [
-    { label: "보통", value: 1 },
-    { label: "크게", value: 1.12 },
-    { label: "아주 크게", value: 1.24 }
-  ];
-  const THEME_OPTIONS = [
-    { label: "기본", value: "따뜻" },
-    { label: "차분", value: "차분" },
-    { label: "고대비", value: "고대비" }
-  ];
-
-  function SettingsSegment({ label, options, isSelected, onSelect }) {
-    return e("div", { className: "settings-field", role: "group", "aria-label": label },
-      e("h3", null, label),
-      e("div", { className: "settings-segment" }, options.map((option) => e("button", {
-        key: option.value,
-        type: "button",
-        className: "settings-segment__btn",
-        "aria-pressed": isSelected(option.value),
-        onClick: () => onSelect(option.value)
-      }, option.label)))
-    );
-  }
-
-  function SettingsToggle({ label, help, checked, onChange }) {
+  function SettingsToggle({ label, checked, onChange }) {
     return e("label", { className: "settings-toggle" },
-      e("span", null, label, help && e("small", null, help)),
+      e("span", null, label),
       e("input", { type: "checkbox", checked, onChange: (event) => onChange(event.target.checked) }),
       e("span", { className: "settings-toggle__track", "aria-hidden": "true" })
     );
@@ -141,7 +147,7 @@
     return e("button", { type: "button", className: "settings-record", onClick, disabled }, e("strong", null, label), e("span", null, help));
   }
 
-  function SettingsDialog({ settings, onChange, onClose, onGuide, progressCount, galleryCount, ownCount, onResetProgress, onDeleteAllRecords }) {
+  function SettingsDialog({ settings, onChange, onClose, progressCount, galleryCount, ownCount, onResetProgress, onDeleteAllRecords }) {
     const dialogRef = React.useRef(null);
     useDialogKeyboard(dialogRef, onClose);
     return e("div", { className: "dialog-layer", role: "presentation", onClick: onClose },
@@ -150,32 +156,18 @@
           e("h2", { id: "settings-title" }, "설정"),
           e("button", { type: "button", className: "settings-card__close icon-btn", onClick: onClose, "aria-label": "설정 닫기" }, e(Icon, { name: "close", size: 24 }))
         ),
-        e(SettingsSegment, {
-          label: "글씨 크기",
-          options: FONT_SCALE_OPTIONS,
-          isSelected: (value) => Math.abs(settings.fontScale - value) < 0.001,
-          onSelect: (fontScale) => onChange({ fontScale })
-        }),
-        e(SettingsSegment, {
-          label: "화면 색감",
-          options: THEME_OPTIONS,
-          isSelected: (value) => settings.theme === value,
-          onSelect: (theme) => onChange({ theme })
-        }),
-        e(SettingsToggle, { label: "쉬운 색칠", help: "톡 누르면 칠해지고, 끌면 그림이 움직여요.", checked: settings.simple, onChange: (simple) => onChange({ simple }) }),
         e(SettingsToggle, { label: "칠하는 소리", checked: settings.sound, onChange: (sound) => onChange({ sound }) }),
         e(SettingsToggle, { label: "색이 번지는 움직임", checked: settings.paintFeedback, onChange: (paintFeedback) => onChange({ paintFeedback }) }),
-        e("button", { type: "button", className: "text-btn", onClick: onGuide }, "색칠 방법 보기"),
         e("div", { className: "settings-records" },
           e(SettingsRecord, {
             label: "색칠 기록 초기화",
-            help: progressCount > 0 ? `도안 ${progressCount}장을 처음 상태로 돌려요. 갤러리는 그대로 남아요.` : "초기화할 색칠 기록이 없어요.",
+            help: progressCount > 0 ? `도안 ${progressCount}장을 처음 상태로 돌려요. 완성작은 그대로 남아요.` : "초기화할 색칠 기록이 없어요.",
             onClick: onResetProgress,
             disabled: progressCount === 0
           }),
           e(SettingsRecord, {
             label: "기록 전체 삭제",
-            help: progressCount + galleryCount + ownCount > 0 ? "칠하던 그림, 갤러리, 내 도안을 모두 비워요. 설정은 남아요." : "삭제할 기록이 없어요.",
+            help: progressCount + galleryCount + ownCount > 0 ? "칠하던 그림, 완성작, 내 도안을 모두 비워요. 설정은 남아요." : "삭제할 기록이 없어요.",
             onClick: onDeleteAllRecords,
             disabled: progressCount + galleryCount + ownCount === 0
           })
@@ -184,5 +176,5 @@
     );
   }
 
-  window.Dialogs = { useDialogKeyboard, ConfirmDialog, OwnArtDialog, SettingsDialog };
+  window.Dialogs = { ConfirmDialog, SheetDialog, ShortcutDialog, OwnArtDialog, SettingsDialog };
 })();

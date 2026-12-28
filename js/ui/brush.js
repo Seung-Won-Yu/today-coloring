@@ -1,5 +1,5 @@
-// 붓. 문지른 자리부터 칸이 칠해지고, 손을 떼거나 어느 정도 채우면 나머지가 번지며 찬다.
-// 붓은 문지르기 시작한 칸 밖으로 나가지 않으므로 선을 넘을 수 없다.
+// 채우기. 문지른 자리부터 칸이 칠해지고, 손을 떼거나 어느 정도 채우면 나머지가 번지며 찬다.
+// 문지르기 시작한 칸 밖으로 나가지 않으므로 선을 넘을 수 없다.
 (function() {
   const FLOW_AT = 0.62;
   // 넓은 칸은 이만큼만 문질러도 나머지가 번진다 (그림 픽셀 넓이).
@@ -19,12 +19,14 @@
   // 화면에서 보이는 붓 굵기(반지름 px)와 자국의 모양
   const TIPS = {
     pencil: { radius: 13, bristles: 16 },
+    crayon: { radius: 15, bristles: 12 },
     water: { radius: 21, bristles: 0 },
+    air: { radius: 24, bristles: 0 },
     marker: { radius: 16, bristles: 0 }
   };
 
   // onMiss  칠할 칸이 없는 자리를 살짝 눌렀을 때. 그림 안의 자리를 넘긴다.
-  function createBrush({ canvas, session, onFill, onRub = () => {}, onMiss = () => {}, isCalm = () => false }) {
+  function createFiller({ canvas, session, onFill, onRub = () => {}, onMiss = () => {}, isCalm = () => false }) {
     const context = canvas.getContext("2d");
     const mask = document.createElement("canvas");
     const maskContext = mask.getContext("2d");
@@ -52,16 +54,21 @@
       waiting = null;
     };
 
-    const openCell = (target) => {
-      const { color, medium, look } = stroke.paint;
-      const fill = { x: Math.round(target.x), y: Math.round(target.y), color, v: look };
-      if (medium !== "marker") fill.m = medium;
-      const layer = session.previewFill(fill);
-      if (!layer) return;
+    const toImage = (layer) => {
       const image = document.createElement("canvas");
       image.width = layer.width;
       image.height = layer.height;
       image.getContext("2d").putImageData(new ImageData(layer.data, layer.width, layer.height), 0, 0);
+      return image;
+    };
+    const openCell = (target) => {
+      const { color, medium, look, spin } = stroke.paint;
+      const fill = { x: Math.floor(target.x), y: Math.floor(target.y), color, v: look };
+      if (medium !== "marker") fill.m = medium;
+      if (spin) fill.r = spin;
+      const layer = session.previewFill(fill);
+      if (!layer) return;
+      const image = toImage(layer);
       stroke.cell = { fill, layer, image, left: layer.points.slice(), total: Math.max(1, layer.points.length), touched: false, away: 0, inside: 0, isFirst: !stroke.hasCell };
       stroke.hasCell = true;
     };
@@ -139,11 +146,20 @@
       const { fill, layer, image } = cell;
       stroke.cell = null;
       // 칠한 기록이 화면에 반영되기 전에 다음 움직임이 와도 같은 칸을 두 번 칠하지 않게 한다.
-      stroke.filled.add(layer.label);
+      const images = session.imagesOf(fill);
+      images.forEach(({ label }) => stroke.filled.add(label));
       ownFills.add(fill);
       if (!isCalm()) {
-        const farthest = Math.max(...[layer.x, layer.x + layer.width].flatMap((x) => [layer.y, layer.y + layer.height].map((y) => Math.hypot(x - point.x, y - point.y))));
-        flows.add({ layer, image, x: point.x, y: point.y, from: cell.touched ? radius * 0.6 : 0, to: farthest, start: performance.now(), duration: Math.max(240, Math.min(620, 200 + farthest * 0.9)) });
+        const flow = (layer, image, center, from) => {
+          const farthest = Math.max(...[layer.x, layer.x + layer.width].flatMap((x) => [layer.y, layer.y + layer.height].map((y) => Math.hypot(x - center.x, y - center.y))));
+          flows.add({ layer, image, x: center.x, y: center.y, from, to: farthest, start: performance.now(), duration: Math.max(240, Math.min(620, 200 + farthest * 0.9)) });
+        };
+        flow(layer, image, point, cell.touched ? radius * 0.6 : 0);
+        // 대칭이면 짝이 되는 칸들도 저마다의 자리에서 함께 번진다.
+        images.filter(({ label }) => label !== layer.label).forEach((twin) => {
+          const other = session.previewFill(fill, twin.label);
+          if (other) flow(other, toImage(other), twin, 0);
+        });
         if (!frame) frame = requestAnimationFrame(drawFlows);
       }
       onFill(fill);
@@ -243,5 +259,5 @@
     };
   }
 
-  window.Brush = { createBrush };
+  window.Brush = { createFiller };
 })();
