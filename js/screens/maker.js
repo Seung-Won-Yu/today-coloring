@@ -56,24 +56,47 @@
     return canvas;
   }
 
-  // 바꾸는 계산은 워커에 맡겨 화면이 멈추지 않게 한다. 워커를 열 수 없으면 여기서 바로 한다.
+  // 바꾸는 계산(sketch.js)은 이 화면에서만 쓰므로 여기서 불러온다. 주소의 버전은 index.html 이 가지고 있다.
+  const SKETCH_SRC = document.querySelector("link[href*='utils/sketch.js']").href;
+  let sketchLoading = null;
+  function loadSketch() {
+    if (!sketchLoading) {
+      sketchLoading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = SKETCH_SRC;
+        script.onload = () => resolve(window.Sketch);
+        script.onerror = () => {
+          sketchLoading = null;
+          script.remove();
+          reject(new Error("도안을 만드는 파일을 불러오지 못했습니다"));
+        };
+        document.head.append(script);
+      });
+    }
+    return sketchLoading;
+  }
+
+  // 계산은 워커에 맡겨 화면이 멈추지 않게 한다. 워커를 열 수 없으면 여기서 바로 한다.
   function createConverter() {
     const waiting = new Map();
     let worker = null;
     let count = 0;
-    const convertHere = (request) => {
-      const { Sketch, PaintEngine } = window;
+    const convertHere = async (request) => {
+      const { PaintEngine } = window;
+      const Sketch = await loadSketch();
+      // 화면에 '바꾸는 중'이 먼저 보이게 한다.
+      await new Promise((resolve) => window.setTimeout(resolve, 30));
       const kind = request.kind || (Sketch.looksLikeLines(request.rgba, request.width, request.height) ? "lines" : "photo");
       const { rgba, colors } = Sketch.draw({ ...request, kind });
       return { kind, rgba, colors, cells: PaintEngine.createPaintPage(PaintEngine.readOwnArt(rgba, request.width, request.height)).cells.length };
     };
     const giveUp = () => {
       worker = null;
-      waiting.forEach(({ request, resolve }) => resolve(convertHere(request)));
+      waiting.forEach(({ request, resolve, reject }) => convertHere(request).then(resolve, reject));
       waiting.clear();
     };
     try {
-      worker = new Worker(document.querySelector("script[src*='utils/sketch.js']").src);
+      worker = new Worker(SKETCH_SRC);
       worker.onerror = giveUp;
       worker.onmessage = ({ data }) => {
         const job = waiting.get(data.id);
@@ -86,11 +109,8 @@
     }
     return {
       convert(request) {
+        if (!worker) return convertHere(request);
         return new Promise((resolve, reject) => {
-          if (!worker) {
-            window.setTimeout(() => { try { resolve(convertHere(request)); } catch (error) { reject(error); } }, 30);
-            return;
-          }
           const id = ++count;
           waiting.set(id, { request, resolve, reject });
           worker.postMessage({ id, ...request });

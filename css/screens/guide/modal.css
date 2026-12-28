@@ -40,7 +40,7 @@
   .guide-modal__content { height:min(100%, 720px); border-radius:20px; }
 }
 @media (max-height:520px) and (orientation:landscape) {
-  .guide-modal__content { width:100%; }
+  .guide-modal__content { width:100%; padding-inline:var(--side); }
   .guide-slide { flex-direction:row; }
   .guide-visual { flex:0 0 42%; }
   .guide-print { width:min(56cqw, calc((100cqh - 32px) * .747)); }

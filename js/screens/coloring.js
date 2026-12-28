@@ -106,10 +106,10 @@
     const findNext = (from) => [...left.keys()].slice(1).sort((a, b) => (a <= from) - (b <= from) || a - b).find((other) => left[other] > 0);
 
     // 칠하다 만 그림을 열면 아직 남은 첫 번호부터 시작한다.
-    const isPlacedRef = React.useRef(false);
+    const [isPlaced, setIsPlaced] = React.useState(false);
     React.useEffect(() => {
-      if (!isGuided || isPlacedRef.current || !left.some(Boolean)) return;
-      isPlacedRef.current = true;
+      if (!isGuided || isPlaced || !left.some(Boolean)) return;
+      setIsPlaced(true);
       setNumber(findNext(0));
     }, [isGuided, left]);
     // 칠해서 끝난 번호만 넘긴다. 다 칠한 번호를 일부러 골랐을 때는 그대로 둔다.
@@ -141,13 +141,14 @@
       setNumber(next);
       if (sound) Feel.note(next % set.colors.length);
     };
-    // 다른 번호의 칸을 살짝 누르면 그 번호를 집는다. 쉬운 색칠에서는 누른 칸이 바로 제 색으로 칠해진다.
-    const pickNumberAt = ({ x, y }) => {
-      const at = { x: Math.floor(x), y: Math.floor(y) };
-      const next = isGuided ? guide.numberOf[apiRef.current.labelAt(at.x, at.y)] : 0;
+    // 다른 번호의 칸을 살짝 누르면 그 번호를 집는다.
+    // 쉬운 색칠이거나 지금 번호를 이미 다 칠했으면, 누른 칸을 바로 제 색으로 칠한다.
+    const pickNumberAt = (point) => {
+      const next = isGuided ? guide.numberOf[apiRef.current.labelAt(Math.floor(point.x), Math.floor(point.y))] : 0;
       if (!next || next === number) return;
       selectNumber(next);
-      if (simple) addFill({ ...at, color: guide.colors[next - 1].c, v: look });
+      if (!simple && left[number] > 0) return;
+      apiRef.current.getBrush().tap(point, { color: guide.colors[next - 1].c, medium: activeMedium, look, allows: (label) => guide.numberOf[label] === next });
     };
     const selectColor = (color) => {
       setSelected(color);
@@ -165,7 +166,8 @@
       getBrush: () => !showsPhoto && apiRef.current && apiRef.current.getBrush(),
       paint: { color, medium: activeMedium, look, allows },
       paperWidth,
-      drags: simple || isMoving ? "pan" : "paint"
+      drags: simple || isMoving ? "pan" : "paint",
+      onSettle: (view) => { if (apiRef.current) apiRef.current.sharpenLines(view); }
     });
     React.useEffect(() => { if (!isZoomed) setIsMoving(false); }, [isZoomed]);
     React.useEffect(() => () => Feel.hush(), []);
@@ -189,7 +191,9 @@
     // 첫 획에서 멈칫하지 않도록 종이 결과 명암을 미리 준비해 둔다.
     React.useEffect(() => {
       if (!isReady) return;
-      const timer = window.setTimeout(() => { if (apiRef.current) apiRef.current.warmUp(); }, 60);
+      let timer = 0;
+      const prepare = () => { if (apiRef.current && apiRef.current.warmUp()) timer = window.setTimeout(prepare, 20); };
+      timer = window.setTimeout(prepare, 60);
       return () => window.clearTimeout(timer);
     }, [isReady]);
 
@@ -273,7 +277,7 @@
             )
           ),
           isWaiting ? e("div", { className: "tray" })
-            : isGuided ? e(NumberTray, { colors: guide.colors, number, left, medium: activeMedium, onSelect: selectNumber })
+            : isGuided ? e(NumberTray, { colors: guide.colors, number, isPlaced, left, medium: activeMedium, onSelect: selectNumber })
             : e(ToolTray, { sets, setId, selected, medium: activeMedium, onSelect: selectColor }),
           e("div", { className: "deck__bottom" },
             e("div", { className: "deck__mode" },

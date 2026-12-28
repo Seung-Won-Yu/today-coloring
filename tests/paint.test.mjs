@@ -131,6 +131,41 @@ test('재료를 섞어 조금씩 칠한 결과와 한 번에 다시 그린 결�
   assert.deepEqual([...live.pixels], [...page.base]);
 });
 
+test('문지르며 계산해 둔 겹을 옮겨 써도 처음부터 다시 그린 것과 같다', () => {
+  const page = createPage();
+  const session = PaintEngine.createPaintSession(page);
+  const looks = [{ m: 'pencil', v: 3 }, { m: 'water', v: 3 }, { v: 2 }];
+  const fills = [];
+  for (const [index, look] of looks.entries()) {
+    const [here, next] = [[10, 10], [40, 30]].map(([x, y]) => ({ x, y, color: index % 2 ? RED : BLUE, ...look }));
+    const before = session.pixels.slice();
+    session.previewFill(here);
+    // 다음 칸을 먼저 계산해 두었어도, 앞 칸이 칠해진 뒤에는 그 겹을 쓰지 않는다.
+    session.previewFill(next);
+    assert.deepEqual(session.pixels, before, '미리 계산만 했을 때는 그림이 그대로다');
+    for (const fill of [here, next]) {
+      fills.push(fill);
+      session.applyFills(fills);
+      const fresh = PaintEngine.createPaintSession(page);
+      fresh.applyFills(fills);
+      assert.deepEqual(session.pixels, fresh.pixels);
+    }
+  }
+  // 떨어진 칸을 한꺼번에 되돌려도 같다.
+  session.applyFills(fills.slice(0, 1));
+  const fresh = PaintEngine.createPaintSession(page);
+  fresh.applyFills(fills.slice(0, 1));
+  assert.deepEqual(session.pixels, fresh.pixels);
+});
+
+test('결과 명암은 한 번에 한 가지씩 준비하고, 끝나면 false 를 돌려준다', () => {
+  const session = PaintEngine.createPaintSession(createPage());
+  let count = 0;
+  while (session.warmUp()) assert.ok(++count < 20);
+  assert.ok(count > 1);
+  assert.equal(session.warmUp(), false);
+});
+
 test('같은 색이라도 재료가 다르면 그 칸을 다시 칠한다', () => {
   const session = PaintEngine.createPaintSession(createPage());
   session.applyFills([{ ...fill(10, 10, RED), m: 'pencil' }]);

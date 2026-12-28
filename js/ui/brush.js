@@ -177,18 +177,27 @@
       }
     };
 
+    const begin = (point, paint) => {
+      const tip = TIPS[paint.medium] || TIPS.marker;
+      stroke = { paint, tip, radius: tip.radius * point.reach, last: point, cell: null, filled: new Set(), isMoving: false };
+      stroke.bristles = Array.from({ length: tip.bristles }, (_, index) => {
+        const angle = index * 2.4;
+        const distance = Math.sqrt((index + 0.4) / tip.bristles) * 0.86;
+        return { dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance, width: 0.3 + index % 3 * 0.09 };
+      });
+      const target = session.findTarget(Math.floor(point.x), Math.floor(point.y), paint.color, point.reach, paint.medium, paint.allows);
+      if (target) openCell(target);
+    };
+
     return {
       start(event, paint) {
-        const point = toPoint(event);
-        const tip = TIPS[paint.medium] || TIPS.marker;
-        stroke = { paint, tip, radius: tip.radius * point.reach, last: point, cell: null, filled: new Set(), isMoving: false };
-        stroke.bristles = Array.from({ length: tip.bristles }, (_, index) => {
-          const angle = index * 2.4;
-          const distance = Math.sqrt((index + 0.4) / tip.bristles) * 0.86;
-          return { dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance, width: 0.3 + index % 3 * 0.09 };
-        });
-        const target = session.findTarget(Math.floor(point.x), Math.floor(point.y), paint.color, point.reach, paint.medium, paint.allows);
-        if (target) openCell(target);
+        begin(toPoint(event), paint);
+      },
+      // 그림 안의 한 자리를 눌렀다 뗀 것처럼 그 칸을 채운다.
+      tap(point, paint) {
+        begin(point, paint);
+        if (stroke.cell) completeCell(stroke.last);
+        stroke = null;
       },
       move(event) {
         if (!stroke) return;

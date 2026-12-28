@@ -4,7 +4,7 @@
   if (window.COLORING_SINGLE_REDIRECTING) return;
 
   const e = React.createElement;
-  const { BigButton } = window.UIComponents;
+  const { BigButton, useWall } = window.UIComponents;
   const { ArtworkImage, CanvasArt } = window.ArtworkView;
   const { ColoringScreen } = window;
   const { enterAppDisplay } = window.AppDisplay;
@@ -130,6 +130,8 @@
     const [autoReturnResetToken, setAutoReturnResetToken] = React.useState(0);
     const [returning, setReturning] = React.useState(false);
     const [toast, setToast] = React.useState("");
+    const appRef = React.useRef(null);
+    useWall(appRef, [screen]);
     const sentRef = React.useRef(false);
     const startedAtRef = React.useRef(Date.now());
     const playStartedAtRef = React.useRef(null);
@@ -244,7 +246,7 @@
       setScreen("color");
     };
 
-    return e("div", { className: `app app--${screen}`, "data-theme": modeConfig.tone === "calm" ? "cool" : "warm" },
+    return e("div", { ref: appRef, className: `app app--${screen}`, "data-theme": modeConfig.tone === "calm" ? "cool" : "warm" },
       screen === "intro" && e(SingleIntro, { art, modeConfig, onStart: startColoring }),
       screen === "color" && e(ColoringScreen, {
         art,

@@ -46,5 +46,15 @@ function useWindowSize() {
   return size;
 }
 
-  window.UIComponents = { Icon, BigButton, Room, useWindowSize };
+// 휴대폰 상태 표시줄과 브라우저 도구줄 뒤의 색을 지금 화면의 벽 색에 맞춘다.
+// 안드로이드는 theme-color 를, 아이폰 사파리는 문서의 바탕색을 쓴다. deps 가 바뀔 때마다 다시 맞춘다.
+function useWall(appRef, deps) {
+  React.useLayoutEffect(() => {
+    const wall = getComputedStyle(appRef.current.querySelector(".screen")).getPropertyValue("--wall").trim();
+    document.querySelector('meta[name="theme-color"]').content = wall;
+    document.body.style.backgroundColor = wall;
+  }, deps);
+}
+
+  window.UIComponents = { Icon, BigButton, Room, useWindowSize, useWall };
 })();

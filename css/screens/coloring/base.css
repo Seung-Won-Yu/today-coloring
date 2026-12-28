@@ -10,7 +10,7 @@
   grid-auto-columns:auto;
   gap:4px;
   min-height:calc(62px + env(safe-area-inset-top));
-  padding:env(safe-area-inset-top) 14px 0 8px;
+  padding:env(safe-area-inset-top) max(14px, var(--side)) 0 max(8px, var(--side) - 10px);
 }
 .appbar__center-title { overflow:hidden; font-size:var(--t-lead); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .appbar--color > .icon-btn[aria-pressed] { color:var(--ink-2); }
@@ -49,8 +49,10 @@
   background:#fff;
   box-shadow:var(--print-shadow);
   transform-origin:0 0;
-  will-change:transform;
+  isolation:isolate;
 }
+/* 움직이는 동안에만 따로 띄운다. 계속 띄워 두면 사파리에서 확대한 숫자가 흐려진다. */
+.canvasinner.is-shifting { will-change:transform; }
 .canvasinner.is-gliding { transition:transform .28s cubic-bezier(.22, .8, .3, 1); }
 
 /* 사진으로 만든 도안: 원래 사진을 그림 위에 잠깐 덮어 본다. */
@@ -186,7 +188,7 @@
 @keyframes sheetUp { from { translate:0 60px; opacity:0; } }
 
 /* 가로가 긴 화면: 도구를 오른쪽에 세우고 색 조합을 모두 펼친다. */
-.deck--side { display:flex; flex-direction:column; width:384px; padding-top:14px; border-left:1px solid var(--line); }
+.deck--side { --spare:max(0px, var(--side) - 14px); display:flex; flex-direction:column; width:calc(384px + var(--spare)); padding:14px var(--spare) 0 0; border-left:1px solid var(--line); }
 .deck--side .deck__top { padding:0 14px; }
 .deck--side .tray { flex:0 0 auto; height:104px; padding:0 14px; }
 .deck--side .tool svg { width:min(46px, 100%); height:120px; }
@@ -206,19 +208,28 @@
 }
 @media (max-height:520px) and (orientation:landscape) {
   .color > .appbar { min-height:52px; }
+  .guide-note figure { display:none; }
   .deck--side { padding-top:6px; }
   .deck--side .tray { height:70px; }
-  .deck--side .tray--numbers { height:auto; }
+  /* 두 줄로 펼치면 아래쪽 버튼이 화면 밖으로 밀리므로, 세워 들 때처럼 한 줄을 옆으로 넘긴다. */
+  .deck--side .tray--numbers { grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(42px, 1fr); height:auto; overflow-x:auto; }
   .deck--side .tray--numbers .tool { height:76px; }
   .deck--side .tray--numbers .tool svg { height:92px; translate:0 13px; }
   .deck--side .tray--numbers .tool:active svg { translate:0 8px; }
   .deck--side .tray--numbers .tool--on svg,
   .deck--side .tray--numbers .tool--on:active svg { translate:0 0; }
 }
+/* 브라우저 막대까지 떠 있는 눕힌 휴대폰에는 안내가 들어갈 높이가 없다. */
+@media (max-height:340px) and (orientation:landscape) {
+  .guide-note { display:none; }
+}
 @media (max-width:359px) {
   .deck__top, .deck__bottom { gap:4px; padding-inline:8px; }
   .deck__tools { grid-auto-columns:minmax(50px, auto); }
   .view-btn { padding-inline:6px; }
+  .mode { padding-inline:8px; }
+  .set-btn { padding-inline:2px; }
+  .deck__view { margin-right:-6px; }
 }
 @media (max-height:640px) and (max-aspect-ratio:1/1) {
   .medium__sample { height:20px; }

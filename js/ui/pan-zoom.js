@@ -2,16 +2,22 @@
 (function() {
   const { HOME, clampView, zoomAround, centerOn, clampScale } = window.Viewport;
   const DRAG_THRESHOLD = 8;
+  // 움직임이 멎고 이만큼 지나면 확대한 그림을 또렷하게 다시 그린다. 미끄러질 때는 CSS 의 .28s 가 끝난 뒤다.
+  const SETTLE_DELAY = { drag: 140, glide: 320 };
+  // 보이는 자리보다 이만큼(px) 넓게 알려 준다. 가장자리에서 또렷한 선이 끊겨 보이지 않게 한다.
+  const SPARE = 6;
 
   // getBrush  칠하는 붓을 돌려주는 함수. start·move·end·cancel 을 부른다.
   // paint     붓에 넘기는 것 { color, medium, look, allows }
   // paperWidth  그림의 원래 폭. 화면에서 몇 배로 보이는지(--unit)를 재는 데 쓴다.
   // drags     한 손가락으로 끌면 "paint" 는 이어 칠하고, "pan" 은 그림을 옮긴다. 살짝 누르면 언제나 칠한다.
-  function usePanZoom({ areaRef, boxRef, getBrush, paint, drags, paperWidth }) {
+  // onSettle  움직임이 멎으면 화면에 보이는 자리를 알려 준다. { x, y, width, height } 는 그림에서의 비율, scale 은 배율. 확대하지 않았으면 null
+  function usePanZoom({ areaRef, boxRef, getBrush, paint, drags, paperWidth, onSettle }) {
     const viewRef = React.useRef(HOME);
     const optionsRef = React.useRef(null);
     const [isZoomed, setIsZoomed] = React.useState(false);
-    optionsRef.current = { getBrush, paint, drags, paperWidth };
+    const settleTimerRef = React.useRef(0);
+    optionsRef.current = { getBrush, paint, drags, paperWidth, onSettle };
 
     const measure = () => {
       const area = areaRef.current;
@@ -25,9 +31,29 @@
       };
     };
 
+    const settle = () => {
+      const { scale, x, y } = viewRef.current;
+      boxRef.current.classList.remove("is-shifting");
+      if (scale === 1) {
+        optionsRef.current.onSettle(null);
+        return;
+      }
+      const { box } = measure();
+      const span = (start, length, visible) => {
+        const from = Math.max(0, (-SPARE - start) / length);
+        return [from, Math.min(1, (visible + SPARE - start) / length) - from];
+      };
+      const [left, width] = span(box.left + x, box.width * scale, areaRef.current.clientWidth);
+      const [top, height] = span(box.top + y, box.height * scale, areaRef.current.clientHeight);
+      optionsRef.current.onSettle({ x: left, y: top, width, height, scale });
+    };
+
     const applyView = (view, animated) => {
       viewRef.current = view;
       const box = boxRef.current;
+      box.classList.add("is-shifting");
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = window.setTimeout(settle, animated ? SETTLE_DELAY.glide : SETTLE_DELAY.drag);
       box.classList.toggle("is-gliding", Boolean(animated));
       box.style.transform = view.scale === 1 ? "" : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
       box.style.setProperty("--unit", (box.offsetWidth / optionsRef.current.paperWidth * view.scale).toFixed(4));
@@ -132,6 +158,7 @@
       window.addEventListener("pointercancel", handleUp);
       area.addEventListener("wheel", handleWheel, { passive: false });
       return () => {
+        window.clearTimeout(settleTimerRef.current);
         sizes.disconnect();
         area.removeEventListener("pointerdown", handleDown);
         window.removeEventListener("pointermove", handleMove);

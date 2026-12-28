@@ -7,6 +7,9 @@
   // 고른 번호의 칸을 알려 주는 빗금. gap·width 는 그림 픽셀, line·ground 는 진하기(0~255)
   const HATCH = { gap: 16, width: 6, line: 62, ground: 20 };
 
+  // 확대한 선을 다시 그릴 때 쓰는 가장 많은 픽셀 수. 큰 화면에서 메모리를 너무 쓰지 않게 한다.
+  const LINES_LIMIT = 4000000;
+
   // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
   // 선 도안은 SVG 한 장이라 고를 것이 없다.
   function ArtworkImage({ art, sizes = "200px", priority = false }) {
@@ -67,12 +70,30 @@
     );
   }
 
-  // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기
+  // 확대하면 캔버스의 선이 흐려진다. 화면에 보이는 자리만 원본 선(SVG)으로 또렷하게 다시 그려 그림 위에 겹친다.
+  // 그림과 함께 움직이도록 자리와 크기는 그림에서의 비율로 준다.
+  function drawSharpLines(canvas, { lines, width, height }, view) {
+    if (!view) {
+      canvas.width = canvas.height = 0;
+      return;
+    }
+    const { offsetWidth, offsetHeight } = canvas.parentElement;
+    const shownWidth = offsetWidth * view.scale * view.width;
+    const shownHeight = offsetHeight * view.scale * view.height;
+    const density = Math.min(window.devicePixelRatio, Math.sqrt(LINES_LIMIT / (shownWidth * shownHeight)));
+    canvas.width = Math.round(shownWidth * density);
+    canvas.height = Math.round(shownHeight * density);
+    Object.assign(canvas.style, { left: view.x * 100 + "%", top: view.y * 100 + "%", width: view.width * 100 + "%", height: view.height * 100 + "%" });
+    canvas.getContext("2d").drawImage(lines, view.x * width, view.y * height, view.width * width, view.height * height, 0, 0, canvas.width, canvas.height);
+  }
+
+  // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
   // brush 는 { onFill, onRub, onMiss, isCalm }. 색칠 화면에서만 준다.
   // guide 는 { numberOf, number }. 번호 따라 칠할 때만 준다.
   function CanvasArt({ art, fills, apiRef, brush, guide, onDraw }) {
     const canvasRef = React.useRef(null);
     const maskRef = React.useRef(null);
+    const linesRef = React.useRef(null);
     const brushRef = React.useRef(null);
     const brushOptionsRef = React.useRef(brush);
     brushOptionsRef.current = brush;
@@ -138,6 +159,7 @@
         getRemainingCells: session.getRemainingCells,
         labelAt: session.labelAt,
         warmUp: session.warmUp,
+        sharpenLines: (view) => { if (linesRef.current) drawSharpLines(linesRef.current, session.page, view); },
         createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
         flashRemaining(color, allows) {
           const mask = maskRef.current;
@@ -156,6 +178,7 @@
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
       !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false" }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
+      apiRef && session && session.page.lines && e("canvas", { ref: linesRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
       session && guide && e(GuideLayer, { page: session.page, fills, ...guide }),
       apiRef && e("canvas", { ref: maskRef, className: "canvas-art-remaining", "aria-hidden": "true" }),
       !session && !failed && e("div", { className: "canvas-art-status", role: "status" }, "도안을 펼치는 중"),

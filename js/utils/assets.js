@@ -35,7 +35,10 @@
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
     const { createPaintPage, readLineArt, readOwnArt } = window.PaintEngine;
-    return createPaintPage((art.isOwn ? readOwnArt : readLineArt)(context.getImageData(0, 0, width, height).data, width, height));
+    const page = createPaintPage((art.isOwn ? readOwnArt : readLineArt)(context.getImageData(0, 0, width, height).data, width, height));
+    // 크기를 키워도 흐려지지 않는 원본 선. 확대했을 때 쓴다.
+    if (!art.isOwn) page.lines = image;
+    return page;
   }
 
   async function readPage(art) {

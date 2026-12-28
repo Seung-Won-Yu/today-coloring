@@ -257,6 +257,27 @@
     return edge;
   }
 
+  // 둘레 2픽셀까지 모두 같은 칸인 자리. 옆 칸의 색이 닿지 않으므로 제 칸이 바뀔 때만 다시 그리면 된다.
+  const INNER_REACH = 2;
+  function findInner({ width, height, labels }) {
+    const isRow = new Uint8Array(width * height);
+    const inner = new Uint8Array(width * height);
+    for (let y = 0, pos = 0; y < height; y++) {
+      for (let x = 0, run = 0; x < width; x++, pos++) {
+        run = x > 0 && labels[pos] === labels[pos - 1] ? run + 1 : 1;
+        if (labels[pos] && run > INNER_REACH * 2) isRow[pos - INNER_REACH] = 1;
+      }
+    }
+    const run = new Uint16Array(width);
+    for (let y = 0, pos = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, pos++) {
+        run[x] = !isRow[pos] ? 0 : y > 0 && labels[pos] === labels[pos - width] ? run[x] + 1 : 1;
+        if (run[x] > INNER_REACH * 2) inner[pos - INNER_REACH * width] = 1;
+      }
+    }
+    return inner;
+  }
+
   const easeBetween = (from, to, value) => {
     const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
     return t * t * (3 - 2 * t);
@@ -378,7 +399,10 @@
     const { width, height, base, lineAlpha, labels, regions, cells } = page;
     const pixels = new Uint8ClampedArray(base);
     const colors = new Uint32Array(regions.length || 1);
+    const inner = page.inner || (page.inner = findInner(page));
     let painted = new Map();
+    // previewFill 로 계산해 둔 겹 (칸 번호 → { color, layer }). 그 칸이 정말 칠해지면 다시 계산하지 않고 옮겨 쓴다.
+    const previews = new Map();
 
     function colorAt(x, y) {
       return x < 0 || y < 0 || x >= width || y >= height ? 0 : colors[labels[y * width + x]];
@@ -461,7 +485,7 @@
 
     function visibleColor(x, y, pos) {
       const own = colors[labels[pos]];
-      if (own) return own;
+      if (own || inner[pos]) return own;
       if (lineAlpha[pos] >= UNDER_LINE_ALPHA) return colorUnderLine(x, y);
       const inCell = labels[pos] && lineAlpha[pos] <= WHITE_LINE_ALPHA;
       return colorAroundHole(x, y, inCell ? HOLE_NEIGHBORS_IN_CELL : HOLE_NEIGHBORS) || colorAcrossGap(x, y, pos);
@@ -503,15 +527,26 @@
     }
 
     // 처음 문지르는 순간 멈칫하지 않도록 결과 명암을 미리 준비한다.
+    // 한 번 부를 때마다 한 가지만 준비하고, 더 준비할 것이 있으면 true 를 돌려준다. 그 사이에 손의 움직임을 받을 수 있다.
+    const preparations = [
+      () => window.PaintTexture.getPencilTiles(),
+      () => window.PaintTexture.getWaterTile(),
+      () => { texture = texture || openTexture(); },
+      () => openDepth(page),
+      openShade
+    ];
     function warmUp() {
-      if (!texture) texture = openTexture();
-      openShade();
+      if (preparations.length > 0) preparations.shift()();
+      return preparations.length > 0;
     }
 
-    function compose(bounds) {
+    // isChanged[칸 번호] 가 1 인 칸과, 그 색이 닿을 수 있는 둘레만 다시 그린다.
+    function compose(bounds, isChanged) {
       for (let y = bounds.minY; y <= bounds.maxY; y++) {
         for (let x = bounds.minX; x <= bounds.maxX; x++) {
           const pos = y * width + x;
+          const label = labels[pos];
+          if (!isChanged[label] && (colors[label] || inner[pos])) continue;
           const idx = pos * 4;
           const color = visibleColor(x, y, pos);
           if (!color) {
@@ -551,24 +586,33 @@
         const color = packFill(fill);
         if (label && color) next.set(label, color);
       }
-      let dirty = null;
+      const isChanged = new Uint8Array(colors.length);
+      const areas = [];
       const change = (label, color) => {
         colors[label] = color;
-        const region = regions[label];
-        if (!dirty) dirty = { minX: region.minX, minY: region.minY, maxX: region.maxX, maxY: region.maxY };
-        dirty.minX = Math.min(dirty.minX, region.minX);
-        dirty.minY = Math.min(dirty.minY, region.minY);
-        dirty.maxX = Math.max(dirty.maxX, region.maxX);
-        dirty.maxY = Math.max(dirty.maxY, region.maxY);
+        isChanged[label] = 1;
+        areas.push(withPadding(regions[label]));
       };
       painted.forEach((_, label) => { if (!next.has(label)) change(label, 0); });
       next.forEach((color, label) => { if (colors[label] !== color) change(label, color); });
       painted = next;
-      if (!dirty) return null;
-      const bounds = withPadding(dirty);
-      compose(bounds);
+      if (areas.length === 0) return null;
+      const bounds = areas.reduce(joinBounds);
+      const ready = areas.length === 1 && previews.get(isChanged.indexOf(1));
+      // 옆 칸의 색에 따라 달라지는 픽셀이 있으므로, 그림이 바뀌면 계산해 둔 겹은 모두 버린다.
+      previews.clear();
+      if (ready && ready.color === colors[ready.layer.label]) {
+        pasteLayer(ready.layer);
+        return bounds;
+      }
+      // 흩어진 칸 몇 개만 바뀌었으면 그 사이의 넓은 자리는 훑지 않는다.
+      const isScattered = areas.reduce((sum, area) => sum + sizeOf(area), 0) < sizeOf(bounds);
+      (isScattered ? areas : [bounds]).forEach((area) => compose(area, isChanged));
       return bounds;
     }
+
+    const sizeOf = ({ minX, minY, maxX, maxY }) => (maxX - minX + 1) * (maxY - minY + 1);
+    const joinBounds = (a, b) => ({ minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) });
 
     function withPadding({ minX, minY, maxX, maxY }) {
       return {
@@ -577,6 +621,14 @@
         maxX: Math.min(width - 1, maxX + REDRAW_PADDING),
         maxY: Math.min(height - 1, maxY + REDRAW_PADDING)
       };
+    }
+
+    function pasteLayer({ x, y, width: layerWidth, height: layerHeight, data }) {
+      const from = new Uint32Array(data.buffer);
+      const to = new Uint32Array(pixels.buffer);
+      for (let row = 0, pos = 0; row < layerHeight; row++) {
+        for (let at = (y + row) * width + x, end = at + layerWidth; at < end; at++, pos++) if (from[pos]) to[at] = from[pos];
+      }
     }
 
     // 칠했을 때 달라질 픽셀만 담은 투명한 한 겹. 붓이 지나간 자리부터 조금씩 보여 줄 때 쓴다. 지금 그림은 바꾸지 않는다.
@@ -595,7 +647,9 @@
       });
       const previous = colors[label];
       colors[label] = color;
-      compose({ minX, minY, maxX, maxY });
+      const isChanged = new Uint8Array(colors.length);
+      isChanged[label] = 1;
+      compose({ minX, minY, maxX, maxY }, isChanged);
       colors[label] = previous;
       const data = new Uint8ClampedArray(layerWidth * layerHeight * 4);
       rows.forEach((row, index) => {
@@ -617,7 +671,9 @@
           if (labels[y * width + x] === label) points.push({ x, y });
         }
       }
-      return { label, size: region.size, x: minX, y: minY, width: layerWidth, height: layerHeight, data, points };
+      const layer = { label, size: region.size, x: minX, y: minY, width: layerWidth, height: layerHeight, data, points };
+      previews.set(label, { color, layer });
+      return layer;
     }
 
     // 아직 칠하지 않은 칸이면 그 번호, 아니면 0

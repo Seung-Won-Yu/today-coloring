@@ -1,7 +1,7 @@
 // 표준 모드. 화면을 오가며 칠한 기록과 갤러리를 저장한다.
 (function() {
   const e = React.createElement;
-  const { Icon } = window.UIComponents;
+  const { Icon, useWall } = window.UIComponents;
   const { ConfirmDialog, OwnArtDialog, SettingsDialog } = window.Dialogs;
   const { AppStorage, OwnArt, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, HowToModal, LobbyScreen, MakerScreen, findArtwork } = window;
   const { GalleryScreen, ViewScreen } = window.GalleryScreens;
@@ -110,11 +110,7 @@
       return () => clearTimeout(timer);
     }, [screen, todayArt]);
 
-    // 휴대폰 상태 표시줄을 화면 맨 위의 벽 색에 맞춘다.
-    React.useEffect(() => {
-      const top = appRef.current.querySelector(".screen");
-      document.querySelector('meta[name="theme-color"]').content = getComputedStyle(top).getPropertyValue("--wall").trim();
-    }, [screen, artId, viewItem, settings.theme]);
+    useWall(appRef, [screen, artId, viewItem, settings.theme]);
 
     // 화면 이동 처리기는 처음 한 번만 만들므로, 최신 상태는 여기서 읽는다.
     const latestRef = React.useRef({});

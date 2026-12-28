@@ -130,15 +130,18 @@
     }, e(Tool, { medium, color: item.c }))));
   }
 
-  // 번호가 붙은 색을 꽂아 둔 통. left[번호] 는 남은 칸 수다.
-  function NumberTray({ colors, number, left, medium, onSelect }) {
+  // 번호가 붙은 색을 꽂아 둔 통. left[번호] 는 남은 칸 수다. isPlaced 는 처음 칠할 번호를 정했는지.
+  function NumberTray({ colors, number, isPlaced, left, medium, onSelect }) {
     const trayRef = React.useRef(null);
+    const wasPlacedRef = React.useRef(false);
     // 고른 번호가 통 밖에 있으면 보이는 자리로 데려온다.
+    // 그림을 막 열었을 때는 곧바로 옮긴다. 부드럽게 옮기면 도안을 그리는 동안 도중에 끊긴다.
     React.useEffect(() => {
       const tray = trayRef.current;
       const current = tray.children[number - 1];
-      tray.scrollTo({ left: current.offsetLeft - (tray.clientWidth - current.offsetWidth) / 2, behavior: "smooth" });
-    }, [number]);
+      tray.scrollTo({ left: current.offsetLeft - (tray.clientWidth - current.offsetWidth) / 2, behavior: wasPlacedRef.current ? "smooth" : "auto" });
+      wasPlacedRef.current = isPlaced;
+    }, [number, isPlaced]);
     return e("div", { ref: trayRef, className: "tray tray--numbers", role: "group", "aria-label": "번호 고르기" }, colors.map((item, index) => {
       const own = index + 1;
       const isDone = left[own] === 0;
