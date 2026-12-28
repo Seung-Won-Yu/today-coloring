@@ -203,7 +203,9 @@
               const t = far <= core ? 1 : (radius - far) / soft;
               let strength = (tip.core === 0 && !tip.builds ? t : t * t * (3 - 2 * t)) * flow;
               if (comb) {
-                mixed[pos] = comb.read(print, dx / radius, dy / radius, radius);
+                const relief = comb.read(print, dx / radius, dy / radius, radius);
+                if (comb.load === 0) continue;
+                mixed[pos] = relief;
                 strength *= comb.load;
               }
               const now = wet[pos];

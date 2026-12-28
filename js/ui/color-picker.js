@@ -1,7 +1,7 @@
 // 색 고르기: 앞뒤 두 색, 색 만들기, 밝기 단계, 팔레트, 번호 색.
 (function() {
   const e = React.createElement;
-  const { Icon } = window.UIComponents;
+  const { Icon, bringToCenter } = window.UIComponents;
   const HUES = 360;
 
   const toHex = (channels) => "#" + channels.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -109,9 +109,7 @@
     const wasPlacedRef = React.useRef(false);
     // 고른 번호가 보이지 않는 자리에 있으면 데려온다. 그림을 막 열었을 때는 곧바로 옮긴다.
     React.useEffect(() => {
-      const list = listRef.current;
-      const current = list.children[number - 1];
-      list.scrollTo({ left: current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2, behavior: wasPlacedRef.current ? "smooth" : "auto" });
+      bringToCenter(listRef.current, listRef.current.children[number - 1], wasPlacedRef.current);
       wasPlacedRef.current = isPlaced;
     }, [number, isPlaced]);
     return e("div", { ref: listRef, className: "numbers", role: "group", "aria-label": "번호 고르기" }, colors.map((item, index) => {

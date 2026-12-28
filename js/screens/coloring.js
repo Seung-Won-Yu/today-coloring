@@ -281,7 +281,7 @@
     const leftCount = isGuided ? left[number] : progress ? progress.left : 0;
     const usesMedium = !isMending;
     const toolbar = e(ToolBar, { box: bar, hidden: isGuided ? ["pick"] : [], symmetry: canMirror });
-    const media = usesMedium && e(MediumList, { medium: box.medium, color, onSelect: box.pickMedium });
+    const media = usesMedium && e(MediumList, { medium: box.medium, tool: box.tool, color, onSelect: box.pickMedium });
     const numberList = isGuided && e(NumberList, { colors: guide.colors, number, isPlaced: numbers.isPlaced, left, totals, onSelect: selectNumber });
     const colorMaker = !isGuided && e(React.Fragment, null,
       e(ColorField, { color, onChange: box.pickColor }),

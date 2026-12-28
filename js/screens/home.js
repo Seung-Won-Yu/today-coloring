@@ -1,7 +1,7 @@
 // 그림 고르기. 화면을 도안으로 가득 채운 벽 하나에, 위쪽 줄로 분류와 난이도를 거른다.
 (function() {
   const e = React.createElement;
-  const { Icon } = window.UIComponents;
+  const { Icon, bringToCenter } = window.UIComponents;
   const { ArtworkThumb, CoverImage, PaintedPrint } = window.ArtworkView;
   const { BloomPrint } = window.Replay;
   const ALL = window.CATEGORIES[0];
@@ -98,12 +98,7 @@
 
   function HomeScreen({ todayArt, resumeArts, ownArts, progress, tab, level, onTab, onLevel, onPick, onPickAny, onMake, onManage, onSettings }) {
     const filtersRef = React.useRef(null);
-    // 고른 분류가 화면 밖에 있으면 보이는 자리로 데려온다.
-    React.useEffect(() => {
-      const row = filtersRef.current;
-      const current = row.querySelector(".filter--on");
-      row.scrollTo({ left: current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2 });
-    }, [tab]);
+    React.useEffect(() => bringToCenter(filtersRef.current, filtersRef.current.querySelector(".filter--on")), [tab]);
     const tabs = [ALL, ...(ownArts.length > 0 ? [OWN] : []), ...window.CATEGORIES.slice(1)];
     const shown = tabs.includes(tab) ? tab : ALL;
     const wall = hangWall(todayArt, resumeArts);

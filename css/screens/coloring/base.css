@@ -129,7 +129,7 @@
 
 /* ── 재료 ── 견본은 진짜 붓으로 종이에 그어 본 자국이다. */
 .stroke-sample { display:block; background:#fff; }
-.media { display:grid; }
+.media { position:relative; display:grid; }
 .medium { position:relative; display:grid; min-width:0; color:var(--ink-2); font-size:var(--t-label); font-weight:600; line-height:1.2; white-space:nowrap; }
 .medium .stroke-sample { width:100%; border-radius:8px; object-fit:cover; opacity:.82; }
 .medium--on { color:var(--ink); }

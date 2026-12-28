@@ -221,7 +221,9 @@
     return page.wash;
   }
 
-  // 손으로 긋는 유화 붓. 지나가는 쪽을 따라 털의 결이 남는다.
+  // 손으로 긋는 유화 붓. 지나가는 쪽을 따라 털의 결이 남고, 털마다 길이가 달라 붓질의 처음과 끝이 갈라진다.
+  // 납작붓이 종이에 닿는 길이 (반지름이 1). 아직 어느 쪽으로 가는지 모를 때는 둥글게 찍는다.
+  const FLAT = { least: 0.3, more: 0.64, soft: 0.14, dab: 0.5 };
   function createComb(fill) {
     const set = openBrushes();
     const seed = Math.abs(Math.round(fill.x * 31 + fill.y * 17));
@@ -230,13 +232,15 @@
       load: 1,
       // print 는 대칭으로 함께 긋는 자국 하나. 제 방향을 따로 기억한다.
       turn(print, x, y) {
-        if (!print.heading) print.heading = { x, y, cos: 1, sin: 0, facing: LIGHT[1] };
+        if (!print.heading) print.heading = { x, y, cos: 1, sin: 0, facing: LIGHT[1], isKnown: false };
         const heading = print.heading;
         const [dx, dy] = [x - heading.x, y - heading.y];
         const far = Math.hypot(dx, dy);
         if (far < 0.4) return;
         // 손이 떨려도 결이 흔들리지 않게 조금씩 돌린다.
-        const [cos, sin] = [heading.cos * 0.86 + dx / far * 0.14, heading.sin * 0.86 + dy / far * 0.14];
+        const turned = heading.isKnown ? 0.14 : 1;
+        heading.isKnown = true;
+        const [cos, sin] = [heading.cos * (1 - turned) + dx / far * turned, heading.sin * (1 - turned) + dy / far * turned];
         const size = Math.hypot(cos, sin) || 1;
         [heading.x, heading.y, heading.cos, heading.sin] = [x, y, cos / size, sin / size];
         heading.facing = -heading.sin * LIGHT[0] + heading.cos * LIGHT[1];
@@ -245,7 +249,8 @@
       read({ heading }, dx, dy, radius) {
         const across = (dy * heading.cos - dx * heading.sin) * radius;
         const k = Math.round(across) + 128 & BRISTLES - 1;
-        comb.load = 0.5 + height[k] * 0.7;
+        const reach = heading.isKnown ? FLAT.least + height[k] * FLAT.more - Math.abs(dx * heading.cos + dy * heading.sin) : FLAT.dab - Math.hypot(dx, dy);
+        comb.load = clamp(reach / FLAT.soft, 0, 1) * (0.5 + height[k] * 0.7);
         const relief = clamp(MIDDLE + slope[k] * heading.facing * 0.95 * 127, 1, 255) | 0;
         return relief | (clamp(MIDDLE + (height[k] - 0.5) * 70, 1, 255) | 0) << 8;
       }

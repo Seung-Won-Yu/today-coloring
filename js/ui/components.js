@@ -75,5 +75,10 @@ function useToast() {
   return [message, flash];
 }
 
-  window.UIComponents = { Icon, BigButton, useWindowSize, useWall, useToast };
+  // 옆으로 넘기는 줄에서 고른 것을 가운데로 데려온다. 화면 밖에 있으면 무엇을 골랐는지 알 수 없다.
+  function bringToCenter(row, item, isSmooth = false) {
+    row.scrollTo({ left: item.offsetLeft - (row.clientWidth - item.offsetWidth) / 2, behavior: isSmooth ? "smooth" : "auto" });
+  }
+
+  window.UIComponents = { Icon, BigButton, useWindowSize, useWall, useToast, bringToCenter };
 })();

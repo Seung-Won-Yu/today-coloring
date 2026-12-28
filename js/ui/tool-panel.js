@@ -1,7 +1,7 @@
 // 도구 고르기와 재료, 굵기.
 (function() {
   const e = React.createElement;
-  const { Icon } = window.UIComponents;
+  const { Icon, bringToCenter } = window.UIComponents;
   const { TOOLS, MEDIA } = window.Toolbox;
   const SAMPLE = { width: 232, height: 60, brush: 26 };
 
@@ -45,8 +45,15 @@
     return e("canvas", { ref: canvasRef, className: "stroke-sample", width: SAMPLE.width, height: SAMPLE.height, "aria-hidden": "true" });
   }
 
-  function MediumList({ medium, color, onSelect }) {
-    return e("div", { className: "media", role: "group", "aria-label": "재료" }, MEDIA.map((item) => e("button", {
+  // 도구가 바뀌면 굵기 단추가 끼어들어 줄의 폭도 달라진다.
+  function MediumList({ medium, tool, color, onSelect }) {
+    const listRef = React.useRef(null);
+    const isOpenRef = React.useRef(false);
+    React.useEffect(() => {
+      bringToCenter(listRef.current, listRef.current.querySelector(".medium--on"), isOpenRef.current);
+      isOpenRef.current = true;
+    }, [medium, tool]);
+    return e("div", { ref: listRef, className: "media", role: "group", "aria-label": "재료" }, MEDIA.map((item) => e("button", {
       key: item.id,
       type: "button",
       className: "medium" + (item.id === medium ? " medium--on" : ""),
