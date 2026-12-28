@@ -173,8 +173,8 @@ test('예전 버전이 저장한 설정도 오류 없이 열리고, 없어진 �
 
 test('칠한 재료가 저장했다 열어도 남고, 재료가 없는 옛 기록에는 생기지 않는다', () => {
   const storage = createStorage();
-  const fills = [...makeFills(2), { x: 5, y: 6, color: '#E0584F', v: 2, m: 'pencil' }, { x: 7, y: 8, color: '#E0584F', v: 2, m: 'water' }];
-  open(storage).saveProgressEntry('vertical-02', { fills, undoDepth: 4 });
+  const fills = [...makeFills(2), { x: 5, y: 6, color: '#E0584F', v: 2, m: 'pencil' }, { x: 7, y: 8, color: '#E0584F', v: 2, m: 'water' }, { x: 9, y: 8, color: '#E0584F', v: 4, m: 'glass' }];
+  open(storage).saveProgressEntry('vertical-02', { fills, undoDepth: 5 });
   assert.deepEqual(plain(open(storage).loadProgress()['vertical-02'].fills), fills);
 });
 
@@ -184,6 +184,8 @@ test('도구와 색은 고른 대로 다시 열리고, 말이 안 되는 값은 
   const saved = load({ ...chosen, sizes: { metal: 7, pencil: 9000 } });
   Object.keys(chosen).forEach((key) => assert.deepEqual(saved[key], chosen[key], key));
   assert.deepEqual([saved.sizes.metal, saved.sizes.pencil], [7, 22]);
+  assert.equal(load({ medium: 'glass' }).medium, 'glass');
+  assert.equal(load({ sizes: { pencil: 9 } }).sizes.glass, 28, '유리가 없던 때의 설정에는 처음 굵기가 들어간다');
   const wrong = load({ tool: 'saw', medium: 'tempera', opacity: 0, second: 'red', recent: ['x', 3, '#abc'], guided: 'yes' });
   assert.deepEqual([wrong.tool, wrong.medium, wrong.opacity, wrong.second, wrong.recent, wrong.guided], ['fill', 'pencil', 100, '#FFF6EC', ['#AABBCC'], null]);
 });

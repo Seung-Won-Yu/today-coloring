@@ -1,7 +1,7 @@
 /* ── 끝없는 도안 ── */
 /* 벽이 이어질 때 보던 자리가 저절로 밀리지 않게 한다. */
 .endless { padding-bottom:calc(56px + env(safe-area-inset-bottom) * .6); overflow-anchor:none; }
-.endless > .appbar { padding-right:max(4px, var(--side)); }
+.endless > .appbar { padding-right:calc(var(--gutter) - 12px); }
 .wall__end { grid-column:1 / -1; height:1px; }
 
 /* 새 무늬가 앞의 무늬 위로 떠오른다. 첫 화면의 견본도 같이 쓴다. */
@@ -14,5 +14,5 @@
 
 @media (min-width:900px), (min-width:700px) and (max-height:500px) {
   .endless { padding-bottom:0; }
-  .endless > .appbar { position:sticky; top:0; z-index:4; padding-right:calc(var(--gutter) - 10px); background:var(--wall); }
+  .endless > .appbar { position:sticky; top:0; z-index:4; background:var(--wall); }
 }

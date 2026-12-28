@@ -38,21 +38,22 @@
 .completion__copy > p { margin-top:2px; color:var(--ink-2); text-wrap:balance; }
 .completion__copy strong { color:var(--ink); font-weight:600; }
 /* 화풍 고르기. 견본은 이 그림에 쓴 색으로 칠한다. */
-.finish { display:grid; gap:12px; width:min(100%, 380px); margin:14px auto 0; }
-.finish__looks { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; }
+.finish { display:grid; gap:12px; width:min(100%, 440px); margin:14px auto 0; }
+.finish__looks { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
 .finish__look { display:grid; gap:7px; color:var(--ink-2); font-size:var(--t-small); font-weight:600; line-height:1.2; white-space:nowrap; }
 .finish__swatch { width:100%; height:44px; border-radius:10px; object-fit:cover; opacity:.8; transition:opacity .16s; }
 .finish__look.is-on { color:var(--ink); }
 .finish__look.is-on .finish__swatch { opacity:1; box-shadow:0 0 0 2px var(--wall), 0 0 0 4px var(--key-on); }
 .finish__look:focus-visible { outline:none; }
 .finish__look:focus-visible .finish__swatch { outline:3px solid var(--accent); outline-offset:5px; }
-.finish__tools { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+/* 단추 수가 달라도 한 줄을 끝선까지 나눠 채운다. */
+.finish__tools { display:grid; grid-auto-flow:column; gap:8px; }
 /* 시간 고르기: 낮, 노을, 밤 */
 .finish__times { display:grid; grid-template-columns:repeat(3, 1fr); padding:3px; border-radius:22px; background:rgba(255, 255, 255, .1); }
 .finish__time { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px; border-radius:19px; color:var(--ink-2); font-size:var(--t-small); font-weight:600; transition:background-color .16s, color .16s; }
 .finish__time[aria-pressed="true"] { background:var(--key-on); color:var(--key-on-ink); }
 .finish__tools .switch { gap:9px; padding:0 9px 0 14px; border-radius:22px; background:rgba(255, 255, 255, .1); }
-.view-btn { display:flex; align-items:center; gap:7px; min-height:44px; padding:0 14px 0 11px; border-radius:22px; background:rgba(255, 255, 255, .1); font-size:var(--t-small); font-weight:600; }
+.view-btn { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:0 14px 0 11px; white-space:nowrap; border-radius:22px; background:rgba(255, 255, 255, .1); font-size:var(--t-small); font-weight:600; }
 .view-btn:disabled { opacity:.5; }
 
 .completion__actions { display:grid; gap:10px; }
@@ -62,7 +63,7 @@
 .completion__actions > .bigbtn--ghost,
 .completion__actions > .bigbtn--danger { min-height:46px; }
 
-@media (max-width:359px) {
+@media (max-width:379px) {
   .view-btn { padding-inline:12px; }
   /* 아이콘은 display 를 제 몸에 적어 둔다. */
   .view-btn svg { display:none !important; }
@@ -88,7 +89,6 @@
   .completion__copy { grid-area:2 / 2; padding:0 0 26px; text-align:left; }
   .finish { width:100%; gap:16px; margin-top:22px; margin-inline:0; }
   .finish__swatch { height:64px; }
-  .finish__tools { justify-content:flex-start; }
   .completion__actions { grid-area:3 / 2; width:100%; margin-inline:0; }
 }
 /* 가로로 든 휴대폰: 오른쪽 글과 단추가 화면보다 길어도 그림은 제자리에 온전히 보인다. */
@@ -97,5 +97,7 @@
 }
 @media (max-height:640px) and (max-aspect-ratio:1/1) {
   .completion { padding-block:12px; }
+  /* 단추가 조금 아래로 밀리더라도 그림이 손톱만 해지지 않게 한다. */
+  .completion__art { min-height:230px; }
   .completion__copy { padding:12px 0 14px; }
 }

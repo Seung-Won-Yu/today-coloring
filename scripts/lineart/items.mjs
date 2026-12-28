@@ -14,6 +14,7 @@ import { calm } from "./calm.mjs";
 import { posters } from "./poster.mjs";
 import { arcana } from "./arcana.mjs";
 import { specimens } from "./specimen/index.mjs";
+import { windows } from "./window.mjs";
 
 const SERIES = [
   ["mandala", "만다라", mandalas],
@@ -33,7 +34,8 @@ const SERIES = [
   ["calm", null, calm],
   ["poster", "풍경 여행", posters],
   ["arcana", "환상 이야기", arcana],
-  ["specimen", "동물과 자연", specimens]
+  ["specimen", "동물과 자연", specimens],
+  ["window", "스테인드글라스", windows]
 ];
 
 // 벽에서 내린 도안. 칠하던 사람에게는 그대로 열리고, 목록에만 나오지 않는다.

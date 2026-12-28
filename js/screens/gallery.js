@@ -2,7 +2,7 @@
 (function() {
   const e = React.createElement;
   const { BigButton } = window.UIComponents;
-  const { CoverImage, PaintedThumb } = window.ArtworkView;
+  const { CoverImage, PaintedThumb, PaintedPrint } = window.ArtworkView;
   const { ReplayPrint } = window.Replay;
   const { Shine } = window.Shine;
   const { Tile, TILE_SIZES } = window.Wall;
@@ -28,10 +28,13 @@
       ) : e("main", null,
         window.AppDisplay.isForgetful() && e("p", { className: "gallery__note" }, "사파리는 일주일 동안 열지 않으면 그림을 지울 수 있어요.", e("button", { type: "button", onClick: onKeepSafe }, "그림 지키기")),
         resumeArts.length > 0 && e(Section, { title: "칠하는 중", count: resumeArts.length }, resumeArts.map((art) => e(Tile, { key: art.id, art, entry: progress[art.id], onPick }))),
-        items.length > 0 && e(Section, { title: "완성", count: items.length }, items.map((item) => {
+        items.length > 0 && e(Section, { title: "완성", count: items.length }, items.map((item, index) => {
           const art = findArtwork(item.artId);
-          return e(Tile, { key: item.id, art, state: formatDate(item.date, { month: "long", day: "numeric" }), onPick: () => onView(item) },
-            e(PaintedThumb, { art, fills: item.fills, finish: item.finish, src: item.snapshotDataUrl, sizes: TILE_SIZES }));
+          // 가장 최근에 완성한 그림을 크게 건다. 작은 그림은 크게 걸면 흐려서 다시 그린다.
+          const isBig = index === 0;
+          return e(Tile, { key: item.id, art, size: isBig ? "big" : "", state: formatDate(item.date, { month: "long", day: "numeric" }), onPick: () => onView(item) }, isBig
+            ? e(PaintedPrint, { art, fills: item.fills, finish: item.finish, preview: item.snapshotDataUrl })
+            : e(PaintedThumb, { art, fills: item.fills, finish: item.finish, src: item.snapshotDataUrl, sizes: TILE_SIZES }));
         }))
       )
     );

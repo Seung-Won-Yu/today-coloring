@@ -12,12 +12,12 @@
   const SETTINGS_KEY = "sori_settings_v1";
   const SINGLE_RECENT_KEY = "sori_single_recent_v1";
   const THUMB_PREFIX = "sori_thumb_v1_";
-  const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "oil", "air", "metal", "glitter"];
-  const FINISH_LOOKS = ["water", "oil"];
+  const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "oil", "glass", "air", "metal", "glitter"];
+  const FINISH_LOOKS = ["water", "oil", "glass"];
   const FINISH_LIGHTS = ["dusk", "night"];
   const TOOL_OPTIONS = ["fill", "brush", "gradient", "blend", "erase"];
   // 처음 쓰는 사람의 붓 굵기 (그림 픽셀)
-  const DEFAULT_SIZES = { pencil: 22, crayon: 26, marker: 22, water: 34, oil: 40, air: 60, metal: 12, glitter: 26, blend: 44, erase: 30 };
+  const DEFAULT_SIZES = { pencil: 22, crayon: 26, marker: 22, water: 34, oil: 40, glass: 28, air: 60, metal: 12, glitter: 26, blend: 44, erase: 30 };
   const SIZE_RANGE = [2, 160];
   const RECENT_COLORS = 12;
 

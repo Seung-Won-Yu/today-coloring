@@ -14,6 +14,7 @@
     { id: "marker", name: "마카" },
     { id: "water", name: "수채" },
     { id: "oil", name: "유화" },
+    { id: "glass", name: "유리" },
     { id: "air", name: "에어브러시" },
     { id: "metal", name: "금속" },
     { id: "glitter", name: "반짝이" }
@@ -34,12 +35,17 @@
     return last ? last.color : listSets(art)[0].colors[FIRST_COLOR_INDEX].c;
   }
 
+  // 스테인드글라스 도안은 유리로 칠하기 시작한다. 다른 재료를 고르기 전까지만이고, 다른 도안에서 쓰던 재료는 그대로 남는다.
+  const startsWithGlass = (art, fills) => art.category === "스테인드글라스" && fills.every((fill) => fill.m === "glass" || fill.m === "erase");
+
   // settings  { tool, medium, sizes, opacity, second, recent, symmetric, free, round }
   function useToolbox({ art, fills, settings, onSettings }) {
     const [color, setColor] = React.useState(() => chooseFirstColor(art, fills));
     // 스포이트는 한 번 쓰면 쓰던 도구로 돌아가므로 저장하지 않는다.
     const [isPicking, setIsPicking] = React.useState(false);
-    const { tool, medium, sizes, second } = settings;
+    const [isGlazing, setIsGlazing] = React.useState(() => startsWithGlass(art, fills));
+    const { tool, sizes, second } = settings;
+    const medium = isGlazing ? "glass" : settings.medium;
     // 굵기를 재는 이름. 붓이면 재료마다 따로 기억한다.
     const tip = tool === "brush" ? medium : tool;
     const setSize = (size) => {
@@ -48,6 +54,7 @@
     };
     return {
       ...settings,
+      medium,
       tool: isPicking ? "pick" : tool,
       color,
       size: sizes[tip] || 0,
@@ -56,7 +63,10 @@
         setIsPicking(next === "pick");
         if (next !== "pick" && next !== tool) onSettings({ tool: next });
       },
-      pickMedium: (next) => onSettings(tool === "erase" || tool === "blend" ? { medium: next, tool: "brush" } : { medium: next }),
+      pickMedium(next) {
+        setIsGlazing(false);
+        onSettings(tool === "erase" || tool === "blend" ? { medium: next, tool: "brush" } : { medium: next });
+      },
       pickColor(next) {
         setIsPicking(false);
         setColor(next);

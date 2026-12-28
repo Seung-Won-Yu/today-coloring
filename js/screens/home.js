@@ -29,7 +29,7 @@
   }
 
   // 열한 장마다 되풀이하는 자리. 장면을 크게 한 장, 작게 세 장 걸고, 유리 도안 두 장과 나머지를 사이에 둔다.
-  const SCENES = weave(["city", "specimen", "tale", "poster", "rooms", "arcana", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
+  const SCENES = weave(["city", "specimen", "tale", "window", "poster", "rooms", "arcana", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
   const SCENE_SPOTS = [1, 3, 5, BIG_AT];
   const GLASS = "스테인드글라스";
   const GLASS_SPOTS = [2, 6];
@@ -91,7 +91,7 @@
   function FrontTile({ art, entry, onPick }) {
     return e(Tile, { art, entry, size: "big", badge: entry ? "이어 칠하기" : "오늘의 그림", onPick }, entry
       ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
-      : e(BloomPrint, { key: art.id, art, medium: "water" }));
+      : e(BloomPrint, { key: art.id, art, medium: art.category === GLASS ? "glass" : "water" }));
   }
 
   // 끝없는 도안으로 가는 자리. 다른 그림들 사이에 함께 걸린다.

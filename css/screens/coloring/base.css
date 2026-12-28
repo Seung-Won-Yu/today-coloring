@@ -16,17 +16,22 @@
   align-items:center;
   gap:6px;
   min-height:calc(56px + env(safe-area-inset-top));
-  padding:env(safe-area-inset-top) max(12px, var(--side)) 0 max(6px, var(--side));
+  padding:env(safe-area-inset-top) max(12px, var(--side)) 0;
   background:var(--panel);
 }
 .studio-bar .icon-btn { width:44px; height:44px; border-radius:var(--radius); }
 .studio-bar .icon-btn:disabled { opacity:.3; }
+/* 화살표는 단추 안쪽 15px 에 그려진다. 그만큼 당겨 화살표가 끝선에 온다. */
+.studio-bar > .icon-btn { margin-left:-15px; }
 .studio-bar__title { flex:1; min-width:0; overflow:hidden; font-size:var(--t-body); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .studio-bar__title small { margin-left:10px; color:var(--ink-2); font-size:var(--t-small); font-weight:500; font-variant-numeric:tabular-nums; }
 .studio-bar__tools { display:flex; align-items:center; }
 .studio-bar__finish { min-height:38px; margin-left:4px; padding:4px 16px; border-radius:var(--radius); font-size:var(--t-body); }
 .studio-bar__finish--ready { animation:ready 1.1s cubic-bezier(.3, 0, .3, 1) 3; }
 @keyframes ready { 50% { box-shadow:0 0 0 6px color-mix(in srgb, var(--accent) 26%, transparent); } }
+/* 넓은 화면: 화살표는 왼쪽 도구 줄의 가운데에, 제목은 그림 자리의 단추와, 완성 단추는 오른쪽 패널의 안쪽 여백과 나란하다. */
+.color--wide .studio-bar { padding-right:calc(18px + max(0px, var(--side) - 8px)); padding-left:calc(16px + max(0px, var(--side) - 8px)); }
+.color--wide .studio-bar > .icon-btn { margin:0 26px 0 0; }
 .color--wide .modes { margin-right:10px; }
 .color--tall .studio-bar__title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .color--tall .studio-bar__tools { flex:1; justify-content:flex-end; }
@@ -54,7 +59,7 @@
   position:absolute;
   inset:0;
   display:flex;
-  padding:14px;
+  padding:12px;
   overflow:hidden;
   container-type:size;
   touch-action:none;
@@ -64,11 +69,11 @@
 .canvaswrap.is-moving { cursor:grab; }
 .canvaswrap.is-zoomed.is-panning { cursor:grabbing; }
 .color--wide .canvaswrap { padding:26px; }
-.color--tall .canvaswrap { padding:14px 14px 46px; }
+.color--tall .canvaswrap { padding:12px 12px 54px; }
 .canvasinner {
   position:relative;
   flex:0 0 auto;
-  width:min(calc(100vw - 28px), calc((100vh - 290px) * var(--aspect)));
+  width:min(calc(100vw - 24px), calc((100vh - 290px) * var(--aspect)));
   width:min(100cqw, calc(100cqh * var(--aspect)));
   aspect-ratio:var(--aspect);
   margin:auto;
@@ -81,7 +86,7 @@
 /* 움직이는 동안에만 따로 띄운다. 계속 띄워 두면 사파리에서 확대한 숫자가 흐려진다. */
 .canvasinner.is-shifting { will-change:transform; }
 .canvasinner.is-gliding { transition:transform .28s cubic-bezier(.22, .8, .3, 1); }
-.canvas-photo { position:absolute; inset:0; z-index:6; width:100%; height:100%; object-fit:cover; animation:layerIn .16s ease-out; }
+.canvas-cover { position:absolute; inset:0; z-index:6; width:100%; height:100%; object-fit:cover; cursor:pointer; animation:layerIn .16s ease-out; }
 
 /* 다 칠한 순간 빛이 그림 위를 한 번 지나간다. */
 .canvasinner--done::after {
@@ -178,7 +183,7 @@ input[type="range"]::-moz-range-thumb { width:17px; height:17px; border:2.5px so
 .panel__pair { display:flex; align-items:center; gap:14px; }
 .panel__pair code { color:var(--ink-2); font:600 var(--t-small)/1 inherit; font-family:inherit; font-variant-numeric:tabular-nums; -webkit-user-select:text; user-select:text; }
 .panel__tool { flex:0 0 auto; display:grid; gap:6px; padding:var(--pad); border-top:1px solid var(--line); }
-.panel .media { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px 8px; }
+.panel .media { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px 8px; }
 .panel .medium { gap:5px; }
 .panel .stroke-sample { height:32px; }
 .panel .medium > span { padding-left:2px; }
@@ -193,9 +198,10 @@ input[type="range"]::-moz-range-thumb { width:17px; height:17px; border:2.5px so
 .panel__number > span { display:none; }
 .panel__number small { margin-left:auto; color:var(--ink-2); font-size:var(--t-small); font-weight:500; font-variant-numeric:tabular-nums; }
 .panel .numbers { flex:0 0 auto; display:grid; grid-template-columns:repeat(5, 44px); justify-content:space-between; gap:10px 0; padding:4px 0; }
-.panel__goal { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:4px 0 14px; }
-.panel__goal .print { flex:0 1 auto; min-height:0; height:min(100%, 300px); aspect-ratio:896 / 1200; }
-.panel__goal figcaption { color:var(--ink-2); font-size:var(--t-label); }
+.panel__goal { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:4px 0 14px; color:var(--ink-2); font-size:var(--t-label); font-weight:600; }
+.panel__goal .print { display:block; flex:0 1 auto; min-height:0; height:min(100%, 300px); aspect-ratio:896 / 1200; }
+.panel__goal[aria-pressed="true"] { color:var(--ink); }
+.panel__goal[aria-pressed="true"] .print { box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--key-on); }
 
 .slider { display:grid; gap:0; }
 .slider__label { display:flex; justify-content:space-between; color:var(--ink-2); font-size:var(--t-label); font-weight:600; }
@@ -229,6 +235,9 @@ input[type="range"]::-moz-range-thumb { width:17px; height:17px; border:2.5px so
 .dock .palettes { flex:1; min-width:0; display:flex; align-items:center; gap:8px; height:100%; padding:0 12px 0 4px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
 .dock .numbers::-webkit-scrollbar,
 .dock .palettes::-webkit-scrollbar { display:none; }
+/* 줄의 맨 앞에 오면 첫 칸이 끝선에 서고, 밀면 화면 끝까지 지나간다. */
+.dock .media:first-child,
+.dock .numbers:first-child { margin-left:-12px; padding-left:12px; }
 .dock .palette { display:flex; align-items:center; }
 .dock .palette + .palette { padding-left:12px; margin-left:4px; border-left:1px solid var(--line); }
 .dock .palette h3 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -250,6 +259,7 @@ input[type="range"]::-moz-range-thumb { width:17px; height:17px; border:2.5px so
   .more__list button:hover:not(:disabled),
   .chip--zoom button:hover:not(:disabled) { background:var(--line); }
   .medium:hover .stroke-sample { opacity:1; }
+  .panel__goal:hover { color:var(--ink); }
   .chip:not(.chip--zoom):not(.chip--on):hover:not(:disabled) { background:var(--key); }
 }
 
@@ -269,9 +279,11 @@ input[type="range"]::-moz-range-thumb { width:17px; height:17px; border:2.5px so
   .panel .numbers .swatch { width:40px; height:40px; }
   .panel .stroke-sample { height:24px; }
 }
-@media (max-width:359px) {
-  .studio-bar { gap:2px; padding-right:8px; }
+/* 위쪽 막대의 단추가 한 줄에 다 들어가게 좁힌다. */
+@media (max-width:387px) {
+  .studio-bar { gap:2px; }
   .studio-bar .icon-btn { width:38px; }
+  .studio-bar > .icon-btn { margin-left:-12px; }
   .mode { padding-inline:10px; }
   .studio-bar__finish { padding-inline:11px; }
 }

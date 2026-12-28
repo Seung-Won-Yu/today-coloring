@@ -119,6 +119,7 @@ test('재료마다 결이 다르고, 모르는 재료는 고르게 칠한다', (
   assert.ok(shades('oil') > 5);
   assert.ok(shades('pencil') > 5);
   assert.ok(shades('water') > 5);
+  assert.ok(shades('glass') > 5);
 });
 
 test('재료를 섞어 조금씩 칠한 결과와 한 번에 다시 그린 결과가 같다', () => {
@@ -357,8 +358,8 @@ test('예전에 칠한 그림은 처음 공개했을 때와 픽셀까지 같은 
   }), known.map(([, hash]) => hash));
 });
 
-test('유화와 번지는 수채는 조금씩 칠해도 한 번에 칠한 것과 같고, 지우면 흰 종이로 돌아온다', () => {
-  for (const m of ['oil', 'water']) {
+test('유화와 번지는 수채, 유리는 조금씩 칠해도 한 번에 칠한 것과 같고, 지우면 흰 종이로 돌아온다', () => {
+  for (const m of ['oil', 'water', 'glass']) {
     const page = createQuarters();
     const steps = [...quarterFills({ m, v: PaintEngine.LATEST }), { x: 20, y: 20, color: BLUE, m, v: PaintEngine.LATEST }];
     const live = PaintEngine.createPaintSession(page);
@@ -369,6 +370,20 @@ test('유화와 번지는 수채는 조금씩 칠해도 한 번에 칠한 것과
     live.applyFills([]);
     assert.deepEqual([...live.pixels], [...page.base], m);
   }
+});
+
+test('유리와 고르게 칠하는 마카는 같은 색이어도 서로 다른 재료로 다룬다', () => {
+  const session = PaintEngine.createPaintSession(createPage());
+  const glass = { ...fill(10, 10, RED), m: 'glass', v: PaintEngine.LATEST };
+  session.applyFills([glass]);
+  const lit = session.pixels.slice();
+  const target = session.findTarget(10, 10, RED, 1, undefined);
+  assert.equal(session.labelAt(target.x, target.y), 1, '유리 위에 같은 색 마카를 칠할 수 있다');
+  session.applyFills([glass, fill(10, 10, RED)]);
+  assert.notDeepEqual(session.pixels, lit);
+  assert.deepEqual(colorAt(session, 10, 10), [0xE0, 0x58, 0x4F]);
+  session.applyFills([glass]);
+  assert.deepEqual(session.pixels, lit);
 });
 
 test('완성작의 화풍은 기록을 고치지 않고, 반짝이와 금속은 그대로 둔다', () => {

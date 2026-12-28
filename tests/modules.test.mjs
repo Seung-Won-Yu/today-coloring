@@ -38,7 +38,15 @@ test("내보내는 파일이 부르는 파일보다 먼저 불린다", () => {
     const order = [...list(read(page).replace(next, "")), ...list(next)];
     // 파일을 읽는 순간 꺼내 쓰는 것만 순서가 중요하다. 함수 안에서 부르는 것은 나중 일이다.
     const early = sources.flatMap(({ file, code }) => Array.from(code.matchAll(/^  const \{[^{}]*\} = window\.([A-Z]\w+);/gm), ([, name]) => ({ file, from: modules.get(name)?.file })));
-    const wrong = early.filter(({ file, from }) => from && order.includes(file) && order.includes(from) && order.indexOf(from) > order.indexOf(file));
+    const wrong = early.filter(({ file, from }) => from && order.includes(file) && (!order.includes(from) || order.indexOf(from) > order.indexOf(file)));
     assert.deepEqual(wrong, [], page);
   });
+});
+
+test("첫 화면은 나중에 받는 파일을 부르지 않는다", () => {
+  const next = read("index.html").match(/<template id="next-files">[\s\S]*?<\/template>/)[0];
+  const late = [...modules].filter(([, { file }]) => next.includes(file)).map(([name]) => name);
+  assert.ok(late.length > 10);
+  const { code } = sources.find(({ file }) => file === "js/screens/home.js");
+  assert.deepEqual(late.filter((name) => code.includes(`window.${name}`)), []);
 });

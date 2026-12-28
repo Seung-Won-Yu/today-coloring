@@ -23,6 +23,7 @@
   const MEDIUM_MASK = 7;
   const SHADED = 1 << 28;
   const BLENDED = 1 << 29;
+  // 재료의 세 칸이 다 찼다. 수채에 붙으면 물 번짐이 있는 수채, 재료가 비어 있는데 붙으면 유리다.
   const WASHED = 1 << 30;
   const SHADED_SINCE = 3;
   const WASHED_SINCE = 4;
@@ -40,6 +41,11 @@
   const anyCell = () => true;
   // 명암을 뺀 색과 재료
   const LOOK_MASK = SHADED - 1;
+  const mediumOf = (packed) => packed >>> MEDIUM_SHIFT & MEDIUM_MASK;
+  const lookOf = (packed) => packed & (LOOK_MASK | BLENDED | (mediumOf(packed) ? 0 : WASHED));
+
+  // 재료를 얹을 때의 번호 (materials.js)
+  const codeOf = (packed) => !(packed & WASHED) ? mediumOf(packed) : mediumOf(packed) ? WASH : CODES.glass;
 
   const RING_OFFSETS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
   const GAP_DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]];
@@ -63,6 +69,7 @@
     if (isErasing(fill)) return 0;
     const color = packColor(fill.to ? window.Ink.mixColors(fill.color, fill.to) : fill.color);
     if (!color) return 0;
+    if (fill.m === "glass") return color | WASHED | (fill.to ? BLENDED : 0);
     const medium = CODES[fill.m] || 0;
     return color | medium << MEDIUM_SHIFT | (medium && fill.v >= SHADED_SINCE ? SHADED : 0) | (medium === CODES.water && fill.v >= WASHED_SINCE ? WASHED : 0) | (fill.to ? BLENDED : 0);
   }
@@ -239,7 +246,7 @@
             pixels[idx + 2] = base[idx + 2];
             continue;
           }
-          materials.tint(pos, x, y, color >> 16 & 255, color >> 8 & 255, color & 255, color & WASHED ? WASH : color >>> MEDIUM_SHIFT & MEDIUM_MASK, (color & SHADED) !== 0);
+          materials.tint(pos, x, y, color >> 16 & 255, color >> 8 & 255, color & 255, codeOf(color), (color & SHADED) !== 0);
         }
       }
     }
@@ -546,7 +553,7 @@
     // reach 는 화면 1px 이 그림에서 몇 픽셀인지로, 손가락 굵기만큼의 여유를 정한다.
     function findTarget(x, y, color, reach = 1, medium, allows = anyCell) {
       const selected = packFill({ color, m: medium });
-      const isSelected = (candidate) => (colors[candidate] & (LOOK_MASK | BLENDED)) === selected && (layers.get(candidate) || NONE).length === 1;
+      const isSelected = (candidate) => lookOf(colors[candidate]) === selected && (layers.get(candidate) || NONE).length === 1;
       const label = labelAt(x, y);
       const region = regions[label];
       const isUnpainted = (candidate) => !filled[candidate] && allows(candidate);

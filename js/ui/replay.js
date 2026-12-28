@@ -48,20 +48,45 @@
     return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, finish: look, willPaint: true, onDraw: () => setIsReady(true) }));
   }
 
+  // 칸을 다 칠한 기록을 칠할 차례대로 묶어 돌려준다.
+  async function planBloom(art, medium) {
+    await window.Late.arrived;
+    const [page, guide] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), window.ColorGuide.load(art).catch(() => null)]);
+    const colors = window.Toolbox.listSets(art)[0].colors.map((item) => item.c);
+    return guide ? window.ColorGuide.paintAll(page, guide, medium) : window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");
+  }
+
+  // 다 칠한 모습 한 장. 재료를 바꾸면 그 재료로 다시 칠해 보여 준다. width 는 그림의 가로 픽셀
+  const GOAL_WAIT = 240;
+  function GoalPrint({ art, medium, width }) {
+    const [src, setSrc] = React.useState(null);
+    React.useEffect(() => {
+      let cancelled = false;
+      const paint = async () => {
+        const groups = await planBloom(art, medium);
+        if (cancelled) return;
+        const canvas = await window.SaveImage.renderArtwork(art, groups.flat());
+        if (!cancelled) setSrc(window.SaveImage.toPreviewDataUrl(canvas, width, 0.86));
+      };
+      const timer = window.setTimeout(() => paint().catch(() => {}), src ? GOAL_WAIT : 0);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }, [art, medium, width]);
+    return e("span", { className: "goal-print", style: window.ArtworkView.toneOf(art.id) }, src && e("img", { src, alt: "", draggable: "false" }));
+  }
+
   // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.
   // 정해 둔 색이 있으면 그 색으로, 없으면 도안에 어울리는 조합으로 칠한다.
-  // isStill 이면 움직임 없이 다 칠한 모습만 보여 준다.
-  function BloomPrint({ art, medium, isStill = false }) {
+  function BloomPrint({ art, medium }) {
     const [fills, setFills] = React.useState([]);
     React.useEffect(() => {
       let timer = 0;
       let cancelled = false;
-      const load = () => Promise.all([window.ArtworkAssets.loadPaintPage(art), window.ColorGuide.load(art).catch(() => null)]);
-      window.Late.arrived.then(load).then(([page, guide]) => {
+      planBloom(art, medium).then((groups) => {
         if (cancelled) return;
-        const colors = window.Toolbox.listSets(art)[0].colors.map((item) => item.c);
-        const groups = guide ? window.ColorGuide.paintAll(page, guide, medium) : window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");
-        if (isStill || prefersCalm()) {
+        if (prefersCalm()) {
           setFills(groups.flat());
           return;
         }
@@ -79,8 +104,8 @@
       };
     }, [art]);
     // 도안이 오기 전에는 다 칠한 그림의 색으로 자리를 채워 둔다.
-    return e("div", { className: "bloom", style: window.ArtworkView.toneOf(art.id) }, e(CanvasArt, { art, fills, willPaint: !isStill }));
+    return e("div", { className: "bloom", style: window.ArtworkView.toneOf(art.id) }, e(CanvasArt, { art, fills, willPaint: true }));
   }
 
-  window.Replay = { ReplayPrint, BloomPrint, getReplayTime, getReplayCount, prefersCalm };
+  window.Replay = { ReplayPrint, BloomPrint, GoalPrint, getReplayTime, getReplayCount, prefersCalm };
 })();

@@ -5,7 +5,8 @@
 //   piece  조각 하나의 넓이. 작을수록 잘게 갈린다.
 //   light  빛이 오는 자리 (종이의 가로세로를 0~1 로 본 값)
 // 벽에서 내린 도안의 번호. 칠하던 사람에게는 그대로 열린다 (items.mjs 의 SHELVED 와 같다).
-const SHELVED = [6, 9, 15, 17, 18, 19, 20, 22, 23, 24, 25, 26];
+// 1~6 은 눈동자가 없어 얼굴이 어색하다. 같은 동물이 portrait 에 더 잘 그려져 있다.
+const SHELVED = [1, 2, 3, 4, 5, 6, 8, 9, 15, 17, 18, 19, 20, 22, 23, 24, 25, 26];
 
 export const GLASS = [
   { title: "사자", difficulty: "normal", set: "autumn", from: "portrait-01", piece: 1700, light: [0.5, 0.42] },

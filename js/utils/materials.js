@@ -4,10 +4,11 @@
   const { WATER_EDGE, SHADE_UNIT, measureEdge, measureShade } = window.PaintPage;
 
   // 저장된 기록의 m. 없으면 고르게 칠하는 마카다.
-  const CODES = { marker: 0, pencil: 1, water: 2, crayon: 3, air: 4, metal: 5, glitter: 6, oil: 7, erase: 8, blend: 9 };
+  const CODES = { marker: 0, pencil: 1, water: 2, crayon: 3, air: 4, metal: 5, glitter: 6, oil: 7, erase: 8, blend: 9, glass: 11 };
   const { pencil: PENCIL, water: WATER, crayon: CRAYON, air: AIR, metal: METAL, glitter: GLITTER, oil: OIL } = CODES;
   // 물 번짐이 있는 수채. 기록의 m 은 water 그대로이고, v 를 보고 가른다 (paint.js).
   const WASH = 10;
+  const { glass: GLASS } = CODES;
 
   // 채울 때 겹쳐 칠해 진해지는 정도. slope 는 빠르기, most 는 한계, least 는 가장 옅은 자리에 남는 색
   const LAYERING = {
@@ -31,6 +32,7 @@
     oil: { builds: false, core: 0.8, flow: 1, step: 0.05, size: [0.7, 1.15], force: [0.55, 1], hasBristles: true },
     metal: { builds: false, core: 0.86, flow: 1, step: 0.05, size: [0.35, 1.2], force: [1, 1] },
     glitter: { builds: true, core: 0.2, flow: 0.24, step: 0.12, size: [0.7, 1.15], force: [0.5, 1] },
+    glass: { builds: false, core: 0.9, flow: 1, step: 0.05, size: [0.85, 1.1], force: [1, 1] },
     erase: { builds: false, core: 0.7, flow: 1, step: 0.06, size: [0.7, 1.1], force: [1, 1] },
     blend: { builds: true, core: 0.1, flow: 0.3, step: 0.12, size: [0.9, 1.1], force: [0.5, 1] }
   };
@@ -106,6 +108,8 @@
     let oil = null;
     let wash = null;
     let film = null;
+    let glass = null;
+    const glassAt = (pos, x, y, r, g, b) => (glass || (glass = window.Painterly.openGlass(page))).paint(pos, x, y, r, g, b);
 
     function tintOil(pos, r, g, b, paper) {
       if (!oil) oil = window.Painterly.openOil(page);
@@ -145,6 +149,10 @@
       const paper = 1 - lineAlpha[pos] / 255;
       if (medium === OIL) return tintOil(pos, r, g, b, paper);
       if (medium === WASH) return tintWash(pos, x, y, r, g, b, paper);
+      if (medium === GLASS) {
+        [pixels[idx], pixels[idx + 1], pixels[idx + 2]] = glassAt(pos, x, y, r, g, b);
+        return;
+      }
       if (medium === METAL || medium === GLITTER) {
         const isFoil = medium === METAL;
         const value = Math.max(0, Math.min(1, isFoil ? foilTone(x, y) - openShade()[pos] / SHADE_UNIT * 0.4 : paperTone(T.getGlitterTile(), x, y)));
@@ -207,6 +215,8 @@
         glaze = 1;
       } else if (code === AIR) {
         amount = Math.min(1, cover * (0.94 + paperTone(T.getPaperTile(), x, y) * 0.12));
+      } else if (code === GLASS) {
+        amount = ease(0.2, 0.6, cover);
       } else if (code === GLITTER) {
         amount = ease(0.05, 0.5, cover - paperTone(T.getPaperTile(), y, x) * 0.42);
       }
@@ -232,6 +242,9 @@
         cg = oilChannel(g, 1, tone, tone, relief);
         cb = oilChannel(b, 2, tone, tone, relief);
         light = paper + (1 - paper) * LINE_DEPTH[OIL];
+      } else if (code === GLASS) {
+        [cr, cg, cb] = glassAt(pos, x, y, r, g, b);
+        light = 1;
       } else if (code === CODES.erase) {
         cr = base[idx];
         cg = base[idx + 1];

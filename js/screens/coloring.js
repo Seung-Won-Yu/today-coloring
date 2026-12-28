@@ -18,6 +18,8 @@
   const TOUR_LIMIT = 12;
   const REMAINING_COLOR = "#F2A33A";
   const ZOOM_STEP = 1.5;
+  // 도구판에 거는 "다 칠하면" 견본의 가로 픽셀
+  const GOAL_WIDTH = 448;
 
   // 남은 칸 찾기. 많이 남았으면 전체를 반짝이고, 적게 남았으면 한 칸씩 찾아가 확대한다.
   function useRemainingTour({ apiRef, boxRef, allows, focus, measure }) {
@@ -135,7 +137,8 @@
     const [justDone, setJustDone] = React.useState(false);
     // 열려 있는 것 하나: "size" | "color" | "reset" | "keys"
     const [opened, setOpened] = React.useState(null);
-    const [showsPhoto, setShowsPhoto] = React.useState(false);
+    // 종이 위에 덮어 보는 것: null | "photo" 원래 사진 | "goal" 다 칠한 모습
+    const [covered, setCovered] = React.useState(null);
     const { fills, undoDepth } = paint;
     const { sound } = settings;
     const box = useToolbox({ art, fills, settings, onSettings });
@@ -145,6 +148,9 @@
     const [remaining, setRemaining] = React.useState([]);
     const numbers = useNumbers({ art, isWanted: hasNumbers, guided: settings.guided !== false, remaining });
     const { guide, isGuided, isWaiting, number, left, totals } = numbers;
+    const showsPhoto = covered === "photo";
+    const showsGoal = covered === "goal" && isGuided;
+    const toggleCover = (name) => setCovered(covered === name ? null : name);
     const allows = numbers.allowsOnly(number);
     const color = isGuided ? guide.colors[number - 1].c : box.color;
     // 번호를 따라갈 때 그러데이션은 그 색의 밝은 쪽으로 이어진다.
@@ -202,7 +208,7 @@
     const { isZoomed, focus, measure, zoomBy } = usePanZoom({
       areaRef,
       boxRef,
-      getBrush: () => !showsPhoto && apiRef.current && apiRef.current.getBrush(),
+      getBrush: () => !showsPhoto && !showsGoal && apiRef.current && apiRef.current.getBrush(),
       paint: { tool, color, second, medium: box.medium, size: box.size, opacity: settings.opacity, isFree: settings.free && !isGuided, isRound: settings.round, spin, look, allows: isMending ? undefined : allows },
       paperWidth,
       drags: isMoving || isSpaceHeld ? "pan" : "paint",
@@ -272,6 +278,7 @@
       ...(isGuided ? { ArrowLeft: () => stepNumber(-1), ArrowRight: () => stepNumber(1) } : { x: box.swapColors })
     }, setIsSpaceHeld);
 
+    // 완성 모습은 번호가 있을 때만 보여 준다. 알람·케어 화면은 그 부품(replay.js)을 받지 않으므로 쓸 때 꺼낸다.
     // 끝없는 도안은 사진 대신 정해 둔 색을 들고 있다. "다 칠하면" 견본이 그 일을 한다.
     const hasPhoto = Boolean(art.photoSrc);
     const isDone = Boolean(progress) && progress.left === 0;
@@ -291,12 +298,12 @@
         e("h1", { className: "studio-bar__title" }, art.title, progress && e("small", null, progress.percent + "%")),
         guide && e(ModeSwitch, { guided: isGuided, onGuided: (guided) => onSettings({ guided }) }),
         e("div", { className: "studio-bar__tools" },
-          hasPhoto && isWide && e("button", { type: "button", className: "photo-btn", onClick: () => setShowsPhoto(!showsPhoto), "aria-label": "원래 사진 보기", "aria-pressed": showsPhoto }, e("img", { src: art.photoSrc, alt: "" })),
+          hasPhoto && isWide && e("button", { type: "button", className: "photo-btn", onClick: () => toggleCover("photo"), "aria-label": "원래 사진 보기", "aria-pressed": showsPhoto }, e("img", { src: art.photoSrc, alt: "" })),
           e("button", { type: "button", className: "icon-btn", onClick: undo, disabled: undoDepth === 0, "aria-label": "되돌리기", title: "되돌리기 (⌘Z)" }, e(Icon, { name: "undo", size: 23 })),
           e("button", { type: "button", className: "icon-btn", onClick: redo, disabled: undone.length === 0, "aria-label": "다시 실행", title: "다시 실행 (⇧⌘Z)" }, e(Icon, { name: "redo", size: 23 })),
           e(MoreMenu, {
             items: [
-              hasPhoto && !isWide && { icon: "photo", label: showsPhoto ? "도안 보기" : "원래 사진 보기", onSelect: () => setShowsPhoto(!showsPhoto) },
+              hasPhoto && !isWide && { icon: "photo", label: showsPhoto ? "도안 보기" : "원래 사진 보기", onSelect: () => toggleCover("photo") },
               { icon: sound ? "sound" : "soundOff", label: sound ? "소리 끄기" : "소리 켜기", onSelect: () => onSettings({ sound: !sound }) },
               isWide && { icon: "keyboard", label: "단축키 보기", onSelect: () => setOpened("keys") },
               { icon: "restart", label: "처음부터 다시", onSelect: () => setOpened("reset"), disabled: fills.length === 0 }
@@ -320,8 +327,9 @@
               guide: isGuided ? { numberOf: guide.numberOf, number, left: remaining } : null,
               brush: { onFill: addFill, onMiss: pickNumberAt, onPick: pickColorAt, onRub: (distance, name = box.medium) => { if (sound) Feel.rub(name, distance); }, isCalm: !settings.paintFeedback }
             }),
-            // 사진을 덮어 두는 동안은 칠해지지 않는다. 누르면 도안으로 돌아온다.
-            showsPhoto && e("img", { className: "canvas-photo", src: art.photoSrc, alt: "원래 사진", draggable: "false", onClick: () => setShowsPhoto(false) })
+            // 덮어 두는 동안은 칠해지지 않는다. 누르면 칠하던 종이로 돌아온다.
+            showsPhoto && e("img", { className: "canvas-cover", src: art.photoSrc, alt: "원래 사진", draggable: "false", onClick: () => setCovered(null) }),
+            showsGoal && e("div", { className: "canvas-cover", role: "img", "aria-label": "다 칠한 모습", onClick: () => setCovered(null) }, e(window.Replay.GoalPrint, { art, medium: box.medium, width: window.LINE_ART_SIZE.width }))
           ),
           e(BrushRing, { areaRef, boxRef, size: box.size, paperWidth, isShown: box.hasSize && !isMoving && !isSpaceHeld })
         ),
@@ -338,7 +346,8 @@
             e("button", { type: "button", onClick: () => focus(), disabled: !isZoomed, "aria-label": "전체 보기" }, e(Icon, { name: "fit", size: 18 })),
             e("button", { type: "button", onClick: () => zoomBy(ZOOM_STEP), "aria-label": "크게" }, e(Icon, { name: "plus", size: 18 }))
           ),
-          isZoomed && !isWide && e("button", { type: "button", className: "chip", onClick: () => focus() }, e(Icon, { name: "fit", size: 18 }), "전체 보기")
+          !isWide && isGuided && (showsGoal || !isZoomed) && e("button", { type: "button", className: "chip" + (showsGoal ? " chip--on" : ""), "aria-pressed": showsGoal, onClick: () => toggleCover("goal") }, e(Icon, { name: "photo", size: 18 }), "완성 모습"),
+          isZoomed && !isWide && !showsGoal && e("button", { type: "button", className: "chip", onClick: () => focus() }, e(Icon, { name: "fit", size: 18 }), "전체 보기")
         ),
         !isWide && opened === "size" && e("div", { className: "tool-card", onPointerDownCapture: (event) => event.stopPropagation() }, e(ToolOptions, { box: bar, isGuided }))
       ),
@@ -349,7 +358,7 @@
                 ? e(React.Fragment, null,
                     e("h2", { className: "panel__number" }, e("span", { style: { "--c": color } }, number), guide.colors[number - 1].name, e("small", null, leftCount > 0 ? `${leftCount}칸 남음` : "다 칠함")),
                     numberList,
-                    e("figure", { className: "panel__goal" }, e("div", { className: "print" }, e(window.Replay.BloomPrint, { art, medium: box.medium, isStill: true })), e("figcaption", null, "다 칠하면"))
+                    e("button", { type: "button", className: "panel__goal", "aria-pressed": showsGoal, onClick: () => toggleCover("goal") }, e("span", { className: "print" }, e(window.Replay.GoalPrint, { art, medium: box.medium, width: GOAL_WIDTH })), e("span", null, showsGoal ? "칠하던 종이로" : "다 칠하면"))
                   )
                 : e(React.Fragment, null,
                     e("div", { className: "panel__pair" }, e(ColorPair, { color, second: box.second, onSwap: box.swapColors }), e("code", null, color)),

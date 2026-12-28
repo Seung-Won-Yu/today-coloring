@@ -1,6 +1,7 @@
-// 그림물감. 유화와 수채가 칸 안에 얹히는 모습을 칸마다 한 번 계산해 둔다. 화면(DOM)을 모르는 순수 계산이다.
+// 그림물감과 색유리. 유화와 수채, 유리가 칸 안에 얹히는 모습을 정한다. 화면(DOM)을 모르는 순수 계산이다.
 //   유화  칸의 생김새를 따라 붓자국을 겹겹이 깔고, 자국마다 밝기와 빛깔, 물감의 두께를 정한다.
 //   수채  물이 고인 자리와 번진 자리의 농도를 정한다. 색은 농도만큼 종이를 가린다.
+//   유리  뒤에서 비추는 빛이 유리의 두께만큼 색을 머금고 나온다. 칸마다 결의 방향과 유리의 종류가 다르고, 윤곽선은 납선이 된다.
 // 같은 도안의 같은 칸은 늘 같은 모습이라, 다시 열어도 저장한 그림과 똑같이 보인다.
 (function() {
   const { SHADE_UNIT, WATER_EDGE, openDepth, measureShade, measureEdge } = window.PaintPage;
@@ -221,6 +222,77 @@
     return page.wash;
   }
 
+  // ── 유리 ──
+
+  // 유리의 결 두 가지. 녹은 유리가 흘러 굳은 줄과, 롤러로 눌러 생긴 잔물결
+  const PANE = 512;
+  // 결을 돌리는 방향의 수. 칸마다 하나를 쓴다.
+  const TURNS = Array.from({ length: 16 }, (_, index) => [Math.cos(index * 2.4) * 256 | 0, Math.sin(index * 2.4) * 256 | 0]);
+  // 납선에서 빛을 받는 쪽의 색
+  const LEAD = [118, 119, 128];
+  // 같은 색이라도 유리 조각마다 두께가 다르다.
+  const pieceOf = (label) => (Math.imul(label, 2654435761) >>> 24) / 255 - 0.5;
+  let panes = null;
+  function openPanes() {
+    if (panes) return panes;
+    const { createClouds } = window.PaintTexture;
+    const [wide, middle, fine, bump] = [[4, 311], [8, 317], [16, 331], [34, 337]].map(([cells, seed]) => createClouds(PANE, cells, seed));
+    const read = (tile, x, y) => tile[(y & PANE - 1) * PANE + (x & PANE - 1)];
+    const at = (pos) => [pos % PANE, pos / PANE | 0];
+    const streaks = Float32Array.from(wide, (_, pos) => {
+      const [x, y] = at(pos);
+      const bent = x + (wide[pos] - 0.5) * 150 | 0;
+      return clamp(((read(middle, bent * 3, y) * 0.62 + read(fine, bent * 5, y) * 0.38) - 0.2) / 0.6, 0, 1);
+    });
+    const ripples = Float32Array.from(wide, (_, pos) => { const [x, y] = at(pos); return bump[pos] * 0.7 + read(fine, x + 90, y + 40) * 0.3; });
+    // 왼쪽 위에서 온 빛이 결의 비탈에 닿은 정도
+    const slopeOf = (tile, reach, strength) => Float32Array.from(tile, (_, pos) => { const [x, y] = at(pos); return clamp((read(tile, x + reach, y + reach) - read(tile, x - reach, y - reach)) * strength, -1, 1); });
+    const pack = (tile, slope) => Uint16Array.from(tile, (value, pos) => Math.round(clamp(value, 0, 1) * 255) << 8 | Math.round((slope[pos] + 1) * 127));
+    panes = [pack(streaks, slopeOf(streaks, 1, 6)), pack(ripples, slopeOf(ripples, 2, 3.2))];
+    return panes;
+  }
+
+  function openGlass(page) {
+    if (page.glass) return page.glass;
+    if (!page.shade) page.shade = measureShade(page);
+    if (!page.edge) page.edge = measureEdge(page);
+    const { width, height, lineAlpha, labels, edge, shade } = page;
+    const sheets = openPanes();
+    const owners = window.Ink.openOwners(page);
+    const out = [0, 0, 0];
+    const lineAt = (x, y) => x < 0 || y < 0 || x >= width || y >= height ? 0 : lineAlpha[y * width + x];
+    page.glass = {
+      out,
+      // 이 자리의 유리 빛깔을 out 에 적는다. 납선이 덮은 만큼 납의 색이 된다.
+      paint(pos, x, y, r, g, b) {
+        const label = owners[pos];
+        const [cos, sin] = TURNS[label * 7 & 15];
+        const kind = label * 13 % 5 < 3 ? 0 : 1;
+        const u = (x * cos + y * sin >> 8) + label * 131;
+        const v = (y * cos - x * sin >> 8) + label * 71;
+        const grain = sheets[kind][(v & PANE - 1) * PANE + (u & PANE - 1)];
+        const flow = (grain >> 8) / 255 - 0.5;
+        const glint = (grain & 255) / 127 - 1;
+        const rim = labels[pos] ? clamp((WATER_EDGE - edge[pos]) / WATER_EDGE, 0, 1) : 1;
+        const shadow = shade[pos] / SHADE_UNIT;
+        // 두꺼운 자리는 색이 깊고, 얇은 자리는 빛이 많이 든다.
+        const thick = clamp(0.92 + pieceOf(label) * 0.5 + flow * (kind ? 0.5 : 0.9) + shadow * 0.95 + rim * rim * 0.42, 0.34, 2.2);
+        const light = clamp(-shadow * 0.62 + 0.12 - flow * 0.18, 0, 0.55) + (glint > 0.35 ? (glint - 0.35) * (kind ? 0.3 : 0.22) : 0);
+        const veil = 1 - Math.max(0, thick - 0.7) * 0.075;
+        const alpha = lineAlpha[pos] / 255;
+        // 납선은 둥글게 솟아 있어 왼쪽 위가 밝다.
+        const lead = alpha > 0 ? clamp(0.1 + (lineAt(x + 2, y + 2) - lineAt(x - 2, y - 2)) / 255, 0.1, 1) : 0;
+        for (let index = 0; index < 3; index++) {
+          const value = (index === 0 ? r : index === 1 ? g : b) / 255;
+          const through = Math.max(0.02, value) ** thick * veil;
+          out[index] = 255 * (through + (1 - through) * light * (0.35 + value * 0.65)) * (1 - alpha) + LEAD[index] * lead * alpha;
+        }
+        return out;
+      }
+    };
+    return page.glass;
+  }
+
   // 손으로 긋는 유화 붓. 지나가는 쪽을 따라 털의 결이 남고, 털마다 길이가 달라 붓질의 처음과 끝이 갈라진다.
   // 납작붓이 종이에 닿는 길이 (반지름이 1). 아직 어느 쪽으로 가는지 모를 때는 둥글게 찍는다.
   const FLAT = { least: 0.3, more: 0.64, soft: 0.14, dab: 0.5 };
@@ -258,5 +330,5 @@
     return comb;
   }
 
-  window.Painterly = { createComb, DEPTHS, DEEPEST, openOil, openWash, openFilm };
+  window.Painterly = { createComb, DEPTHS, DEEPEST, openOil, openWash, openFilm, openGlass };
 })();

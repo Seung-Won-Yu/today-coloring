@@ -1,4 +1,4 @@
-// 완성 화면. 칠한 과정을 한 번 되돌려 보여 준다. 그림 뒤로는 그 그림에 쓴 색이 은은하게 번진다.
+// 완성 화면. 칸이 남아도 언제든 마칠 수 있다. 칠한 과정을 한 번 되돌려 보여 준다. 그림 뒤로는 그 그림에 쓴 색이 은은하게 번진다.
 (function() {
   const e = React.createElement;
   const { Icon, BigButton } = window.UIComponents;
@@ -7,7 +7,7 @@
   // 다시 그려지는 그림이 끝나고 빛이 지나갈 때까지
   const SHINE_REST = 700;
 
-  const VIDEO_LABELS = { idle: "영상 저장", making: "영상 만드는 중", ready: "영상 내보내기" };
+  const VIDEO_LABELS = { idle: "영상 저장", making: "만드는 중", ready: "영상 공유" };
   const GLOW_SPOTS = ["34% 30%", "12% 78%", "62% 88%"];
 
   // 가장 많이 쓴 색 셋이 화면 뒤에서 비치는 빛이 된다.
@@ -31,7 +31,8 @@
     );
   }
 
-  function CompletionScreen({ art, fills, finish, onFinishChange, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack }) {
+  // percent 는 완성을 누른 순간 칠한 정도
+  function CompletionScreen({ art, fills, percent, finish, onFinishChange, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack, onGallery }) {
     const [playKey, setPlayKey] = React.useState(() => calm || prefersCalm() ? 0 : 1);
     return e(Stage, { fills },
       e("div", { className: "completion__art" },
@@ -39,7 +40,7 @@
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
-        e("p", null, saved ? "내 작품에 담았어요" : "완성했어요"),
+        e("p", null, saved ? "내 작품에 담았어요" : percent === 100 ? "다 칠했어요" : percent ? `${percent}% 칠했어요` : "조금 칠했어요"),
         e(window.FinishPicker, { art, fills, finish, onChange: onFinishChange }, e(ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState }))
       ),
       e("div", { className: "completion__actions" },
@@ -48,7 +49,8 @@
           saved ? e(BigButton, { onClick: onNew, variant: "soft" }, "다음 그림") : e(BigButton, { onClick: onSave, variant: "soft" }, "이미지 저장"),
           e(BigButton, { onClick: onBack, variant: "soft" }, "더 칠하기")
         ),
-        !saved && e(BigButton, { onClick: onNew, variant: "ghost" }, "담지 않고 다음 그림")
+        // 담은 뒤에도 단추 수가 같아서 그림이 제자리에 있다.
+        saved ? e(BigButton, { onClick: onGallery, variant: "ghost" }, "내 작품 보기") : e(BigButton, { onClick: onNew, variant: "ghost" }, "담지 않고 다음 그림")
       )
     );
   }

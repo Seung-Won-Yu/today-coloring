@@ -1,6 +1,6 @@
 // 재료의 결. 색연필과 수채가 종이에 얼마나 진하게 묻는지를 정한다.
 // 같은 자리는 늘 같은 값이라, 다시 열어도 저장한 그림과 똑같이 보인다. 이어 붙여도 티가 나지 않는 무늬 조각이다.
-(function() {
+(function(root) {
   const PENCIL_SIZE = 256;
   const WATER_SIZE = 512;
   const TOOTH_SIZE = 256;
@@ -166,7 +166,7 @@
     return () => made || (made = create());
   };
 
-  window.PaintTexture = {
+  root.PaintTexture = {
     PENCIL_SIZE,
     WATER_SIZE,
     TOOTH_SIZE,
@@ -179,4 +179,4 @@
     getPencilTiles: once(() => PENCIL_DIRECTIONS.map((direction, index) => createPencil(direction, 101 + index * 17))),
     getWaterTile: once(() => createWater(7))
   };
-})();
+})(typeof window === "undefined" ? self : window);

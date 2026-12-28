@@ -34,7 +34,7 @@
       observer.observe(ref.current);
       return () => observer.disconnect();
     }, []);
-    return e("button", { ref, type: "button", className: "tile" + (isBig ? " tile--big" : ""), onClick: () => onPick(pattern), "aria-label": `${name} 무늬 칠하기` },
+    return e("button", { ref, type: "button", className: "tile" + (isBig ? " tile--big" : ""), onClick: () => onPick(pattern), "aria-label": `${name} 칠하기` },
       e("span", { className: "tile__print" }, isNear && e(PatternImage, { pattern, onFail })),
       isBusy && e("span", { className: "tile__badge", role: "status" }, "종이를 펴는 중")
     );

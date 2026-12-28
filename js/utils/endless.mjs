@@ -6,6 +6,7 @@ import { make as makeMandala } from "../../scripts/lineart/mandala.mjs";
 import { chooseColors } from "../../scripts/lineart/guide.mjs";
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+const UP = -Math.PI / 2;
 const PLAN_SCALE = 2;
 const INK = 0x2B2A2E;
 const EASY_CELLS = 60;
@@ -162,24 +163,44 @@ export const KINDS = [
     });
   } },
   { id: "kaleido", name: "만화경", draw(page, random, level, tones) {
-    const n = random.pick([6, 8, 8, 10, 12]);
-    const seeds = range([4, 8, 14][level], (i, t) => ({ r: 50 + 740 * Math.sqrt((i + random.between(0.1, 0.9)) / [4, 8, 14][level]), a: random.between(0.05, 0.95) * Math.PI / n }));
-    const points = seeds.flatMap(({ r, a }) => range(n * 2, (k) => polar(W / 2, H / 2, r, (k >> 1) * TAU / n + (k % 2 ? -a : a) - Math.PI / 2)));
-    const cells = split(relax(points, 1));
-    const styles = seeds.map(() => ({ tone: random.pick(tones), inner: random.pick(tones), kind: random.int(0, 3) }));
+    const n = random.pick([[6, 8], [6, 8, 8, 10], [8, 10, 12]][level]);
+    const count = [4, 8, 15][level];
+    // 거울에 비친 짝(a, -a)이 너무 붙으면 가는 조각이 생긴다. 거울 위에 놓거나 넉넉히 떨어뜨린다.
+    const seeds = range(count, (i) => {
+      const r = 96 + 720 * Math.sqrt((i + random.between(0.2, 0.8)) / count);
+      const half = Math.PI / n;
+      const room = 34 / r;
+      const side = random.pick([0, half, null, null]);
+      return { r, a: side ?? (room < half - room ? random.between(room, half - room) : i % 2 * half) };
+    });
+    const [middle, heart] = [[W / 2, H / 2], random.between(92, 128)];
+    const turned = seeds.map(({ r, a }) => range(n, (k) => [a, -a].filter((_, side) => side === 0 || a > 1e-6 && a < Math.PI / n - 1e-6).map((angle) => polar(...middle, r, k * TAU / n + angle + UP))).flat());
+    const owner = turned.flatMap((points, seed) => points.map(() => seed));
+    const cells = split(relax(turned.flat(), 2));
+    // 안에서 바깥으로 갈수록 색이 돌아가서, 맞닿은 고리가 같은 색이 되지 않는다.
+    const shift = random.int(0, tones.length - 1);
+    const styles = seeds.map((_, i) => ({ tone: tones[(shift + i * 3) % tones.length], inner: tones[(shift + i * 3 + 2) % tones.length], core: tones[(shift + i * 3 + 5) % tones.length], kind: random.int(0, 3) }));
     cells.forEach((cell, index) => {
       if (cell.length < 3) return;
-      const { tone, inner, kind } = styles[index / (n * 2) | 0];
+      const { tone, inner, core, ...style } = styles[owner[index]];
       const c = middleOf(cell);
       const size = Math.min(...cell.map((corner, i) => far(mix(corner, cell[(i + 1) % cell.length], 0.5), c)));
+      // 작은 조각에 잎을 넣으면 칠할 수 없을 만큼 잘아진다.
+      const kind = style.kind === 1 && size < 46 ? 0 : style.kind;
+      const shrink = (k) => cell.map((corner) => mix(c, corner, k));
+      const petal = (k) => toPath(curve(shrink(k), true, 5));
       page.tint(tone);
       page.shape(poly(cell), 6.4);
-      if (size < 26) return;
+      if (size < 24) return;
       page.tint(inner);
-      if (kind === 0) page.shape(poly(cell.map((corner) => mix(c, corner, 0.56))), 5);
-      if (kind === 1) page.shape(ellipse(...c, size * 0.56), 5);
-      if (kind === 2) cell.forEach((corner) => page.line(poly([c, corner], false), 5));
+      if (kind === 0) page.shape(petal(0.72), 5.4);
+      if (kind === 1) cell.forEach((corner) => leaf(page, ...c, Math.atan2(corner[1] - c[1], corner[0] - c[0]), far(corner, c) * 0.86, size * 0.36, { width: 5, tint: inner }));
+      if (kind === 2) page.shape(poly(shrink(0.62)), 5.4);
+      if (kind === 3) page.shape(petal(0.8), 5.4);
+      page.tint(core);
+      if (size > 34 && far(c, middle) > heart + size * 0.3) page.shape(kind === 3 ? petal(0.44) : ellipse(...c, size * [0.3, 0.24, 0.26][kind]), 5);
     });
+    flower(page, ...middle, heart, { petals: n, layers: 2, kind: random.pick(["lotus", "leaf", "round", "drop"]), heart: 0.26, width: 6, tints: [tones[(shift + 1) % tones.length], tones[(shift + 4) % tones.length], tones[(shift + 6) % tones.length]] });
   } },
   { id: "garden", name: "꽃밭", draw(page, random, level, tones) {
     const unit = [230, 172, 132][level];
@@ -197,7 +218,7 @@ export const KINDS = [
     spots.forEach(([x, y]) => range(random.int(4, 6), (i) => leaf(page, x, y, i * TAU / 5 + random.between(-0.4, 0.4), unit * random.between(0.7, 0.98), unit * random.between(0.15, 0.22), { veins: level === 2 && random() < 0.4 ? 3 : 0, width: 6, tint: greens[1 + i % 2] })));
     spots.forEach(([x, y]) => {
       const r = unit * random.between(0.4, 0.58);
-      flower(page, x, y, r, { petals: random.pick([5, 6, 8, 8, 10, 12]), layers: random.int(1, 3), kind: random.pick(["round", "round", "lotus", "heart", "leaf", "drop"]), turn: random.between(0, 1), heart: random.between(0.2, 0.32), detail: r > 66 ? random.pick([undefined, "rib", "inner"]) : undefined, seeds: r > 60, width: 6, tints: shuffle(random, bright).slice(0, 3) });
+      flower(page, x, y, r, { petals: random.pick([5, 6, 8, 8, 10, 12].slice(0, 4 + level)), layers: random.int(1, level + 1), kind: random.pick(["round", "round", "lotus", "heart", "leaf", "drop"]), turn: random.between(0, 1), heart: random.between(0.2, 0.32), detail: r > 66 ? random.pick([undefined, "rib", "inner"]) : undefined, seeds: level > 0 && r > 60, width: 6, tints: shuffle(random, bright).slice(0, 3) });
     });
   } },
   { id: "spiral", name: "소용돌이", draw(page, random, level, tones) {
@@ -266,10 +287,10 @@ function planColors(pattern, sets, plain, tinted) {
   return { page, picks: chooseColors(page, { tinted, tints, set: set.colors, isRadial }) };
 }
 
-// 칸마다 정한 색을 평평하게 칠한 작은 그림의 RGBA. isPainted 가 거르는 칸은 흰 종이로 남긴다.
-function paintFlat({ labels, cells }, picks, line, isPainted = () => true) {
+// 칸마다 정한 색을 평평하게 칠한 작은 그림의 RGBA
+function paintFlat({ labels, cells }, picks, line) {
   const [width, height] = [W / PLAN_SCALE, H / PLAN_SCALE];
-  const colorOf = new Map(cells.map((cell, index) => [cell.label, isPainted(cell) ? parseInt(picks[index].color.slice(1), 16) : 0xFFFFFF]));
+  const colorOf = new Map(cells.map((cell, index) => [cell.label, parseInt(picks[index].color.slice(1), 16)]));
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0, at = 0; y < height; y++) for (let x = 0; x < width; x++, at += 4) {
     const value = colorOf.get(labels[y * PLAN_SCALE * W + x * PLAN_SCALE]) ?? line;
@@ -295,11 +316,37 @@ function reachUnderLines(labels) {
   return current;
 }
 
-// 벽에 거는 모습. 다른 표지처럼 오른쪽 아래가 아직 비어 있다.
+// 물감이 고이는 칸의 가장자리 (작은 그림의 px)
+const POOL = 6;
+// 평평한 색에 수채의 농담을 입힌다. 칸마다 번진 자리가 다르고, 선에 가까운 곳에 물감이 고인다. 칠하는 화면의 수채(painterly.js)를 가볍게 줄인 것이다.
+function soak({ data, width, height }, labels) {
+  const { WATER_SIZE, TOOTH_SIZE, getWaterTile, getPaperTile } = globalThis.PaintTexture;
+  const [water, paper] = [getWaterTile(), getPaperTile()];
+  const labelAt = (x, y) => labels[y * PLAN_SCALE * W + x * PLAN_SCALE];
+  const inner = new Uint8Array(width * height);
+  const step = (x, y, pos, a, b) => { inner[pos] = labelAt(x, y) ? Math.min(inner[pos] || POOL, a + 1, b + 1) : 0; };
+  for (let y = 0, pos = 0; y < height; y++) for (let x = 0; x < width; x++, pos++) step(x, y, pos, x ? inner[pos - 1] : POOL, y ? inner[pos - width] : POOL);
+  for (let y = height - 1, pos = inner.length - 1; y >= 0; y--) for (let x = width - 1; x >= 0; x--, pos--) step(x, y, pos, x < width - 1 ? inner[pos + 1] : POOL, y < height - 1 ? inner[pos + width] : POOL);
+  // 농도마다 색이 얼마나 짙어지는지 미리 적어 둔다.
+  const LEVELS = 64;
+  const film = new Uint8Array(256 * LEVELS);
+  for (let level = 0; level < LEVELS; level++) for (let value = 0; value < 256; value++) film[level * 256 + value] = 255 * Math.max(0.012, value / 255) ** (0.3 + level / LEVELS * 1.7);
+  for (let y = 0, pos = 0; y < height; y++) for (let x = 0; x < width; x++, pos++) {
+    const label = labelAt(x, y);
+    const cloud = water[(y * 2 + label * 71 & WATER_SIZE - 1) * WATER_SIZE + (x * 2 + label * 131 & WATER_SIZE - 1)] / 255;
+    const rim = 1 - inner[pos] / POOL;
+    const depth = 0.42 + (cloud - 0.22) * 1.25 + rim * rim * 0.42 + (0.5 - paper[(y & TOOTH_SIZE - 1) * TOOTH_SIZE + (x & TOOTH_SIZE - 1)] / 255) * 0.24;
+    const level = Math.max(0, Math.min(LEVELS - 1, (depth - 0.3) / 1.7 * LEVELS | 0)) * 256;
+    for (let at = pos * 4; at < pos * 4 + 3; at++) data[at] = film[level + data[at]];
+  }
+}
+
+// 벽에 거는 모습. 다른 표지처럼 수채로 칠해 둔다.
 export function preview(pattern, sets, plain, tinted) {
   const { page, picks } = planColors(pattern, sets, plain, tinted);
-  page.labels = reachUnderLines(page.labels);
-  return paintFlat(page, picks, 0xFFFFFF, ({ minX, maxX, minY, maxY }) => (minX + maxX) / W + (minY + maxY) / H < 3);
+  const flat = paintFlat({ cells: page.cells, labels: reachUnderLines(page.labels) }, picks, 0xFFFFFF);
+  soak(flat, page.labels);
+  return flat;
 }
 
 // ── 여기부터는 화면(DOM)이 있어야 돈다 ──
