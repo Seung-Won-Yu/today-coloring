@@ -22,16 +22,10 @@
 <script src="../js/utils/finish.js"></script>
 <script src="../js/utils/assets.js"></script>
 <script src="../js/utils/color-guide.js"></script>
-<script src="../js/utils/pen.js"></script>
-<script src="../js/data/face-model.js"></script>
-<script src="../js/utils/face-finder.js"></script>
-<script src="../js/utils/mouth.js"></script>
-<script src="../js/utils/features.js"></script>
-<script src="../js/utils/faces.js"></script>
-<script src="../js/utils/regions.js"></script>
-<script src="../js/utils/tracing.js"></script>
-<script src="../js/utils/glass-cuts.js"></script>
-<script src="../js/utils/photo-art.js"></script>
+<script src="lineart/cut/regions.js"></script>
+<script src="lineart/cut/tracing.js"></script>
+<script src="lineart/cut/glass-cuts.js"></script>
+<script src="lineart/cut/glass-art.js"></script>
 <script type="module">
   import { lookOf } from "./lineart/covers.mjs";
   import { GLASS } from "./lineart/glass.mjs";
@@ -150,8 +144,8 @@
   }
 
   async function makeGlass(item) {
-    const size = { width: W, height: H, style: "glass", limit: GLASS_COLORS, least: 170, ...item };
-    return readPlanned(item, PhotoArt.drawRegions(await readFaces(item), size));
+    const size = { width: W, height: H, limit: GLASS_COLORS, least: 170, ...item };
+    return readPlanned(item, GlassArt.draw(await readFaces(item), size));
   }
 
   // 선(svg)과 칸마다의 색(plan)이 함께 나온 도안을 앱이 읽는 모양으로 바꾼다.

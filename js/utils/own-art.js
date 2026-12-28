@@ -1,5 +1,5 @@
-// 사용자가 만든 도안: 올린 사진과 그림, 끝없는 도안. 크기가 커서 localStorage 대신 IndexedDB 에 넣는다.
-// 올린 사진 자체는 남기지 않는다. 남기는 것은 선만 있는 도안과, 칠하며 곁에 두고 볼 작은 그림뿐이다.
+// 내 도안: 골라 칠한 끝없는 도안. 크기가 커서 localStorage 대신 IndexedDB 에 넣는다.
+// 예전에는 사진과 손그림으로도 도안을 만들었다. 새로 만들지는 않지만, 만들어 둔 것은 계속 열리고 칠해지고 옮겨져야 한다.
 (function() {
   const DATABASE = "sori_own_art_v1";
   const STORE = "arts";
@@ -60,8 +60,8 @@
   }
 
   // line      선 그림. isVector 면 SVG, 아니면 PNG
-  // photo     올린 사진을 작게 줄인 것. 끝없는 도안(set 이 있다)에서는 사진이 아니라 칠할 색을 정해 둔 그림이다.
-  // plan      사진 도안의 칠할 색을 정해 둔 그림. 예전에 만든 사진 도안에는 없다.
+  // photo     끝없는 도안(set 이 있다)에서는 칠할 색을 정해 둔 그림, 사진 도안에서는 올린 사진을 작게 줄인 것
+  // plan      사진 도안의 칠할 색을 정해 둔 그림. 없는 것도 있다.
   function toArtwork({ id, title, line, photo, plan, colors, difficulty, set, isVector = false }) {
     const isEndless = Boolean(set);
     const toUrl = (bytes, type) => bytes ? URL.createObjectURL(new Blob([bytes], { type })) : null;

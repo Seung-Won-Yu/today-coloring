@@ -1,5 +1,5 @@
 // 촘촘하게 찍힌 곡선을 적은 수의 곡선으로 다시 적는다. 모양은 TOLERANCE 안에서만 달라지고 파일은 몇 배로 가벼워진다.
-// 읽는 글자는 tracing.js 가 쓰는 M, C, L, Z 뿐이다. 화면(DOM)을 모르는 순수 계산이다.
+// 읽는 글자는 cut/tracing.js 가 쓰는 M, C, L, Z 뿐이다. 화면(DOM)을 모르는 순수 계산이다.
 const TOLERANCE = 0.2;
 // 이보다 크게 꺾이는 자리는 모서리로 남긴다 (cos 23도)
 const CORNER = 0.92;

@@ -1,5 +1,5 @@
 // 무대에서 찍은 장면(stage.mjs)을 색칠 도안으로 새긴다. 면의 경계는 펜 선으로, 면마다의 빛은 번호 색으로 바꾼다.
-// 화면(DOM)을 모르는 순수 계산이다. js/utils 의 regions.js 와 tracing.js 를 먼저 불러 두어야 한다.
+// 화면(DOM)을 모르는 순수 계산이다. cut/ 의 regions.js 와 tracing.js 를 먼저 불러 두어야 한다.
 import { slimPath } from "./slim.mjs";
 
 const SCALE = 2;

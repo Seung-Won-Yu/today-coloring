@@ -144,7 +144,7 @@ button:disabled { cursor:default; }
   .icon-btn:hover { background:var(--line); }
 }
 
-/* ── 그림, 만들기, 내 작품 ── 휴대폰에서는 아래, 넓은 화면에서는 위쪽 막대 안 */
+/* ── 그림, 끝없는 도안, 내 작품 ── 휴대폰에서는 아래, 넓은 화면에서는 위쪽 막대 안 */
 .nav {
   position:absolute;
   left:0;

@@ -40,9 +40,8 @@
 .tile__progress { position:absolute; inset:auto 0 0; z-index:2; height:5px; background:rgba(24, 24, 26, .5); }
 .tile__progress > span { display:block; height:100%; background:#fff; }
 
-.tile--make .tile__print { background:var(--key); }
-.tile__half { position:absolute; inset:0; background:#fff; clip-path:polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
-.tile__make { position:absolute; inset:auto 0 0; z-index:1; display:flex; align-items:center; gap:8px; padding:12px; background:rgba(24, 24, 26, .9); font-weight:600; white-space:nowrap; }
+.tile--endless .tile__print { background:var(--key); }
+.tile__sign { position:absolute; inset:auto 0 0; z-index:1; display:flex; align-items:center; gap:8px; padding:12px; background:rgba(24, 24, 26, .9); font-weight:600; white-space:nowrap; }
 
 .tilebox { position:relative; min-width:0; }
 .tilebox .tile { width:100%; }
@@ -64,7 +63,7 @@
   .tile:hover .tile__name { opacity:1; }
   .tile:hover .tile__badge { opacity:0; }
   .tile__print > * { transition:scale .5s cubic-bezier(.16, 1, .3, 1); }
-  .tile:hover .tile__print > :not(.tile__half) { scale:1.03; }
+  .tile:hover .tile__print > * { scale:1.03; }
   .filter:hover:not(.filter--on) { color:var(--ink); }
   .appbar__any:hover { background:var(--key); }
   .nav__item:hover { color:var(--ink); }

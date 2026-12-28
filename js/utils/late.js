@@ -1,4 +1,4 @@
-// 첫 화면을 그린 뒤에 불러오는 파일. 색칠 도구와 만들기 화면까지 기다리지 않고 그림이 걸린 벽부터 보여 준다.
+// 첫 화면을 그린 뒤에 불러오는 파일. 색칠 도구와 끝없는 도안까지 기다리지 않고 그림이 걸린 벽부터 보여 준다.
 // 무엇을 뒤로 미룰지는 index.html 의 <template id="next-files"> 에 적는다. 그런 칸이 없는 화면에서는 모두 불러온 것으로 친다.
 (function() {
   const template = document.getElementById("next-files");

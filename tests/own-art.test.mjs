@@ -3,58 +3,20 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { createStorage, loadScripts, plain } from './helpers.mjs';
 
-const { PaintPage, Sketch } = loadScripts(['js/utils/texture.js', 'js/utils/paint-page.js', 'js/utils/sketch.js']);
+const { PaintPage } = loadScripts(['js/utils/texture.js', 'js/utils/paint-page.js']);
 const { ARTWORKS } = loadScripts(['js/data/lineart.js', 'js/data/artworks.js']);
 const WIDTH = 300;
 const HEIGHT = 400;
 
-// 사진을 도안으로 바꾸는 시험은 photo-art.test.mjs 에 있다.
-// (x, y) 의 색을 돌려주는 함수로 그림을 만든다. 사진처럼 조금씩 얼룩지게 한다.
-function createPicture(colorAt, grain = 0) {
+// (x, y) 의 색을 돌려주는 함수로 그림을 만든다.
+function createPicture(colorAt) {
   const rgba = new Uint8ClampedArray(WIDTH * HEIGHT * 4).fill(255);
-  let seed = 7;
-  for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    const noise = (seed / 2147483648 - 0.5) * grain;
-    colorAt(x, y).forEach((value, k) => { rgba[(y * WIDTH + x) * 4 + k] = value + noise; });
-  }
+  for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) colorAt(x, y).forEach((value, k) => { rgba[(y * WIDTH + x) * 4 + k] = value; });
   return rgba;
 }
 
 const readCells = (rgba) => PaintPage.createPaintPage(PaintPage.readOwnArt(rgba, WIDTH, HEIGHT));
 const cellAt = (page, x, y) => page.labels[y * WIDTH + x];
-const inBall = (x, y, r = 80) => Math.hypot(x - 150, y - 170) < r;
-const landscape = createPicture((x, y) => inBall(x, y) ? [214, 60, 48] : y < 260 ? [120, 176, 226] : [70, 130, 64], 14);
-
-// 종이에 연필로 그린 원. 아래쪽 14px 이 끊겨 있고 종이에는 그늘이 졌다.
-const drawing = createPicture((x, y) => {
-  const paper = 236 - y * 0.09;
-  const isGap = y > 170 && Math.abs(x - 150) < 7;
-  const value = !isGap && Math.abs(Math.hypot(x - 150, y - 170) - 80) < 2.4 ? 70 : paper;
-  return [value, value, value];
-}, 6);
-
-test('사진과 선 그림을 알아서 구분한다', () => {
-  assert.equal(Sketch.looksLikeLines(landscape, WIDTH, HEIGHT), false);
-  assert.equal(Sketch.looksLikeLines(drawing, WIDTH, HEIGHT), true);
-});
-
-test('손으로 그은 선이 끊겨 있어도 안과 밖이 따로 칠해진다', () => {
-  const { rgba } = Sketch.convert({ rgba: drawing, width: WIDTH, height: HEIGHT, kind: 'lines', detail: 'normal' });
-  const page = readCells(rgba);
-  assert.ok(cellAt(page, 150, 170));
-  assert.notEqual(cellAt(page, 150, 170), cellAt(page, 20, 20));
-  // 그늘진 종이가 회색으로 남지 않는다.
-  assert.equal(rgba[(380 * WIDTH + 20) * 4], 255);
-});
-
-test('종이를 찍은 사진 둘레에 흰 여백이 있어도 종이 가장자리가 까맣게 되지 않는다', () => {
-  const rgba = createPicture((x, y) => y < 40 || y > 360 ? [255, 255, 255] : Math.abs(Math.hypot(x - 150, y - 200) - 80) < 2.4 ? [60, 60, 60] : [188, 186, 176]);
-  const made = Sketch.convert({ rgba, width: WIDTH, height: HEIGHT, kind: 'lines', detail: 'faint' }).rgba;
-  const darkRows = [38, 42, 46, 354, 358, 362].filter((y) => made[(y * WIDTH + 20) * 4] < 250);
-  assert.deepEqual(darkRows, []);
-});
-
 test('내 도안의 아주 작은 칸은 까맣게 메우지 않고 가까운 칸과 함께 칠한다', () => {
   const rgba = createPicture((x, y) => {
     const d = Math.hypot(x - 150, y - 200);

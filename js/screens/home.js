@@ -2,7 +2,7 @@
 (function() {
   const e = React.createElement;
   const { Icon, bringToCenter } = window.UIComponents;
-  const { ArtworkThumb, CoverImage, PaintedPrint } = window.ArtworkView;
+  const { ArtworkThumb, PaintedPrint } = window.ArtworkView;
   const { BloomPrint } = window.Replay;
   const ALL = window.CATEGORIES[0];
   const OWN = window.OwnArt.CATEGORY;
@@ -13,7 +13,7 @@
   const RESUME_COUNT = 4;
   // 크게 거는 그림의 간격. 좁은 화면(두 줄)과 넓은 화면 모두 빈칸 없이 맞물린다.
   const BIG_EVERY = 11;
-  const BIG_AT = 7;
+  const BIG_AT = 8;
   const DAY = 86400000;
   const FRONT_ARTS = window.ART_BOOKS.flatMap((book) => book.arts);
   const rank = (art) => FRONT_ARTS.includes(art.id) ? FRONT_ARTS.indexOf(art.id) : FRONT_ARTS.length;
@@ -32,7 +32,7 @@
   const SCENES = weave(["city", "specimen", "tale", "poster", "rooms", "arcana", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
   const SCENE_SPOTS = [1, 3, 5, BIG_AT];
   const GLASS = "스테인드글라스";
-  const GLASS_SPOTS = [2, 9];
+  const GLASS_SPOTS = [2, 6];
 
   // 구도가 같은 짝(유리 조각판과 원래 도안)은 이만큼 떨어뜨려 건다.
   const TWINS_APART = 24;
@@ -94,18 +94,15 @@
       : e(BloomPrint, { key: art.id, art, medium: "water" }));
   }
 
-  // 도안을 새로 만드는 자리. 다른 그림들 사이에 함께 걸린다.
-  function MakeTile({ icon, name, onClick, children }) {
-    return e("button", { type: "button", className: "tile tile--make", onClick },
-      e("span", { className: "tile__print", "aria-hidden": "true" }, children),
-      e("span", { className: "tile__make" }, e(Icon, { name: icon, size: 22 }), name)
+  // 끝없는 도안으로 가는 자리. 다른 그림들 사이에 함께 걸린다.
+  function EndlessTile({ onClick }) {
+    return e("button", { type: "button", className: "tile tile--endless", onClick },
+      e("span", { className: "tile__print", "aria-hidden": "true" }, e(window.EndlessView.EndlessLoop)),
+      e("span", { className: "tile__sign" }, e(Icon, { name: "endless", size: 22 }), "끝없는 도안")
     );
   }
-  const PhotoTile = ({ onMake }) => e(MakeTile, { icon: "photo", name: "내 사진으로", onClick: () => onMake("photo") },
-    e(CoverImage, { name: "photo" }), e("span", { className: "tile__half" }, e(CoverImage, { name: "photo-outline" })));
-  const EndlessTile = ({ onMake }) => e(MakeTile, { icon: "dice", name: "끝없는 도안", onClick: () => onMake("endless") }, e(window.EndlessView.EndlessLoop));
 
-  function HomeScreen({ todayArt, resumeArts, ownArts, progress, tab, level, onTab, onLevel, onPick, onPickAny, onMake, onManage, onSettings }) {
+  function HomeScreen({ todayArt, resumeArts, ownArts, progress, tab, level, onTab, onLevel, onPick, onPickAny, onEndless, onManage, onSettings }) {
     const filtersRef = React.useRef(null);
     React.useEffect(() => bringToCenter(filtersRef.current, filtersRef.current.querySelector(".filter--on")), [tab]);
     const tabs = [ALL, ...(ownArts.length > 0 ? [OWN] : []), ...window.CATEGORIES.slice(1)];
@@ -125,8 +122,8 @@
       return shown !== OWN ? tile : e("div", { key: art.id, className: "tilebox" }, tile,
         e("button", { type: "button", className: "tilebox__more icon-btn", onClick: () => onManage(art), "aria-label": `${art.title} 이름 바꾸기와 삭제` }, e(Icon, { name: "more", size: 22 })));
     });
-    if (isFront) tiles.splice(3, 0, e(EndlessTile, { key: "endless", onMake }), e(PhotoTile, { key: "photo", onMake }));
-    if (shown === OWN) tiles.unshift(e(EndlessTile, { key: "endless", onMake }), e(PhotoTile, { key: "photo", onMake }));
+    if (isFront) tiles.splice(3, 0, e(EndlessTile, { key: "endless", onClick: onEndless }));
+    if (shown === OWN) tiles.unshift(e(EndlessTile, { key: "endless", onClick: onEndless }));
 
     return e("div", { className: "screen home" },
       e("header", { className: "appbar" },

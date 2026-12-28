@@ -3,7 +3,7 @@
   const e = React.createElement;
   const { Icon, useToast, useWall } = window.UIComponents;
   const { ConfirmDialog, OwnArtDialog, SettingsDialog } = window.Dialogs;
-  // 색칠, 완성, 만들기, 내 작품 화면은 첫 화면 뒤에 온다(js/utils/late.js). 그래서 여기서 미리 꺼내지 않고 그릴 때 꺼낸다.
+  // 색칠, 완성, 끝없는 도안, 내 작품 화면은 첫 화면 뒤에 온다(js/utils/late.js). 그래서 여기서 미리 꺼내지 않고 그릴 때 꺼낸다.
   const { AppStorage, HomeScreen, Late, OwnArt, ProgressRules, findArtwork } = window;
   const { enterAppDisplay } = window.AppDisplay;
 
@@ -12,7 +12,7 @@
   // 오늘의 그림은 장면 도안에서만 고른다.
   const TODAY_ARTWORKS = window.Wall.SCENES;
   const ROOT_SCREEN = "home";
-  const NAV_ITEMS = [{ id: "home", name: "그림", icon: "grid" }, { id: "make", name: "만들기", icon: "plus" }, { id: "gallery", name: "내 작품", icon: "frame" }];
+  const NAV_ITEMS = [{ id: "home", name: "그림", icon: "grid" }, { id: "make", name: "끝없는 도안", icon: "endless" }, { id: "gallery", name: "내 작품", icon: "frame" }];
 
   function Nav({ active, onGo }) {
     return e("nav", { className: "nav", "aria-label": "메뉴" }, NAV_ITEMS.map(({ id, name, icon }) => e("button", {
@@ -24,7 +24,7 @@
     }, e(Icon, { name: icon, size: 23 }), name)));
   }
 
-  // 색칠, 완성, 만들기, 내 작품의 파일이 아직이면 온 뒤에 한다. 오래 걸리면 누른 것이 먹혔다는 것부터 알린다.
+  // 색칠, 완성, 끝없는 도안, 내 작품의 파일이 아직이면 온 뒤에 한다. 오래 걸리면 누른 것이 먹혔다는 것부터 알린다.
   function whenLoaded(flash, run, onFail = () => {}) {
     const waiting = window.setTimeout(() => flash("여는 중이에요"), 200);
     const stopWaiting = (then) => () => { window.clearTimeout(waiting); then(); };
@@ -82,8 +82,6 @@
     const [tab, setTab] = React.useState(FIRST_TAB);
     const [level, setLevel] = React.useState("all");
     const [screen, setScreen] = React.useState(ROOT_SCREEN);
-    // 만들기 화면에서 고른 것: "endless" | "photo"
-    const [makeMode, setMakeMode] = React.useState("endless");
     // 열려 있는 창 하나: { kind: "settings" | "own" } 또는 확인을 묻는 창(confirmations 의 이름)
     const [dialog, setDialog] = React.useState(null);
     const scrollHomeToTop = useHomeScroll(appRef, screen);
@@ -207,34 +205,17 @@
 
     // ── 내 도안 ──
 
-    const openMaker = (mode) => {
-      setMakeMode(mode);
-      go("make");
-    };
-    // 사진을 끌어 놓거나 고르면 어느 쪽을 보고 있었든 사진 쪽으로 넘어간다.
-    const takePhoto = (file) => {
-      own.setFile(file);
-      setMakeMode("photo");
-    };
-    // medium 은 미리 보기에서 고른 재료. 그 모습대로 칠해지도록 손에 쥐여 준다.
-    const saveOwnArt = async (made, medium) => {
-      const { id, isEndless } = await own.add(made);
-      if (medium) updateSettings({ medium });
+    // 끝없는 도안에서 고른 무늬를 내 도안에 담고 바로 칠하러 간다.
+    const pickPattern = async (made) => {
+      const { id } = await own.add(made);
       // 저장하는 사이 다른 화면으로 갔으면 끌고 오지 않는다.
       if (latestRef.current.screen !== "make") {
-        if (isEndless) own.remove(id).catch(() => {});
-        else flash("내 도안에 저장했어요");
+        own.remove(id).catch(() => {});
         return;
       }
       painting.open(id);
-      if (isEndless) {
-        untouchedRef.current = id;
-        go("color");
-        return;
-      }
-      changeTab(OwnArt.CATEGORY);
-      // 뒤로 가면 이미 끝난 만들기 화면이 아니라 앞 화면이 나오게 한다.
-      navRef.current.replace("color");
+      untouchedRef.current = id;
+      go("color");
     };
     const renameOwnArt = (title) => {
       own.rename(dialog.art.id, title);
@@ -338,18 +319,12 @@
         onLevel: setLevel,
         onPick: pickArt,
         onPickAny: pickAnyArt,
-        onMake: openMaker,
+        onEndless: () => go("make"),
         onManage: (item) => ask("own", { art: item }),
         onSettings: () => ask("settings")
       }),
-      make: () => e(window.MakerScreen, {
-        mode: makeMode,
-        onMode: setMakeMode,
-        file: own.file,
-        onFile: takePhoto,
-        number: own.arts.length + 1,
-        onPickFile: own.pickFile,
-        onSave: saveOwnArt,
+      make: () => e(window.EndlessScreen, {
+        onSave: pickPattern,
         onFail: () => flash("무늬를 불러오지 못했어요. 인터넷 연결을 확인해 주세요")
       }),
       color: () => e(window.ColoringScreen, {
@@ -425,7 +400,6 @@
 
     return e("div", { ref: appRef, className: "app app--" + screen },
       screens[shown](),
-      e("input", { ref: own.inputRef, type: "file", accept: "image/*", hidden: true, onChange: own.takeFile }),
       toast && e("div", { className: "toast toast--" + screen, role: "status" }, toast),
       NAV_ITEMS.some(({ id }) => id === screen) && e(Nav, { active: screen, onGo: go }),
       dialog && renderDialog(dialog)
