@@ -287,5 +287,5 @@
     return { width, height, pixels, applyFills, findTarget, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { MIN_CELL_PIXELS, decodeLabels, decodeLineAlpha, createPaintPage, createPaintSession };
+  window.PaintEngine = { decodeLabels, decodeLineAlpha, createPaintPage, createPaintSession };
 })();

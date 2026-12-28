@@ -159,5 +159,13 @@
     });
   }
 
-  window.ArtworkView = { ArtworkImage, ArtworkThumb, PreviewImage, CanvasArt, PaintedThumb };
+  // 크게 보는 칠한 그림. 목록용 작은 그림(preview)을 먼저 깔고, 선명한 그림이 준비되면 덮는다.
+  function PaintedPrint({ art, fills, preview }) {
+    return e("div", { className: "painted-print" },
+      preview && e(PreviewImage, { src: preview }),
+      e(CanvasArt, { art, fills })
+    );
+  }
+
+  window.ArtworkView = { ArtworkImage, ArtworkThumb, PaintedThumb, PaintedPrint, CanvasArt };
 })();

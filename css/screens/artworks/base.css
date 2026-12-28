@@ -4,7 +4,7 @@
 .home-featured { display:flex; align-items:center; gap:22px; padding:10px var(--gutter) 28px; }
 .home-featured .print { flex:0 0 auto; width:min(38vw, 210px); }
 .home-featured h2 { font-size:var(--t-head); font-weight:700; line-height:1.35; letter-spacing:-.015em; }
-.home-featured p { margin-top:4px; color:var(--ink-2); font-size:calc(15px * var(--fs, 1)); }
+.home-featured p { margin-top:4px; color:var(--ink-2); font-size:var(--t-small); text-wrap:balance; }
 .home-featured__start { min-height:50px; margin-top:16px; padding-inline:20px; }
 
 .cats {
@@ -54,7 +54,7 @@
 @media (min-width:700px) {
   .cardgrid { grid-template-columns:repeat(4, minmax(0, 1fr)); gap:40px 28px; padding-top:32px; }
   .home-featured { gap:36px; padding-block:18px 40px; }
-  .home-featured h2 { font-size:calc(28px * var(--fs, 1)); }
+  .home-featured h2 { font-size:var(--t-title); }
 }
 @media (min-width:900px) {
   .home, .gallery { padding-bottom:0; }

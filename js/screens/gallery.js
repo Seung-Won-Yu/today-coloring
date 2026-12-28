@@ -2,7 +2,7 @@
 (function() {
   const e = React.createElement;
   const { BigButton } = window.UIComponents;
-  const { ArtworkImage, PreviewImage, PaintedThumb, CanvasArt } = window.ArtworkView;
+  const { ArtworkImage, PaintedThumb, PaintedPrint } = window.ArtworkView;
   const CARD_SIZES = "(min-width: 700px) 22vw, 40vw";
   const SUGGESTION_COUNT = 3;
 
@@ -37,11 +37,7 @@
     const art = findArtwork(item.artId);
     return e("div", { className: "screen completion completion--view" },
       e("div", { className: "completion__art" },
-        // 목록용 미리보기를 먼저 보여 주고, 선명한 그림이 준비되면 덮는다.
-        e("div", { className: "print print--framed" },
-          item.snapshotDataUrl && e(PreviewImage, { src: item.snapshotDataUrl }),
-          e(CanvasArt, { art, fills: item.fills })
-        )
+        e("div", { className: "print print--framed" }, e(PaintedPrint, { art, fills: item.fills, preview: item.snapshotDataUrl }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),

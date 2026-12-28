@@ -7,7 +7,7 @@
   const CARD_SIZES = "(min-width: 1200px) 220px, (min-width: 700px) 22vw, 44vw";
 
   function getProgressText(entry) {
-    if (!Number.isFinite(entry.percent)) return "이어 색칠하기";
+    if (!Number.isFinite(entry.percent)) return "칠하는 중";
     return entry.percent === 100 ? "다 칠했어요" : entry.percent + "% 칠했어요";
   }
 
@@ -17,7 +17,7 @@
       e("div", { className: "print", "aria-hidden": "true" }, e(ArtworkThumb, { key: art.id, art, entry, sizes: "(min-width: 900px) 210px, 38vw", priority: true })),
       e("div", { className: "home-featured__copy" },
         e("h2", null, art.title),
-        e("p", null, entry ? "칠하던 그림이에요. " + getProgressText(entry) + "." : "오늘의 도안이에요. 색을 고르고 빈칸을 눌러요."),
+        e("p", null, entry ? "칠하던 그림이에요." + (Number.isFinite(entry.percent) ? " " + getProgressText(entry) + "." : "") : "오늘의 도안이에요. 색을 고르고 빈칸을 눌러요."),
         e(BigButton, { className: "home-featured__start", onClick: () => onPick(art.id) }, entry ? "이어 칠하기" : "색칠 시작")
       )
     );

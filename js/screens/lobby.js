@@ -2,7 +2,7 @@
 (function() {
   const e = React.createElement;
   const { Icon, BigButton } = window.UIComponents;
-  const { ArtworkImage, ArtworkThumb } = window.ArtworkView;
+  const { ArtworkImage, PaintedPrint } = window.ArtworkView;
   const { useDialogKeyboard } = window.Dialogs;
 
   const GUIDE_STEPS = [
@@ -69,8 +69,8 @@
             )
           ))
         ),
-        e("div", { className: "guide-modal__dots" },
-          GUIDE_STEPS.map((item, index) => e("button", { key: item.kind, type: "button", className: index === step ? "is-on" : "", onClick: () => showStep(index), "aria-label": item.title, "aria-current": index === step ? "step" : undefined }))
+        e("div", { className: "guide-modal__dots", "aria-hidden": "true" },
+          GUIDE_STEPS.map((item, index) => e("span", { key: item.kind, className: index === step ? "is-on" : "" }))
         ),
         e("div", { className: "guide-modal__actions" },
           e(BigButton, { className: "guide-modal__prev", variant: "ghost", onClick: () => showStep(step - 1), disabled: step === 0 }, "이전"),
@@ -90,7 +90,9 @@
         e("button", { type: "button", className: "lobby-guide-btn text-btn", onClick: () => setShowGuide(true) }, "방법")
       ),
       e("figure", { className: "lobby-print" },
-        e("div", { className: "print" }, e(ArtworkThumb, { art, entry, sizes: "(min-width: 900px) 520px, 74vw", priority: true })),
+        e("div", { className: "print" }, entry
+          ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
+          : e(ArtworkImage, { art, sizes: "(min-width: 900px) 520px, 74vw", priority: true })),
         e("figcaption", null, e("strong", null, art.title), e("span", null, entry ? "칠하던 그림" : "오늘의 도안"))
       ),
       e("div", { className: "lobby-copy" },

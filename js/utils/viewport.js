@@ -52,5 +52,5 @@
     }, box, area);
   }
 
-  window.Viewport = { MIN_SCALE, MAX_SCALE, HOME, clampScale, clampView, zoomAround, centerOn };
+  window.Viewport = { HOME, clampScale, clampView, zoomAround, centerOn };
 })();

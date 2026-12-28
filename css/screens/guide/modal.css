@@ -33,12 +33,11 @@
 .guide-copy { padding:22px 24px 6px; }
 .guide-copy h2 { font-size:var(--t-head); font-weight:700; letter-spacing:-.015em; }
 .guide-copy p { margin-top:4px; }
-.guide-copy ul { margin-top:10px; padding-left:1.1em; color:var(--ink-2); font-size:calc(15px * var(--fs, 1)); }
+.guide-copy ul { margin-top:10px; padding-left:1.1em; color:var(--ink-2); }
 
-.guide-modal__dots { display:flex; justify-content:center; }
-.guide-modal__dots button { display:grid; place-items:center; width:32px; height:36px; }
-.guide-modal__dots button::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--ink); opacity:.24; }
-.guide-modal__dots .is-on::before { opacity:1; }
+.guide-modal__dots { display:flex; justify-content:center; gap:14px; padding:14px 0; }
+.guide-modal__dots span { width:8px; height:8px; border-radius:50%; background:var(--ink); opacity:.24; }
+.guide-modal__dots .is-on { opacity:1; }
 .guide-modal__actions { display:grid; grid-template-columns:auto 1fr; gap:8px; padding:4px 20px 0; }
 
 @media (min-width:500px) and (min-height:560px) {
