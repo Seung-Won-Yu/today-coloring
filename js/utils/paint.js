@@ -5,7 +5,9 @@
 //   lineAlpha 선의 진하기 (0 = 선 아님, 클수록 진한 선)
 //   labels    픽셀마다 몇 번 칸인지 (0 = 칠할 수 없는 곳)
 // 칠한 결과는 "칸 번호 → 색과 재료" 하나로만 들고 있고, 바뀐 칸 둘레만 다시 합성한다.
-// 칠한 기록 하나(fill)는 { x, y, color, m }. m 은 재료(pencil, water)이고, 없으면 고르게 칠하는 마카다.
+// 칠한 기록 하나(fill)는 { x, y, color, m, v }.
+//   m  재료(pencil, water). 없으면 고르게 칠하는 마카다.
+//   v  칠하는 방식. 3 부터 색연필과 수채에 명암이 들어간다. 2 로 저장된 그림은 예전처럼 고르게 칠한다.
 (function() {
   // 이보다 작은 칸은 눈동자의 반짝임 같은 점이라 남은 칸으로 세지 않는다. 직접 누르면 칠해진다.
   const MIN_CELL_PIXELS = 200;
@@ -19,9 +21,32 @@
   const PAINTED = 0x1000000;
   const MEDIUM_SHIFT = 25;
   const MEDIA = { pencil: 1, water: 2 };
+  const MEDIUM_MASK = 3;
+  const SHADED = 1 << 27;
+  const SHADED_SINCE = 3;
+  // 다른 번호의 칸을 눌렀을 때 고른 번호의 칸을 찾아 보는 거리 (화면 px)
+  const NEARBY = 8;
+  const anyCell = () => true;
+  // 명암을 뺀 색과 재료
+  const LOOK_MASK = SHADED - 1;
   // 선으로 보는 밝기. 이보다 어두우면 칸을 나누는 벽이다.
   const WALL_LUMINANCE = 112;
   const WATER_EDGE = 9;
+  // 명암. 빛은 왼쪽 위에서 온다. 칸 가장자리(RIM)와 그늘 쪽(SIDE)이 진해지고 나머지는 옅어진다.
+  //   SHADE_REACH  가장자리 그늘이 안쪽으로 번지는 가장 먼 거리
+  //   SHADE_FROM, SHADE_FULL  칸이 좁으면 명암이 얼룩처럼 보이므로 이 반지름 사이에서 서서히 넣는다.
+  const LIGHT = { x: 0.45, y: 0.75 };
+  const SHADE_RIM = 0.62;
+  const SHADE_SIDE = 0.52;
+  const SHADE_MIDDLE = 0.42;
+  const SHADE_STRENGTH = 0.62;
+  const SHADE_REACH = 64;
+  const SHADE_FROM = 3;
+  const SHADE_FULL = 20;
+  const SHADE_UNIT = 200;
+  const SPOT_PULL = 0.04;
+  // 겹쳐 칠해 진해지는 정도. slope 는 빠르기, most 는 한계
+  const LAYERING = { 1: { slope: 1.7, most: 0.85, least: 0.3 }, 2: { slope: 0.9, most: 0.55, least: 0.34 } };
 
   const UNDER_LINE_OFFSETS = [];
   for (let dy = -2; dy <= 2; dy++) {
@@ -40,7 +65,9 @@
 
   function packFill(fill) {
     const color = packColor(fill.color);
-    return color ? color | (MEDIA[fill.m] || 0) << MEDIUM_SHIFT : 0;
+    if (!color) return 0;
+    const medium = MEDIA[fill.m] || 0;
+    return color | medium << MEDIUM_SHIFT | (medium && fill.v >= SHADED_SINCE ? SHADED : 0);
   }
 
   function colorDistance(a, b) {
@@ -230,6 +257,65 @@
     return edge;
   }
 
+  const easeBetween = (from, to, value) => {
+    const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+
+  // 칸 안쪽으로 얼마나 깊은 자리인지. 명암과 번호 자리가 함께 쓴다.
+  function openDepth(page) {
+    if (!page.depth) page.depth = measureOpenness(page.labels.map((label, pos) => label && page.lineAlpha[pos] <= 60 ? 1 : 0), page.width, page.height);
+    return page.depth;
+  }
+
+  // 칸마다 가장 넓게 트인 자리 { x, y, r }. 번호를 적는 곳이다. 비슷하게 넓으면 칸의 한가운데에 가까운 쪽을 고른다.
+  function findSpots(page) {
+    const { width, height, labels, regions } = page;
+    const depth = openDepth(page);
+    const spots = [];
+    for (let pos = 0; pos < labels.length; pos++) {
+      const label = labels[pos];
+      if (!label) continue;
+      const { minX, minY, maxX, maxY } = regions[label];
+      const x = pos % width;
+      const y = (pos - x) / width;
+      // 종이 끝에서 잘린 칸은 숫자가 종이 밖으로 나가지 않는 자리를 고른다.
+      const r = Math.min(depth[pos], x, y, width - 1 - x, height - 1 - y);
+      const score = r - Math.hypot(x - (minX + maxX) / 2, y - (minY + maxY) / 2) * SPOT_PULL;
+      if (!spots[label] || score > spots[label].score) spots[label] = { x, y, r, score };
+    }
+    return spots;
+  }
+
+  // 자리마다 얼마나 진하게(+) 또는 옅게(-) 칠할지. SHADE_UNIT 으로 나눠 쓴다.
+  function measureShade(page) {
+    const { width, height, lineAlpha, labels, regions } = page;
+    const depth = openDepth(page);
+    const radius = new Float32Array(regions.length || 1);
+    for (let pos = 0; pos < depth.length; pos++) if (depth[pos] > radius[labels[pos]]) radius[labels[pos]] = depth[pos];
+    const shade = new Int8Array(width * height);
+    for (let y = 0, pos = 0; y < height; y++) {
+      for (let x = 0; x < width; x++, pos++) {
+        const label = labels[pos];
+        if (!label) continue;
+        const { minX, minY, maxX, maxY } = regions[label];
+        const amount = easeBetween(SHADE_FROM, SHADE_FULL, radius[label]);
+        const rim = 1 - easeBetween(0, Math.min(SHADE_REACH, radius[label] * 0.95), depth[pos]);
+        const across = (x - (minX + maxX) / 2) / ((maxX - minX) / 2 + 1) * LIGHT.x + (y - (minY + maxY) / 2) / ((maxY - minY) / 2 + 1) * LIGHT.y;
+        const side = Math.max(-1, Math.min(1, across)) / 2 + 0.5;
+        shade[pos] = Math.round((rim * SHADE_RIM + side * SHADE_SIDE - SHADE_MIDDLE) * SHADE_STRENGTH * amount * SHADE_UNIT);
+      }
+    }
+    // 선 밑으로 밀어 넣은 색도 옆 칸과 같은 진하기로 이어지게 한다.
+    for (let pos = 0; pos < labels.length; pos++) {
+      if (labels[pos] || lineAlpha[pos] === 255) continue;
+      const x = pos % width;
+      const near = UNDER_LINE_OFFSETS.find(({ dx, dy }) => x + dx >= 0 && x + dx < width && labels[pos + dy * width + dx]);
+      if (near) shade[pos] = shade[pos + near.dy * width + near.dx];
+    }
+    return shade;
+  }
+
   // 칸 안의 한 점. 가운데 줄에서 가장 길게 이어진 자리의 한가운데를 고른다.
   function findInside({ width, labels, lineAlpha }, { label, minX, minY, maxX, maxY }) {
     const middle = minY + maxY >> 1;
@@ -283,7 +369,7 @@
       return parts;
     });
     return list.sort((a, b) => a.distance - b.distance).map(({ points }, index) => points.map((point) => {
-      const fill = { ...point, color: colors[index * 3 % colors.length], v: 2 };
+      const fill = { ...point, color: colors[index * 3 % colors.length], v: SHADED_SINCE };
       return MEDIA[medium] ? { ...fill, m: medium } : fill;
     }));
   }
@@ -404,6 +490,24 @@
       return 0.5 + cloud * 0.62 + pooled * pooled * 0.34;
     }
 
+    const openShade = () => page.shade || (page.shade = measureShade(page));
+
+    // 진한 자리는 검정을 섞지 않고 같은 색을 한 번 더 겹친 것처럼 만든다. 그래야 탁해지지 않는다.
+    function shadePixel(idx, color, depth, paper, { slope, most, least }) {
+      const cover = Math.max(least, Math.min(1, depth));
+      const layered = Math.max(0, Math.min(most, (depth - 1) * slope));
+      for (let channel = 0; channel < 3; channel++) {
+        const value = color >> 16 - channel * 8 & 255;
+        pixels[idx + channel] = Math.round((value * (1 - layered) + value * value / 255 * layered) * cover * paper + 255 * (1 - cover) * paper);
+      }
+    }
+
+    // 처음 문지르는 순간 멈칫하지 않도록 결과 명암을 미리 준비한다.
+    function warmUp() {
+      if (!texture) texture = openTexture();
+      openShade();
+    }
+
     function compose(bounds) {
       for (let y = bounds.minY; y <= bounds.maxY; y++) {
         for (let x = bounds.minX; x <= bounds.maxX; x++) {
@@ -417,10 +521,14 @@
             continue;
           }
           const paper = 1 - lineAlpha[pos] / 255;
-          const medium = color >>> MEDIUM_SHIFT;
+          const medium = color >>> MEDIUM_SHIFT & MEDIUM_MASK;
           if (medium && !texture) texture = openTexture();
           // 1보다 작으면 그만큼 종이가 비치고, 1보다 크면 물감이 고여 진해진다.
           const depth = medium === 0 ? 1 : medium === MEDIA.pencil ? pencilDepth(x, y, labels[pos]) : waterDepth(x, y, pos);
+          if (color & SHADED) {
+            shadePixel(idx, color, depth + openShade()[pos] / SHADE_UNIT, paper, LAYERING[medium]);
+            continue;
+          }
           const white = depth < 1 ? 255 * (1 - depth) : 0;
           const strength = (depth < 1 ? depth : 1 - (depth - 1) * 0.75) * paper;
           pixels[idx] = Math.round((color >> 16 & 255) * strength + white * paper);
@@ -513,9 +621,10 @@
     }
 
     // 아직 칠하지 않은 칸이면 그 번호, 아니면 0
-    function emptyCellAt(x, y) {
+    // allows(칸 번호) 를 주면 그 칸들만 본다. 번호 따라 칠할 때 고른 번호의 칸이다.
+    function emptyCellAt(x, y, allows = anyCell) {
       const label = labelAt(x, y);
-      return label && !colors[label] && regions[label].size >= MIN_CELL_PIXELS ? label : 0;
+      return label && !colors[label] && regions[label].size >= MIN_CELL_PIXELS && allows(label) ? label : 0;
     }
 
     function findNearestCell(x, y, radius, accept) {
@@ -545,19 +654,22 @@
 
     // 누른 자리에서 실제로 칠할 점을 고른다. 칠할 곳이 없으면 null.
     // reach 는 화면 1px 이 그림에서 몇 픽셀인지로, 손가락 굵기만큼의 여유를 정한다.
-    function findTarget(x, y, color, reach = 1, medium) {
+    function findTarget(x, y, color, reach = 1, medium, allows = anyCell) {
       const selected = packFill({ color, m: medium });
+      const isSame = (candidate) => (colors[candidate] & LOOK_MASK) === selected;
       const label = labelAt(x, y);
       const region = regions[label];
-      const isUnpainted = (candidate) => !colors[candidate];
+      const isUnpainted = (candidate) => !colors[candidate] && allows(candidate);
+      // 다른 번호의 칸을 눌렀으면, 손가락 바로 옆에 있는 고른 번호의 칸만 칠한다.
+      if (region && !allows(label)) return findNearestCell(x, y, Math.round(reach * NEARBY), isUnpainted);
       if (region && region.size > 0) {
-        if (colors[label] !== selected) return { x, y };
+        if (!isSame(label)) return { x, y };
         // 이미 같은 색이면 바로 옆 작은 빈칸을 누르려던 것으로 본다.
         return findNearestCell(x, y, Math.max(26, Math.round(reach * 22)), isUnpainted);
       }
       const radius = Math.max(12, Math.round(reach * 12));
       const onLine = !label && labelAt(x, y) === 0 && x >= 0 && y >= 0 && x < width && y < height && lineAlpha[y * width + x] > 0;
-      return findNearestCell(x, y, radius, onLine ? (candidate) => colors[candidate] !== selected : isUnpainted);
+      return findNearestCell(x, y, radius, onLine ? (candidate) => !isSame(candidate) && allows(candidate) : isUnpainted);
     }
 
     function getProgress() {
@@ -569,15 +681,15 @@
     }
 
     // 위에서 아래로, 같은 줄에서는 왼쪽부터 읽는 순서로 돌려준다.
-    function getRemainingCells() {
+    function getRemainingCells(allows = anyCell) {
       const row = (cell) => Math.floor((cell.minY + cell.maxY) / 2 / height * 8);
-      return cells.filter((cell) => !colors[cell.label]).sort((a, b) => row(a) - row(b) || a.minX - b.minX || a.minY - b.minY);
+      return cells.filter((cell) => !colors[cell.label] && allows(cell.label)).sort((a, b) => row(a) - row(b) || a.minX - b.minX || a.minY - b.minY);
     }
 
-    function paintRemainingMask(rgba, hex) {
+    function paintRemainingMask(rgba, hex, allows) {
       const color = packColor(hex);
       const left = new Uint8Array(colors.length);
-      getRemainingCells().forEach((cell) => { left[cell.label] = 1; });
+      getRemainingCells(allows).forEach((cell) => { left[cell.label] = 1; });
       for (let pos = 0, idx = 0; pos < labels.length; pos++, idx += 4) {
         const on = left[labels[pos]];
         rgba[idx] = color >> 16 & 255;
@@ -587,8 +699,8 @@
       }
     }
 
-    return { width, height, pixels, applyFills, previewFill, findTarget, labelAt, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
+    return { page, width, height, pixels, warmUp, applyFills, previewFill, findTarget, labelAt, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage, createPaintSession, suggestFills, measureOpenness };
+  window.PaintEngine = { decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage, createPaintSession, suggestFills, findInside, findSpots, measureOpenness };
 })();

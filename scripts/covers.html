@@ -1,19 +1,16 @@
 <!DOCTYPE html>
-<!-- 첫 화면에 거는 그림(assets/images/covers)을 만든다.
-     로컬 서버로 연 뒤 아래에 나온 그림을 내려받아 그 폴더에 넣는다. 묶음의 첫 도안이나 사진 바꾸는 코드를 고치면 다시 만든다. -->
+<!-- "내 사진도 도안이 돼요" 자리에 거는 견본(assets/images/covers/photo.webp, photo-lines.webp)을 만든다.
+     로컬 서버로 연 뒤 아래에 나온 그림을 내려받아 그 폴더에 넣는다. 사진을 도안으로 바꾸는 코드를 고치면 다시 만든다.
+     도안마다 거는 표지는 guides.html 이 만든다. -->
 <html lang="ko">
 <meta charset="utf-8">
-<title>칠한 견본 만들기</title>
+<title>사진 견본 만들기</title>
 <style>body { margin:24px; font-family:sans-serif; } a { display:inline-block; margin:0 16px 16px 0; } img { display:block; width:269px; }</style>
 <body>
-<script src="../js/data/palette.js"></script>
-<script src="../js/data/lineart.js"></script>
 <script src="../js/data/artworks.js"></script>
 <script src="../js/utils/texture.js"></script>
 <script src="../js/utils/paint.js"></script>
-<script src="../js/utils/assets.js"></script>
 <script src="../js/utils/sketch.js"></script>
-<script src="cover-colors.js"></script>
 <script>
   const WIDTH = 600;
   const HEIGHT = Math.round(WIDTH * LINE_ART_SIZE.height / LINE_ART_SIZE.width);
@@ -34,15 +31,6 @@
     link.href = small.toDataURL("image/webp", 0.8);
     link.append(Object.assign(new Image(), { src: link.href, alt: name }), link.download);
     document.body.append(link);
-  }
-
-  async function paintCover(id) {
-    const art = findArtwork(id);
-    const page = await ArtworkAssets.loadPaintPage({ ...art, src: "../" + art.src });
-    const session = PaintEngine.createPaintSession(page);
-    const colors = CoverColors[id](page.cells, page);
-    session.applyFills(page.cells.flatMap((cell, index) => PaintEngine.suggestFills({ ...page, cells: [cell] }, [colors[index]], "pencil", false).flat()));
-    show(id, createCanvas(session.width, session.height, (context) => context.putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0)));
   }
 
   // "내 사진도 도안이 돼요"의 사진 자리. 남의 사진을 쓰지 않으려고 새벽 호수를 그려서 쓰고, 앱이 실제로 바꾼 도안과 나란히 보여 준다.
@@ -158,5 +146,6 @@
     show("photo-lines", createCanvas(width, height, (context) => { context.fillStyle = "#fff"; context.fillRect(0, 0, width, height); context.drawImage(lines, 0, 0); }));
   }
 
-  Object.keys(CoverColors).reduce((before, id) => before.then(() => paintCover(id)), Promise.resolve()).then(makePhotoSample).then(() => { document.title = "다 만들었어요"; });
+  makePhotoSample();
+  document.title = "다 만들었어요";
 </script>

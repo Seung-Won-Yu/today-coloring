@@ -2,10 +2,10 @@
 (function() {
   const e = React.createElement;
   const { BigButton } = window.UIComponents;
-  const { ArtworkImage, PaintedThumb } = window.ArtworkView;
+  const { ArtworkThumb, PaintedThumb } = window.ArtworkView;
   const { ReplayPrint } = window.Replay;
   const CARD_SIZES = "(min-width: 700px) 22vw, 40vw";
-  const SUGGESTION_COUNT = 3;
+  const SUGGESTIONS = window.ART_BOOKS.slice(0, 3).map((book) => book.arts[0]);
 
   const { findArtwork } = window;
   const formatDate = (date, options) => new Date(date).toLocaleDateString("ko-KR", options);
@@ -17,8 +17,8 @@
         e("h2", { className: "empty__title" }, "아직 보관한 작품이 없어요"),
         e("p", null, "마음에 드는 도안을 골라 첫 작품을 완성해보세요."),
         e("div", { className: "gallery-empty__suggestions", role: "group", "aria-label": "추천 도안" },
-          window.ARTWORKS.slice(0, SUGGESTION_COUNT).map((art) => e("button", { key: art.id, type: "button", className: "artcard", onClick: () => onPick(art.id) },
-            e("span", { className: "print" }, e(ArtworkImage, { art, sizes: "(min-width: 700px) 220px, 30vw" })),
+          SUGGESTIONS.map(findArtwork).map((art) => e("button", { key: art.id, type: "button", className: "artcard", onClick: () => onPick(art.id) },
+            e("span", { className: "print" }, e(ArtworkThumb, { art, sizes: "(min-width: 700px) 220px, 30vw" })),
             e("span", { className: "artcard__label" }, art.title)
           ))
         ),

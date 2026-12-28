@@ -4,13 +4,14 @@
   const DRAG_THRESHOLD = 8;
 
   // getBrush  칠하는 붓을 돌려주는 함수. start·move·end·cancel 을 부른다.
-  // paint     { color, medium }
+  // paint     붓에 넘기는 것 { color, medium, look, allows }
+  // paperWidth  그림의 원래 폭. 화면에서 몇 배로 보이는지(--unit)를 재는 데 쓴다.
   // drags     한 손가락으로 끌면 "paint" 는 이어 칠하고, "pan" 은 그림을 옮긴다. 살짝 누르면 언제나 칠한다.
-  function usePanZoom({ areaRef, boxRef, getBrush, paint, drags }) {
+  function usePanZoom({ areaRef, boxRef, getBrush, paint, drags, paperWidth }) {
     const viewRef = React.useRef(HOME);
     const optionsRef = React.useRef(null);
     const [isZoomed, setIsZoomed] = React.useState(false);
-    optionsRef.current = { getBrush, paint, drags };
+    optionsRef.current = { getBrush, paint, drags, paperWidth };
 
     const measure = () => {
       const area = areaRef.current;
@@ -29,6 +30,7 @@
       const box = boxRef.current;
       box.classList.toggle("is-gliding", Boolean(animated));
       box.style.transform = view.scale === 1 ? "" : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+      box.style.setProperty("--unit", (box.offsetWidth / optionsRef.current.paperWidth * view.scale).toFixed(4));
       setIsZoomed(view.scale > 1);
     };
 
@@ -120,19 +122,22 @@
         const { box, area: visible } = measure();
         applyView(clampView(viewRef.current, box, visible));
       };
+      // 화면을 돌리거나 도구 받침의 높이가 달라져 그림 크기가 바뀔 때마다 다시 맞춘다.
+      const sizes = new ResizeObserver(keepInside);
+      sizes.observe(area);
+      sizes.observe(boxRef.current);
       area.addEventListener("pointerdown", handleDown);
       window.addEventListener("pointermove", handleMove);
       window.addEventListener("pointerup", handleUp);
       window.addEventListener("pointercancel", handleUp);
       area.addEventListener("wheel", handleWheel, { passive: false });
-      window.addEventListener("resize", keepInside);
       return () => {
+        sizes.disconnect();
         area.removeEventListener("pointerdown", handleDown);
         window.removeEventListener("pointermove", handleMove);
         window.removeEventListener("pointerup", handleUp);
         window.removeEventListener("pointercancel", handleUp);
         area.removeEventListener("wheel", handleWheel);
-        window.removeEventListener("resize", keepInside);
       };
     }, []);
 

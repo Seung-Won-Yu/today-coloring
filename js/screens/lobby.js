@@ -8,7 +8,7 @@
 
   const GUIDE_STEPS = [
     { kind: "art", title: "그림 고르기", text: "분류와 난이도로 마음에 드는 도안을 찾아요.", points: ["그림을 누르면 바로 색칠 화면으로", "칠하던 그림은 언제든 이어서"] },
-    { kind: "palette", title: "색 고르기", text: "도안마다 어울리는 여덟 색이 먼저 꽂혀 있어요.", points: ["조합 이름을 누르면 다른 색이 모두 나와요", "색연필·마카·수채로 느낌을 바꿀 수 있어요"] },
+    { kind: "palette", title: "색 고르기", text: "번호를 따라가면 어울리는 색으로 완성돼요.", points: ["고른 번호의 칸만 칠해져서 틀릴 일이 없어요", "'자유'로 바꾸면 마음에 드는 색으로 칠해요"] },
     { kind: "fill", title: "쓱쓱 색칠", text: "문지르면 색이 차올라요. 선 밖으로는 나가지 않아요.", points: ["톡 눌러도 한 칸이 채워져요", "작은 칸은 두 손가락으로 벌려 확대해요"] }
   ];
 
@@ -87,11 +87,11 @@
       ),
       e("figure", { className: "lobby-print" },
         e("div", { className: "print" }, e(BloomPrint, { art, medium })),
-        e("figcaption", null, e("strong", null, art.title), e("span", null, `‘${window.ColorTools.findSet(art.set).name}’ 색 조합`))
+        e("figcaption", null, e("strong", null, art.title), e("span", null, art.category))
       ),
       e("div", { className: "lobby-copy" },
-        e("h1", null, "쓱쓱 문지르면 색이 차올라요"),
-        e("p", null, `도안 ${window.ARTWORKS.length}장에서 고르거나, 내\u00a0사진을 도안으로 바꿔 칠해 보세요.`),
+        e("h1", null, "쓱쓱 문지르면 그림이 완성돼요"),
+        e("p", null, `번호를 따라가도, 마음대로 칠해도 좋아요. 도안 ${window.ARTWORKS.length}장에 내\u00a0사진도 도안이 돼요.`),
         e(BigButton, { className: "lobby-start-btn", onClick: onStart }, "그림 고르기")
       ),
       showGuide && e(HowToModal, { art, onClose: closeGuide })

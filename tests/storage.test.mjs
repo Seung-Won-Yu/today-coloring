@@ -59,6 +59,19 @@ test('한 그림을 저장할 때 다른 탭에서 칠한 그림을 덮지 않�
   assert.equal(result.value['vertical-05'].percent, 7);
 });
 
+test('다시 그린 도안의 옛 기록은 옛 그림으로 그대로 열린다', () => {
+  const storage = createStorage({
+    [PROGRESS]: JSON.stringify({ 'animal-04': { fills: makeFills(3), undoDepth: 1, artworkVersion: '1' } }),
+    [GALLERY]: JSON.stringify([{ id: 'g1', artId: 'plant-12', fills: makeFills(2), date: 1, artworkVersion: '1' }])
+  });
+  const app = open(storage);
+  assert.deepEqual(plain(app.loadProgress()['animal-04'].fills), makeFills(3));
+  assert.equal(app.loadGallery().length, 1);
+  const { RETIRED_ARTWORKS, ARTWORKS, findArtwork } = loadScripts(['js/data/lineart.js', 'js/data/artworks.js']);
+  assert.ok(RETIRED_ARTWORKS.length > 0 && RETIRED_ARTWORKS.every((old) => !ARTWORKS.some((art) => art.id === old.id)));
+  assert.ok(findArtwork('animal-04').src.includes('/old/') && findArtwork('animal-04b').src !== findArtwork('animal-04').src);
+});
+
 test('모두 지운 그림은 기록에서 빠진다', () => {
   const app = open(createStorage());
   app.saveProgressEntry('vertical-02', { fills: makeFills(4), undoDepth: 4 });
@@ -95,13 +108,47 @@ test('버전이 다른 도안의 기록은 쓰지 않는다', () => {
   assert.deepEqual(plain(open(storage).loadProgress()), {});
 });
 
-test('갤러리는 도안마다 최근 작품 하나를 최근 순으로 보관한다', () => {
+test('갤러리는 같은 도안을 다시 칠한 작품도 모두 최근 순으로 보관한다', () => {
   const app = open(createStorage());
   app.addGalleryItem({ id: 'g1', artId: 'vertical-01', fills: makeFills(1), date: 1 });
   app.addGalleryItem({ id: 'g2', artId: 'vertical-02', fills: makeFills(1), date: 2 });
   const { value } = app.addGalleryItem({ id: 'g3', artId: 'vertical-01', fills: makeFills(5), date: 3 });
-  assert.deepEqual(plain(value.map((item) => item.id)), ['g3', 'g2']);
-  assert.deepEqual(plain(app.removeGalleryItem('g3').value.map((item) => item.id)), ['g2']);
+  assert.deepEqual(plain(value.map((item) => item.id)), ['g3', 'g2', 'g1']);
+  assert.deepEqual(plain(app.removeGalleryItem('g3').value.map((item) => item.id)), ['g2', 'g1']);
+});
+
+test('이어 칠한 작품은 예전 모습을 대신하고, 다른 작품은 건드리지 않는다', () => {
+  const app = open(createStorage());
+  app.addGalleryItem({ id: 'g1', artId: 'vertical-01', fills: makeFills(1), date: 1 });
+  app.addGalleryItem({ id: 'g2', artId: 'vertical-01', fills: makeFills(2, '#3E6FB0'), date: 2 });
+  assert.deepEqual(plain(app.addGalleryItem({ id: 'g3', artId: 'vertical-01', fills: makeFills(4), date: 3 }, 'g1').value.map((item) => item.id)), ['g3', 'g2']);
+});
+
+test('갤러리는 40점을 넘겨도 오래된 작품을 지우지 않는다', () => {
+  const app = open(createStorage());
+  for (let i = 1; i <= 60; i++) app.addGalleryItem({ id: 'g' + i, artId: 'vertical-0' + (i % 9 + 1), fills: makeFills(i), date: i });
+  const gallery = app.loadGallery();
+  assert.equal(gallery.length, 60);
+  assert.equal(gallery[59].id, 'g1');
+});
+
+test('자리가 모자라면 오래된 작품의 미리보기부터 줄이고 작품은 모두 남긴다', () => {
+  const app = open(createStorage({}, 30_000));
+  let result;
+  for (let i = 1; i <= 12; i++) result = app.addGalleryItem({ id: 'g' + i, artId: 'vertical-01', fills: makeFills(3), date: i, snapshotDataUrl: SNAPSHOT });
+  assert.equal(result.saved, true);
+  const gallery = plain(app.loadGallery());
+  assert.equal(gallery.length, 12);
+  const kept = gallery.map((item) => Boolean(item.snapshotDataUrl));
+  assert.ok(kept[0] && !kept[11]);
+  assert.deepEqual(kept, [...kept].sort((a, b) => b - a));
+});
+
+test('지금 열 수 없는 작품은 보이지 않아도 저장소에 남는다', () => {
+  const hidden = [{ id: 'g1', artId: 'gone-01', fills: makeFills(1), date: 1 }, { id: 'g2', artId: 'vertical-02', fills: makeFills(1), date: 2, artworkVersion: '9' }];
+  const storage = createStorage({ [GALLERY]: JSON.stringify(hidden) });
+  assert.deepEqual(plain(open(storage).addGalleryItem({ id: 'g3', artId: 'vertical-01', fills: makeFills(1), date: 3 }).value.map((item) => item.id)), ['g3']);
+  assert.deepEqual(storage.json(GALLERY).map((item) => item.id).sort(), ['g1', 'g2', 'g3']);
 });
 
 test('옛 갤러리 항목이 그대로 열린다', () => {
@@ -118,7 +165,7 @@ test('미리보기는 칠한 내용이 같을 때만 쓴다', () => {
 
 test('설정값은 허용된 값으로 맞춘다', () => {
   const app = open(createStorage({ sori_settings_v1: JSON.stringify({ fontScale: 1.24, theme: '없는 색', paintFeedback: false }) }));
-  assert.deepEqual(plain(app.loadSettings()), { fontScale: 1.24, theme: '따뜻', paintFeedback: false, sound: true, medium: 'pencil', simple: false });
+  assert.deepEqual(plain(app.loadSettings()), { fontScale: 1.24, theme: '따뜻', paintFeedback: false, sound: true, medium: 'pencil', simple: false, guided: null });
 });
 
 test('칠한 재료가 저장했다 열어도 남고, 재료가 없는 옛 기록에는 생기지 않는다', () => {
@@ -130,6 +177,8 @@ test('칠한 재료가 저장했다 열어도 남고, 재료가 없는 옛 기�
 
 test('새 설정은 저장한 값 그대로 열리고, 모르는 재료는 색연필로 맞춘다', () => {
   const load = (value) => plain(open(createStorage({ sori_settings_v1: JSON.stringify(value) })).loadSettings());
-  assert.deepEqual(load({ sound: false, medium: 'water', simple: true }), { fontScale: 1, theme: '따뜻', paintFeedback: true, sound: false, medium: 'water', simple: true });
+  assert.deepEqual(load({ sound: false, medium: 'water', simple: true }), { fontScale: 1, theme: '따뜻', paintFeedback: true, sound: false, medium: 'water', simple: true, guided: null });
+  assert.equal(load({ guided: true }).guided, true);
+  assert.equal(load({ guided: 'yes' }).guided, null);
   assert.equal(load({ medium: 'oil' }).medium, 'pencil');
 });

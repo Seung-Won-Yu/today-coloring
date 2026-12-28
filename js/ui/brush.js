@@ -23,7 +23,8 @@
     marker: { radius: 16, bristles: 0 }
   };
 
-  function createBrush({ canvas, session, onFill, onRub = () => {}, isCalm = () => false }) {
+  // onMiss  칠할 칸이 없는 자리를 살짝 눌렀을 때. 그림 안의 자리를 넘긴다.
+  function createBrush({ canvas, session, onFill, onRub = () => {}, onMiss = () => {}, isCalm = () => false }) {
     const context = canvas.getContext("2d");
     const mask = document.createElement("canvas");
     const maskContext = mask.getContext("2d");
@@ -52,8 +53,8 @@
     };
 
     const openCell = (target) => {
-      const { color, medium } = stroke.paint;
-      const fill = { x: Math.round(target.x), y: Math.round(target.y), color, v: 2 };
+      const { color, medium, look } = stroke.paint;
+      const fill = { x: Math.round(target.x), y: Math.round(target.y), color, v: look };
       if (medium !== "marker") fill.m = medium;
       const layer = session.previewFill(fill);
       if (!layer) return;
@@ -153,7 +154,7 @@
       stroke.last = point;
       const x = Math.floor(point.x);
       const y = Math.floor(point.y);
-      const under = session.emptyCellAt(x, y);
+      const under = session.emptyCellAt(x, y, stroke.paint.allows);
       const next = stroke.filled.has(under) ? 0 : under;
       const { cell } = stroke;
       if (cell) {
@@ -186,7 +187,7 @@
           const distance = Math.sqrt((index + 0.4) / tip.bristles) * 0.86;
           return { dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance, width: 0.3 + index % 3 * 0.09 };
         });
-        const target = session.findTarget(Math.floor(point.x), Math.floor(point.y), paint.color, point.reach, paint.medium);
+        const target = session.findTarget(Math.floor(point.x), Math.floor(point.y), paint.color, point.reach, paint.medium, paint.allows);
         if (target) openCell(target);
       },
       move(event) {
@@ -207,7 +208,7 @@
         if (stroke && stroke.cell) {
           if (isMeant()) completeCell(stroke.last);
           else dropCell();
-        }
+        } else if (stroke && !stroke.hasCell && !stroke.isMoving) onMiss(stroke.last);
         stroke = null;
         settle();
       },

@@ -65,15 +65,27 @@
     )));
   }
 
+  // 도구 몸통에 붙은 번호표. 다 칠한 번호는 체크로 바뀐다.
+  function NumberLabel({ number, isDone }) {
+    return e("g", null,
+      e("rect", { x: 7, y: 41, width: 26, height: 23, fill: "#FFFEFB" }),
+      e("path", { d: "M7 41H33M7 64H33", stroke: "rgba(0,0,0,.16)", strokeWidth: .8 }),
+      isDone
+        ? e("path", { d: "M14 53l4.4 4.4L26.5 48.5", fill: "none", stroke: "#24221E", strokeWidth: 2.6, strokeLinecap: "round", strokeLinejoin: "round" })
+        : e("text", { x: 20, y: 53, className: "tool__number" }, number)
+    );
+  }
+
   // 재료마다 다른 모양의 도구 한 자루. 빛은 왼쪽 위에서 온다.
-  function Tool({ medium, color }) {
+  function Tool({ medium, color, children }) {
     const shade = (d, fill, opacity) => e("path", { d, fill, opacity });
     if (medium === "water") {
       return e("svg", { viewBox: "0 0 40 104", "aria-hidden": "true" },
         e("rect", { x: 2.5, y: 26, width: 35, height: 50, rx: 5, fill: "#FDFDFB", stroke: "rgba(0,0,0,.22)", strokeWidth: 1 }),
         e("rect", { x: 6, y: 30, width: 28, height: 42, rx: 3.5, fill: color, stroke: "rgba(0,0,0,.16)", strokeWidth: .8 }),
         shade("M6 62C12 57 27 57 34 63V68.5A3.5 3.5 0 0 1 30.5 72H9.5A3.5 3.5 0 0 1 6 68.5Z", "#000", .12),
-        shade("M10 35H25C27 35 27 38.5 25 38.5H10C8 38.5 8 35 10 35Z", "#fff", .5)
+        shade("M10 35H25C27 35 27 38.5 25 38.5H10C8 38.5 8 35 10 35Z", "#fff", .5),
+        children
       );
     }
     if (medium === "marker") {
@@ -82,7 +94,8 @@
         e("path", { d: "M11 33L14 18.5H26L29 33Z", fill: "#F4F3EF", stroke: "rgba(0,0,0,.2)", strokeWidth: .8 }),
         e("path", { d: "M6 38A5 5 0 0 1 11 33H29A5 5 0 0 1 34 38V110H6Z", fill: color, stroke: "rgba(0,0,0,.2)", strokeWidth: .8 }),
         shade("M27.5 33H29A5 5 0 0 1 34 38V110H27.5Z", "#000", .14),
-        shade("M10 41H14V110H10Z", "#fff", .34)
+        shade("M10 41H14V110H10Z", "#fff", .34),
+        children
       );
     }
     return e("svg", { viewBox: "0 0 40 104", "aria-hidden": "true" },
@@ -92,6 +105,7 @@
       e("path", { d: "M7 36Q11.3 29 15.3 35Q20 28.5 24.7 35Q28.7 29 33 36V110H7Z", fill: color }),
       shade("M24.7 35Q28.7 29 33 36V110H24.7Z", "#000", .17),
       shade("M7 36Q11.3 29 15.3 35V110H7Z", "#fff", .26),
+      children,
       e("path", { d: "M20 3L31.5 35M20 3L8.5 35M7 36V110M33 36V110", fill: "none", stroke: "rgba(0,0,0,.2)", strokeWidth: .8 })
     );
   }
@@ -108,6 +122,35 @@
       "aria-pressed": item.c === selected,
       onClick: () => onSelect(item.c)
     }, e(Tool, { medium, color: item.c }))));
+  }
+
+  // 번호가 붙은 색을 꽂아 둔 통. left[번호] 는 남은 칸 수다.
+  function NumberTray({ colors, number, left, medium, onSelect }) {
+    const trayRef = React.useRef(null);
+    // 고른 번호가 통 밖에 있으면 보이는 자리로 데려온다.
+    React.useEffect(() => {
+      const tray = trayRef.current;
+      const current = tray.children[number - 1];
+      tray.scrollTo({ left: current.offsetLeft - (tray.clientWidth - current.offsetWidth) / 2, behavior: "smooth" });
+    }, [number]);
+    return e("div", { ref: trayRef, className: "tray tray--numbers", role: "group", "aria-label": "번호 고르기" }, colors.map((item, index) => {
+      const own = index + 1;
+      const isDone = left[own] === 0;
+      return e("button", {
+        key: own,
+        type: "button",
+        className: "tool" + (own === number ? " tool--on" : "") + (isDone ? " tool--done" : ""),
+        "aria-label": `${own}번 ${item.name}, ${isDone ? "다 칠함" : `${left[own]}칸 남음`}`,
+        "aria-pressed": own === number,
+        onClick: () => onSelect(own)
+      }, e(Tool, { medium, color: item.c }, e(NumberLabel, { number: own, isDone })));
+    }));
+  }
+
+  // 번호 따라 칠할지, 자유롭게 칠할지
+  function ModeSwitch({ guided, onGuided }) {
+    const option = (value, label, name) => e("button", { type: "button", className: "mode" + (guided === value ? " mode--on" : ""), "aria-pressed": guided === value, "aria-label": name, onClick: () => onGuided(value) }, label);
+    return e("div", { className: "modes", role: "group", "aria-label": "칠하는 방법" }, option(true, "번호", "번호 따라 칠하기"), option(false, "자유", "자유롭게 칠하기"));
   }
 
   // 조합과 낱색 전부
@@ -150,5 +193,5 @@
     );
   }
 
-  window.ColorTools = { MediumSwitch, Tool, ToolTray, ColorBook, ColorSheet, findSet, listSets };
+  window.ColorTools = { MediumSwitch, ModeSwitch, Tool, ToolTray, NumberTray, ColorBook, ColorSheet, findSet, listSets };
 })();

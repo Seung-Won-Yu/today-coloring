@@ -96,6 +96,39 @@
   display:none;
 }
 
+/* ── 번호 따라 칠하기 ──
+   --unit  그림 1픽셀이 화면에서 몇 px 인지. 확대하면 커진다 (pan-zoom.js)
+   --r     칸에서 가장 넓은 자리의 반지름 (그림 픽셀) */
+.guide-marks,
+.guide-numbers {
+  position:absolute;
+  inset:0;
+  z-index:3;
+  display:block;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+
+.guide-marks {
+  mix-blend-mode:multiply;
+}
+
+.guide-numbers text {
+  --size:min(var(--r) * 1.15, 15 / var(--unit, .5));
+  fill:#7B766C;
+  font-size:calc(var(--size) * 1px);
+  font-weight:600;
+  text-anchor:middle;
+  dominant-baseline:central;
+  opacity:clamp(0, (var(--r) * 1.15 * var(--unit, .5) - 5.4) * 1.4, 1);
+}
+
+.guide-numbers text.is-on {
+  fill:#1C1A17;
+  font-weight:800;
+}
+
 /* ── 남은 칸 반짝임 ── */
 .canvas-art-remaining {
   position:absolute;

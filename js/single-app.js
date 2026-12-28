@@ -45,7 +45,7 @@
   function chooseArtwork(modeConfig) {
     const artworks = window.ARTWORKS;
     const requestedId = params.get("art") || params.get("artworkId");
-    const requestedArt = artworks.find((art) => art.id === requestedId);
+    const requestedArt = window.findArtwork(requestedId);
     if (requestedArt) return requestedArt;
 
     const requestedDifficulty = params.get("difficulty");

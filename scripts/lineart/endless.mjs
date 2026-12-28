@@ -169,6 +169,7 @@ export const endless = [
     }));
   } },
   { title: "깃털 마블링", set: "dancheong", level: "normal", draw(page) {
+    page.tint([0, 3, 4, 6, 1]);
     sheet(page);
     const bath = createBath();
     for (let y = -520; y < H + 520; y += 66) bath.add(range(60, (i) => [-60 + i * 17.5, y]));
@@ -298,18 +299,24 @@ export const endless = [
     const edge = (a, b) => isFlat(a) ? [a] : range(8, (_, t) => bend(mix(a, b, t))).slice(0, -1);
     for (let j = -1; j < 20; j++) for (let i = -1; i < 15; i++) {
       const [x, y] = [i * s, j * s - 8];
+      const isOdd = (i + j) % 2 !== 0;
+      const inside = lenses.some(([cx, cy, r]) => Math.hypot(x + s / 2 - cx, y + s / 2 - cy) < r);
+      const [ground, mark] = inside ? isOdd ? [5, 1] : [3, 7] : isOdd ? [7, 2] : [0, 4];
       const corners = [[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
+      page.tint(ground);
       body(page, corners.flatMap((a, k) => edge(a, corners[(k + 1) % 4])), { width: 4.6, weight: 0 });
       const c = [x + s / 2, y + s / 2];
-      if ((i + j) % 2) body(page, circle(...c, s * 0.34, 26).map(bend), { width: 3.8, weight: 1.8 });
+      page.tint(mark);
+      if (isOdd) body(page, circle(...c, s * 0.34, 26).map(bend), { width: 3.8, weight: 1.8 });
       else body(page, range(4, (k) => polar(...c, s * 0.42, k * TAU / 4)).flatMap((a, k, list) => range(6, (_, t) => bend(mix(a, list[(k + 1) % 4], t))).slice(0, -1)), { width: 3.8, weight: 1.2 });
     }
   } },
   { title: "엇갈린 리본", set: "blossom", level: "normal", draw(page) {
+    page.tint([7, 3]);
     sheet(page);
     for (let i = -20; i < 34; i++) page.line(poly([[i * 56, 0], [i * 56 + 900, H]], false), 4);
     const FOLDS = 4; const WIDTH = 104;
-    const ribbon = (points) => {
+    const ribbon = (points, tints) => {
       const path = curve(points, false, 20);
       const side = (k) => path.map((point, i) => {
         const a = path[Math.max(0, i - 1)]; const b = path[Math.min(path.length - 1, i + 1)];
@@ -321,14 +328,15 @@ export const endless = [
       return (near) => {
         const pick = near ? path.flatMap(([x, y], i) => Math.hypot(x - near[0], y - near[1]) < 190 ? [i] : []) : path.map((_, i) => i);
         const cut = sides.map((points) => pick.map((i) => points[i]));
+        page.tint(tints);
         page.shape(toPath([...cut[0], ...[...cut[FOLDS]].reverse()]), 0.1);
         cut.forEach((points, i) => line(page, points, i % FOLDS ? 4 : 6.4));
       };
     };
     // 가로 리본과 세로 리본이 번갈아 위아래로 지나간다. 만나는 자리는 두 물결이 함께 정한다.
     const node = (i, j) => [20 + i * 214 + (j % 2 ? 40 : -40), 4 + j * 200 + (i % 2 ? 40 : -40)];
-    const rows = range(7, (j) => ribbon(range(7, (i) => node(i - 1, j))));
-    const columns = range(5, (i) => ribbon(range(9, (j) => node(i, j - 1))));
+    const rows = range(7, (j) => ribbon(range(7, (i) => node(i - 1, j)), j % 2 ? [6, 5] : [4, 3]));
+    const columns = range(5, (i) => ribbon(range(9, (j) => node(i, j - 1)), i % 2 ? [2, 0] : [1, 7]));
     rows.forEach((draw) => draw());
     columns.forEach((draw) => draw());
     rows.forEach((draw, j) => range(5, (i) => { if ((i + j) % 2) page.clip(toPath(circle(...node(i, j), 130)), () => draw(node(i, j))); }));

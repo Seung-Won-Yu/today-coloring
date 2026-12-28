@@ -87,7 +87,7 @@ function createVerticalArtwork(num) {
 }
 
 function createLineArtwork(item) {
-  var src = 'assets/images/lineart/' + item.id + '.svg?v=' + item.version;
+  var src = 'assets/images/lineart/' + (item.file || item.id) + '.svg?v=' + item.version;
   return {
     id: item.id,
     title: item.title,
@@ -107,11 +107,15 @@ window.ARTWORKS = ARTWORK_IDS.map(function(label) {
   return createVerticalArtwork(Number(label));
 }).concat((window.LINE_ARTWORKS || []).map(createLineArtwork));
 window.ARTWORK_SAVE_VERSION = ARTWORK_SAVE_VERSION;
+// 다시 그리기 전의 도안. 목록에는 내놓지 않고, 칠하던 그림을 열 때만 쓴다.
+window.RETIRED_ARTWORKS = (window.RETIRED_LINE_ARTWORKS || []).map(function(item) {
+  return Object.assign(createLineArtwork(item), { isRetired: true });
+});
 // 사용자가 올려 만든 도안 (own-art.js 가 채운다)
 window.OWN_ARTWORKS = [];
 window.findArtwork = function(id) {
   var matches = function(art) { return art.id === id; };
-  return window.ARTWORKS.find(matches) || window.OWN_ARTWORKS.find(matches) || null;
+  return window.ARTWORKS.find(matches) || window.OWN_ARTWORKS.find(matches) || window.RETIRED_ARTWORKS.find(matches) || null;
 };
 
 window.CATEGORIES = ['전체'].concat(CATEGORY_ORDER);

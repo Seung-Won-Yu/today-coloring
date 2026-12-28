@@ -121,6 +121,18 @@
 .tool--on:active svg { translate:0 0; }
 .tool:focus-visible { outline-offset:-3px; border-radius:8px; }
 
+/* 번호가 붙은 색은 열 가지가 넘기도 해서 옆으로 넘겨 본다. */
+.tray--numbers { grid-auto-columns:minmax(42px, 1fr); overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
+.tray--numbers::-webkit-scrollbar { display:none; }
+.tool__number { fill:#24221E; font-size:17px; font-weight:800; text-anchor:middle; dominant-baseline:central; letter-spacing:-.03em; }
+.tool--done svg { opacity:.42; }
+
+.deck__mode { display:flex; align-items:center; gap:4px; }
+.modes { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:3px; border-radius:12px; background:var(--wall); }
+.mode { min-height:38px; padding:0 11px; border-radius:9px; color:var(--ink-2); font-size:var(--t-small); font-weight:600; white-space:nowrap; }
+.mode--on { background:var(--sheet); color:var(--ink); font-weight:700; box-shadow:0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, .1); }
+.set-btn__colors { display:grid; grid-auto-flow:column; grid-auto-columns:7px; height:22px; overflow:hidden; border-radius:5px; box-shadow:0 0 0 1px rgba(0, 0, 0, .1); }
+
 .set-btn { display:flex; align-items:center; gap:4px; min-height:44px; padding:0 6px; font-weight:700; white-space:nowrap; }
 .deck__view { display:flex; justify-content:flex-end; }
 .view-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 9px; border-radius:10px; color:var(--ink-2); font-size:var(--t-small); font-weight:600; white-space:nowrap; }
@@ -133,6 +145,27 @@
   .tool:hover:not(.tool--on) svg { translate:0 16px; }
   .medium:hover:not(.medium--on) { background:var(--wall); }
 }
+
+/* ── 칠하는 방법 고르기 ── */
+.dialog-layer--method { align-items:end; padding:48px 0 0; }
+@media (min-width:700px) {
+  .dialog-layer--method { align-items:center; padding:24px; }
+  .dialog-layer--method .method-sheet { padding:30px 28px 24px; border-radius:20px; }
+}
+.method-sheet { width:min(100%, 520px); padding:26px 20px max(20px, env(safe-area-inset-bottom)); border-radius:20px 20px 0 0; animation:sheetUp .32s cubic-bezier(.16, 1, .3, 1); }
+.method-sheet > h2 { font-size:var(--t-head); font-weight:700; letter-spacing:-.015em; }
+.method-sheet > p { color:var(--ink-2); font-size:var(--t-small); text-align:center; }
+.method-sheet__choices { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 14px; }
+.method { display:flex; flex-direction:column; text-align:left; }
+.method__picture { position:relative; display:block; height:clamp(120px, 26vh, 190px); margin-bottom:12px; overflow:hidden; border-radius:12px; background:#fff; box-shadow:inset 0 0 0 1px var(--line); }
+.method__art { position:absolute; left:50%; top:50%; width:448px; aspect-ratio:896 / 1200; transform:translate(-50%, -50%); }
+.method__tools { position:absolute; inset:18% 12% 0; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; background:none; }
+.method__tools .tool svg { height:150px; width:100%; translate:0 0; }
+.method__tools .tool:nth-child(2) svg { translate:0 -14px; }
+.method__tools .tool:nth-child(4) svg { translate:0 10px; }
+.method strong { font-size:var(--t-lead); font-weight:700; }
+.method__text { margin-top:2px; color:var(--ink-2); font-size:var(--t-small); line-height:1.45; }
+.method:focus-visible { outline-offset:6px; border-radius:12px; }
 
 /* ── 색 조합 책 ── */
 .colorbook__sets { display:grid; }
@@ -157,7 +190,16 @@
 .deck--side .deck__top { padding:0 14px; }
 .deck--side .tray { flex:0 0 auto; height:104px; padding:0 14px; }
 .deck--side .tool svg { width:min(46px, 100%); height:120px; }
-.deck--side .deck__bottom { padding:2px 14px; }
+.deck--side .tray--numbers { grid-auto-flow:row; grid-template-columns:repeat(8, 1fr); height:auto; overflow:hidden; }
+.deck--side .tray--numbers .tool { height:92px; overflow:hidden; }
+.deck--side .deck__bottom { padding:8px 14px; }
+.guide-note { flex:1; min-height:0; display:flex; flex-direction:column; gap:18px; padding:16px 22px 22px; border-top:1px solid var(--line); }
+.guide-note p { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.guide-note strong { font-size:var(--t-lead); font-weight:700; }
+.guide-note span,
+.guide-note figcaption { color:var(--ink-2); font-size:var(--t-small); font-variant-numeric:tabular-nums; }
+.guide-note figure { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.guide-note .print { flex:0 1 auto; min-height:0; height:min(100%, 380px); aspect-ratio:896 / 1200; }
 .deck--side .colorbook { flex:1; min-height:0; padding:6px 14px 24px; overflow-y:auto; border-top:1px solid var(--line); }
 @media (min-width:900px) and (min-height:620px) {
   .color--side .canvaswrap { padding:28px; }
@@ -166,6 +208,12 @@
   .color > .appbar { min-height:52px; }
   .deck--side { padding-top:6px; }
   .deck--side .tray { height:70px; }
+  .deck--side .tray--numbers { height:auto; }
+  .deck--side .tray--numbers .tool { height:76px; }
+  .deck--side .tray--numbers .tool svg { height:92px; translate:0 13px; }
+  .deck--side .tray--numbers .tool:active svg { translate:0 8px; }
+  .deck--side .tray--numbers .tool--on svg,
+  .deck--side .tray--numbers .tool--on:active svg { translate:0 0; }
 }
 @media (max-width:359px) {
   .deck__top, .deck__bottom { gap:4px; padding-inline:8px; }
@@ -175,4 +223,8 @@
 @media (max-height:640px) and (max-aspect-ratio:1/1) {
   .medium__sample { height:20px; }
   .tray { height:72px; }
+  .tray--numbers .tool svg { height:92px; translate:0 13px; }
+  .tray--numbers .tool:active svg { translate:0 8px; }
+  .tray--numbers .tool--on svg,
+  .tray--numbers .tool--on:active svg { translate:0 0; }
 }

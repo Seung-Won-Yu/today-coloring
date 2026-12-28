@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { ITEMS, render, renderList } from "../scripts/lineart/build.mjs";
+import { render, renderList } from "../scripts/lineart/build.mjs";
+import { ITEMS } from "../scripts/lineart/items.mjs";
 import { listShellFiles, stamp } from "../scripts/stamp.mjs";
 import { loadScripts, plain } from "./helpers.mjs";
 
@@ -20,10 +21,11 @@ test("HTML 이 부르는 파일이 모두 있다", () => {
 });
 
 test("도안마다 그림·작은 그림·칸 지도·선 파일이 모두 있다", () => {
-  const ARTWORKS = plain(loadScripts(["js/data/lineart.js", "js/data/artworks.js"]).ARTWORKS);
+  const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
+  const [ARTWORKS, RETIRED_ARTWORKS] = [plain(app.ARTWORKS), plain(app.RETIRED_ARTWORKS)];
   assert.ok(ARTWORKS.length >= 112);
   assert.equal(new Set(ARTWORKS.map((art) => art.id)).size, ARTWORKS.length);
-  const paths = ARTWORKS.flatMap((art) => art.isLineArt ? [art.src] : [art.src, art.thumbSrc, art.thumbLargeSrc, art.regionMapSrc, art.lineLayerSrc]);
+  const paths = [...ARTWORKS, ...RETIRED_ARTWORKS].flatMap((art) => art.isLineArt ? [art.src] : [art.src, art.thumbSrc, art.thumbLargeSrc, art.regionMapSrc, art.lineLayerSrc]);
   assert.deepEqual(paths.filter((path) => !exists(path)), []);
 });
 
@@ -77,7 +79,7 @@ function isSameDrawing(one, other) {
 
 test("선 도안의 그림과 목록이 그리는 코드와 같다 (다르면 node scripts/lineart/build.mjs)", () => {
   assert.equal(read("js/data/lineart.js"), renderList());
-  assert.deepEqual(ITEMS.filter((item) => !isSameDrawing(read(`assets/images/lineart/${item.id}.svg`), render(item))).map((item) => item.id), []);
+  assert.deepEqual(ITEMS.filter((item) => !isSameDrawing(read(`assets/images/lineart/${item.file || item.id}.svg`), render(item))).map((item) => item.id), []);
 });
 
 test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합은 여덟 색이다", () => {
@@ -91,11 +93,30 @@ test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합�
   });
 });
 
-test("첫 화면에 거는 묶음의 도안이 모두 있고, 칠한 견본 그림도 있다", () => {
+test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다 (다르면 scripts/guides.html)", () => {
+  const guides = JSON.parse(read("assets/guides.json"));
+  const { width, height } = plain(loadScripts(["js/data/artworks.js"]).LINE_ART_SIZE);
+  assert.deepEqual(Object.keys(guides), ITEMS.map((item) => item.id));
+  Object.entries(guides).forEach(([id, colors]) => {
+    assert.ok(colors.length >= 4 && colors.length <= 16, id);
+    assert.equal(new Set(colors.map(([color]) => color)).size, colors.length, id);
+    colors.forEach(([color, name, points]) => {
+      assert.ok(/^#[0-9A-F]{6}$/i.test(color) && name && points.length > 0 && points.length % 4 === 0, id);
+      for (let at = 0; at < points.length; at += 4) assert.ok(parseInt(points.slice(at, at + 2), 36) < width && parseInt(points.slice(at + 2, at + 4), 36) < height, id);
+    });
+  });
+});
+
+test("선 도안마다 목록에 거는 표지가 있다 (없으면 scripts/guides.html)", () => {
+  assert.deepEqual(ITEMS.filter((item) => !exists(`assets/images/covers/${item.id}.webp`)).map((item) => item.id), []);
+});
+
+test("첫 화면에 거는 도안이 모두 있고, 사진 견본도 있다", () => {
   const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
   const books = plain(app.ART_BOOKS);
   assert.ok(books.length > 0);
   assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !app.findArtwork(id)), []);
-  const samples = [...books.map((book) => book.arts[0]), ...JSON.parse(read("js/screens/home.js").match(/MAKER_SAMPLES = (\[[^\]]+\])/)[1])];
-  assert.deepEqual(samples.filter((id) => !exists(`assets/images/covers/${id}.webp`)), []);
+  const readList = (name) => JSON.parse(read("js/screens/home.js").match(new RegExp(name + " = (\\[[^\\]]+\\])"))[1]);
+  assert.deepEqual(readList("LIGHT_ARTS").filter((id) => !app.findArtwork(id)), []);
+  assert.deepEqual(readList("MAKER_SAMPLES").filter((id) => !exists(`assets/images/covers/${id}.webp`)), []);
 });

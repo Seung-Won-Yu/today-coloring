@@ -11,10 +11,10 @@
   const EMPTY_PAINT = { fills: [], undoDepth: 0 };
   const THEME_ATTRIBUTES = { "차분": "cool", "고대비": "contrast" };
   const STORAGE_FULL_MESSAGE = "저장 공간이 부족해요. 오래된 작품을 삭제해 주세요";
-  // 첫 화면에서 저절로 칠해지는 도안. 가운데에서 퍼지는 만다라가 가장 잘 보인다.
-  const BLOOM_ARTWORKS = window.ARTWORKS.filter((art) => art.category === "만다라");
-  // 오늘의 도안은 저절로 칠한 견본이 잘 어울리는 무늬에서 고른다.
-  const TODAY_ARTWORKS = window.ARTWORKS.filter((art) => ["만다라", "무늬"].includes(art.category) || art.id.startsWith("patch-"));
+  // 처음 온 사람에게 저절로 칠해 보여 주는 도안. 첫 화면에 묶어 건 모음에서 고른다.
+  const BLOOM_ARTWORKS = window.ART_BOOKS.flatMap((book) => book.arts).map(findArtwork);
+  // 오늘의 도안은 번호와 색이 정해져 있는 것에서 고른다.
+  const TODAY_ARTWORKS = window.ARTWORKS.filter(window.ColorGuide.canGuide);
 
   function useToast() {
     const [message, setMessage] = React.useState(null);
@@ -60,7 +60,7 @@
     // 쓰던 사람은 소개를 건너뛰고 도안부터 본다.
     const [rootScreen] = React.useState(() => Object.keys(progress).length + gallery.length + ownArts.length > 0 ? "home" : "lobby");
     const [screen, setScreen] = React.useState(rootScreen);
-    // 열려 있는 창 하나: { kind: "settings" | "guide" | "delete" | "resetProgress" | "deleteAll" | "recolor" | "replace" | "own" | "deleteOwn" }
+    // 열려 있는 창 하나: { kind: "settings" | "guide" | "delete" | "resetProgress" | "deleteAll" | "recolor" | "own" | "deleteOwn" }
     const [dialog, setDialog] = React.useState(null);
     const [toast, flash] = useToast();
     const navRef = React.useRef(null);
@@ -174,11 +174,10 @@
       setPaint(nextPaint);
       move("color");
     };
-    // startSet  어떤 색 조합으로 시작할지. 고르지 않으면 도안에 어울리는 조합이다.
-    const [startSet, setStartSet] = React.useState(null);
-    const pickArt = (id, setId = null) => {
+    // guided  번호 따라 칠할지를 미리 정하고 들어갈 때만 준다.
+    const pickArt = (id, guided) => {
       enterAppDisplay();
-      setStartSet(setId);
+      if (typeof guided === "boolean") updateSettings({ guided });
       const saved = progress[id];
       openColoring(id, saved ? { fills: saved.fills, undoDepth: saved.undoDepth } : EMPTY_PAINT);
     };
@@ -206,7 +205,6 @@
         setPickedFile(null);
         setTab(OwnArt.CATEGORY);
         homeScrollRef.current = 0;
-        setStartSet(null);
         // 뒤로 가면 이미 끝난 만들기 화면이 아니라 목록이 나오게 한다.
         openColoring(own.id, EMPTY_PAINT, navRef.current.replace);
       } catch (error) {
@@ -232,14 +230,14 @@
 
     // ── 갤러리 ──
 
-    const keptItem = gallery.find((item) => item.artId === artId);
+    // 보관한 뒤 이어 칠한 그림이면 그 작품을 새 모습으로 바꾸고, 새로 칠한 그림이면 따로 보관한다.
+    const keptItem = gallery.find((item) => item.artId === artId && ProgressRules.isContinuation(item.fills, paint.fills));
     const isKept = Boolean(keptItem) && ProgressRules.sameFills(keptItem.fills, paint.fills);
 
     const keepInGallery = () => {
-      setDialog(null);
       const now = Date.now();
       const item = { id: "g" + now, artId, fills: paint.fills, date: now };
-      const result = AppStorage.addGalleryItem(item);
+      const result = AppStorage.addGalleryItem(item, keptItem && keptItem.id);
       setGallery(result.value);
       if (!result.saved) {
         flash(STORAGE_FULL_MESSAGE);
@@ -250,11 +248,6 @@
         setGallery(snapshot.value);
         if (snapshot.snapshotsTrimmed) flash("저장 공간 보호를 위해 오래된 미리보기를 줄였어요");
       }).catch(() => {});
-    };
-    // 갤러리는 도안마다 한 점을 보관한다. 이어 칠한 그림이 아니라 새로 칠한 그림이면 바꿔도 되는지 묻는다.
-    const requestKeep = () => {
-      if (keptItem && !ProgressRules.isContinuation(keptItem.fills, paint.fills)) setDialog({ kind: "replace" });
-      else keepInGallery();
     };
     const recolor = () => {
       const { artId: id, fills } = viewItem;
@@ -345,7 +338,6 @@
       resetProgress: { title: "색칠 기록을 초기화할까요?", message: "모든 도안의 색칠 진행 기록만 지워져요. 갤러리에 보관한 완성 작품은 그대로 남아요.", confirmLabel: "초기화", danger: true, onConfirm: resetProgress },
       deleteAll: { title: "모든 기록을 삭제할까요?", message: "진행 중인 작품과 갤러리, 내 도안이 모두 지워져요. 되돌릴 수 없어요.", confirmLabel: "전체 삭제", danger: true, onConfirm: deleteAllRecords },
       deleteOwn: { title: "이 도안을 삭제할까요?", message: "이 도안에 칠한 기록과 갤러리에 보관한 작품도 함께 지워져요. 되돌릴 수 없어요.", confirmLabel: "삭제", danger: true, onConfirm: deleteOwnArt },
-      replace: { title: "보관한 그림을 바꿀까요?", message: "같은 도안으로 보관한 작품이 있어요. 지금 그림으로 바꾸면 예전 그림은 사라져요.", confirmLabel: "바꾸기", cancelLabel: "그대로 두기", danger: true, onConfirm: keepInGallery },
       recolor: { title: "칠하던 그림이 있어요", message: "갤러리 그림으로 시작하면 이 도안에서 지금 칠하던 내용은 사라져요.", confirmLabel: "갤러리 그림으로", cancelLabel: "취소", danger: true, onConfirm: recolor }
     };
     const confirmation = dialog && confirmations[dialog.kind];
@@ -375,7 +367,6 @@
             key: artId,
             art,
             paint,
-            startSet,
             onPaintChange: handlePaintChange,
             onExit: () => go("home"),
             onFinish: finish,
@@ -385,10 +376,13 @@
             onSound: (sound) => updateSettings({ sound }),
             calm: !settings.paintFeedback,
             simple: settings.simple,
+            guided: settings.guided,
+            onGuided: (guided) => updateSettings({ guided }),
+            shaded: true,
             artApiRef
           });
         case "done":
-          return e(CompletionScreen, { art, fills: paint.fills, saved: isKept, calm: !settings.paintFeedback, videoState, onSave: () => saveImage(art, paint.fills), onSaveVideo: () => saveVideo(art, paint.fills), onKeep: requestKeep, onNew: () => go("home"), onBack: () => go("color") });
+          return e(CompletionScreen, { art, fills: paint.fills, saved: isKept, calm: !settings.paintFeedback, videoState, onSave: () => saveImage(art, paint.fills), onSaveVideo: () => saveVideo(art, paint.fills), onKeep: keepInGallery, onNew: () => go("home"), onBack: () => go("color") });
         case "gallery":
           return e(GalleryScreen, {
             items: gallery,

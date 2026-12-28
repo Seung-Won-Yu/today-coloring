@@ -3,7 +3,9 @@
   const e = React.createElement;
   const THUMB_WIDTH = 269;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
-  const COVERS_VERSION = "2";
+  const COVERS_VERSION = "3";
+  // 고른 번호의 칸을 알려 주는 빗금. gap·width 는 그림 픽셀, line·ground 는 진하기(0~255)
+  const HATCH = { gap: 16, width: 6, line: 62, ground: 20 };
 
   // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
   // 선 도안은 SVG 한 장이라 고를 것이 없다.
@@ -24,9 +26,51 @@
     return e("img", { className: "preview-image", src, alt: "", decoding: "async", draggable: "false" });
   }
 
+  // 번호 따라 칠할 때 그림 위에 얹는 한 겹: 빈칸의 번호와, 고른 번호의 칸을 알려 주는 빗금.
+  // 숫자의 화면 크기는 확대해도 일정하고, 너무 작게 보일 칸의 숫자는 확대할 때까지 감춘다 (canvas-feedback.css).
+  function GuideLayer({ page, numberOf, number, fills }) {
+    const canvasRef = React.useRef(null);
+    const markedRef = React.useRef(new Set());
+    const [image] = React.useState(() => new ImageData(page.width, page.height));
+    const spots = React.useMemo(() => page.spots || (page.spots = window.PaintEngine.findSpots(page)), [page]);
+    const left = React.useMemo(() => {
+      const painted = new Set(fills.map(({ x, y }) => page.labels[y * page.width + x]));
+      return page.cells.filter((cell) => !painted.has(cell.label));
+    }, [page, fills]);
+
+    // 달라진 칸 둘레만 다시 그린다.
+    React.useLayoutEffect(() => {
+      const { width, labels, lineAlpha } = page;
+      const context = canvasRef.current.getContext("2d");
+      const marked = new Set(left.filter((cell) => numberOf[cell.label] === number).map((cell) => cell.label));
+      page.cells.filter(({ label }) => marked.has(label) !== markedRef.current.has(label)).forEach(({ label, minX, minY, maxX, maxY }) => {
+        const isOn = marked.has(label);
+        for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+          const pos = y * width + x;
+          if (labels[pos] !== label) continue;
+          image.data[pos * 4 + 3] = !isOn || lineAlpha[pos] > 60 ? 0 : (x + y) % HATCH.gap < HATCH.width ? HATCH.line : HATCH.ground;
+        }
+        context.putImageData(image, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+      });
+      markedRef.current = marked;
+    }, [page, left, numberOf, number]);
+
+    return e(React.Fragment, null,
+      e("canvas", { ref: canvasRef, className: "guide-marks", width: page.width, height: page.height, "aria-hidden": "true" }),
+      e("svg", { className: "guide-numbers", viewBox: `0 0 ${page.width} ${page.height}`, "aria-hidden": "true" }, left.map(({ label }) => e("text", {
+        key: label,
+        x: spots[label].x,
+        y: spots[label].y,
+        className: numberOf[label] === number ? "is-on" : undefined,
+        style: { "--r": spots[label].r }
+      }, numberOf[label])))
+    );
+  }
+
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기
-  // brush 는 { onFill, onRub, isCalm }. 색칠 화면에서만 준다.
-  function CanvasArt({ art, fills, apiRef, brush, onDraw }) {
+  // brush 는 { onFill, onRub, onMiss, isCalm }. 색칠 화면에서만 준다.
+  // guide 는 { numberOf, number }. 번호 따라 칠할 때만 준다.
+  function CanvasArt({ art, fills, apiRef, brush, guide, onDraw }) {
     const canvasRef = React.useRef(null);
     const maskRef = React.useRef(null);
     const brushRef = React.useRef(null);
@@ -76,6 +120,7 @@
         session,
         onFill: (fill) => brushOptionsRef.current.onFill(fill),
         onRub: (distance) => brushOptionsRef.current.onRub(distance),
+        onMiss: (point) => brushOptionsRef.current.onMiss(point),
         isCalm: () => brushOptionsRef.current.isCalm
       });
       return () => {
@@ -91,13 +136,15 @@
         getBrush: () => brushRef.current,
         getProgress: session.getProgress,
         getRemainingCells: session.getRemainingCells,
+        labelAt: session.labelAt,
+        warmUp: session.warmUp,
         createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
-        flashRemaining(color) {
+        flashRemaining(color, allows) {
           const mask = maskRef.current;
           mask.width = session.width;
           mask.height = session.height;
           const image = new ImageData(session.width, session.height);
-          session.paintRemainingMask(image.data, color);
+          session.paintRemainingMask(image.data, color, allows);
           mask.getContext("2d").putImageData(image, 0, 0);
           mask.classList.remove("is-on");
           void mask.offsetWidth;
@@ -109,6 +156,7 @@
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
       !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false" }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
+      session && guide && e(GuideLayer, { page: session.page, fills, ...guide }),
       apiRef && e("canvas", { ref: maskRef, className: "canvas-art-remaining", "aria-hidden": "true" }),
       !session && !failed && e("div", { className: "canvas-art-status", role: "status" }, "도안을 펼치는 중"),
       failed && e("div", { className: "canvas-art-status canvas-art-status--failed", role: "alert" },
@@ -167,13 +215,14 @@
     return e("div", { ref, className: "painted-thumb" }, image ? e(PreviewImage, { src: image }) : e(ArtworkImage, { art, sizes }));
   }
 
-  // 다 칠한 견본처럼 첫 화면에 거는 그림. 그 자리에서 칠하면 화면이 멈칫해서 미리 만들어 둔다 (scripts/covers.html).
-  function CoverImage({ name }) {
-    return e("img", { className: "artwork-image", src: `assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, alt: "", loading: "lazy", decoding: "async", draggable: "false" });
+  // 칠하다 만 모습의 표지. 그 자리에서 칠하면 화면이 멈칫해서 미리 만들어 둔다 (scripts/guides.html).
+  function CoverImage({ name, priority = false }) {
+    return e("img", { className: "artwork-image", src: `assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, alt: "", loading: priority ? "eager" : "lazy", decoding: "async", draggable: "false" });
   }
 
-  // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로 보여 준다.
+  // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로, 없으면 표지로 보여 준다. 옛 그림과 내 도안은 표지가 없다.
   function ArtworkThumb({ art, entry, sizes, priority }) {
+    if (!entry && art.isLineArt && !art.isOwn && !art.isRetired) return e(CoverImage, { name: art.id, priority });
     if (!entry) return e(ArtworkImage, { art, sizes, priority });
     return e(PaintedThumb, {
       art,

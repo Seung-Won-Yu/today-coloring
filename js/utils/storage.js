@@ -4,9 +4,9 @@
 //   - 저장할 때마다 저장소를 다시 읽어 해당 그림만 바꾼다. 다른 탭에서 칠한 기록을 덮지 않는다.
 //   - 도안 목록을 못 불러왔을 때는 아무것도 지우지 않는다.
 //   - 자리가 모자라면 다시 만들 수 있는 미리보기부터 지우고, 칠한 기록은 끝까지 지킨다.
+//   - 갤러리에 보관한 작품은 사용자가 지우기 전에는 스스로 지우지 않는다.
 (function() {
   const STORAGE_VERSION = "v1";
-  const MAX_GALLERY_ITEMS = 40;
   const GALLERY_KEY = "sori_gallery_" + STORAGE_VERSION;
   const PROGRESS_KEY = "sori_progress_" + STORAGE_VERSION;
   const SETTINGS_KEY = "sori_settings_v1";
@@ -15,7 +15,7 @@
   const FONT_SCALE_OPTIONS = [1, 1.12, 1.24];
   const THEME_OPTIONS = ["따뜻", "차분", "고대비"];
   const MEDIUM_OPTIONS = ["pencil", "marker", "water"];
-  const DEFAULT_SETTINGS = { fontScale: 1, theme: "따뜻", paintFeedback: true, sound: true, medium: "pencil", simple: false };
+  const DEFAULT_SETTINGS = { fontScale: 1, theme: "따뜻", paintFeedback: true, sound: true, medium: "pencil", simple: false, guided: null };
 
   function readJson(key, fallback) {
     try {
@@ -221,16 +221,15 @@
     return idMatch ? Number(idMatch[1]) : 0;
   }
 
-  // 도안마다 가장 최근 작품 하나를, 최근 순으로 보관한다.
+  // 열 수 있는 작품인지. 앱에 없는 도안이거나 도안의 버전이 달라졌으면 화면에는 보이지 않는다.
+  function canOpen(item) {
+    const art = item && getArtworkById(item.artId);
+    return Boolean(art) && matchesArtworkVersion(item, art);
+  }
+
+  // 같은 도안을 여러 번 칠한 작품도 모두, 최근 순으로
   function toGallery(raw) {
-    const latest = new Map();
-    raw.forEach((item) => {
-      const art = item && getArtworkById(item.artId);
-      if (!art || !matchesArtworkVersion(item, art)) return;
-      const previous = latest.get(item.artId);
-      if (!previous || getGalleryTimestamp(item) > getGalleryTimestamp(previous)) latest.set(item.artId, item);
-    });
-    return Array.from(latest.values()).sort((a, b) => getGalleryTimestamp(b) - getGalleryTimestamp(a)).slice(0, MAX_GALLERY_ITEMS).map(createGalleryItem);
+    return raw.filter(canOpen).sort((a, b) => getGalleryTimestamp(b) - getGalleryTimestamp(a)).map(createGalleryItem);
   }
 
   function loadGallery() {
@@ -241,24 +240,27 @@
     if (writeText(GALLERY_KEY, JSON.stringify(value))) return { saved: true, value, snapshotsTrimmed: false };
     clearThumbs();
     if (writeText(GALLERY_KEY, JSON.stringify(value))) return { saved: true, value, snapshotsTrimmed: false };
-    for (const keepNewest of [true, false]) {
-      const compact = value.map((item, index) => keepNewest && index === 0 ? item : withoutSnapshot(item));
+    // 최근 작품의 미리보기를 반씩 줄여 남긴다. 지운 미리보기는 갤러리를 열 때 다시 그려진다.
+    for (let kept = value.length >> 1; ; kept >>= 1) {
+      const compact = value.map((item, index) => index < kept ? item : withoutSnapshot(item));
       if (writeText(GALLERY_KEY, JSON.stringify(compact))) return { saved: true, value: compact, snapshotsTrimmed: true };
+      if (kept === 0) break;
     }
     return { saved: false, value: loadGallery(), snapshotsTrimmed: false };
   }
 
-  // 모르는 도안의 작품은 화면에 보이지 않아도 저장소에는 남겨 둔다.
+  // 지금 열 수 없는 작품은 화면에 보이지 않아도 저장소에는 남겨 둔다.
   function updateGallery(change) {
     const raw = readGallery();
     const changed = change(raw);
-    const unknown = changed.filter((item) => item && !getArtworkById(item.artId));
+    const unknown = changed.filter((item) => item && !canOpen(item));
     const result = writeGallery([...toGallery(changed), ...unknown]);
     return { ...result, value: toGallery(result.value) };
   }
 
-  function addGalleryItem(item) {
-    return updateGallery((raw) => [item, ...raw]);
+  // replacedId  이어 칠해서 이 작품을 대신하게 된 예전 작품
+  function addGalleryItem(item, replacedId) {
+    return updateGallery((raw) => [item, ...raw.filter((other) => !replacedId || other && other.id !== replacedId)]);
   }
 
   function setGallerySnapshot(itemId, snapshotDataUrl) {
@@ -292,7 +294,9 @@
       paintFeedback: source.paintFeedback !== false,
       sound: source.sound !== false,
       medium: MEDIUM_OPTIONS.includes(source.medium) ? source.medium : DEFAULT_SETTINGS.medium,
-      simple: source.simple === true
+      simple: source.simple === true,
+      // 번호 따라 칠할지. 아직 고르지 않았으면 null
+      guided: typeof source.guided === "boolean" ? source.guided : DEFAULT_SETTINGS.guided
     };
   }
 

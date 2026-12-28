@@ -46,16 +46,18 @@
   }
 
   // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.
+  // 정해 둔 색이 있으면 그 색으로, 없으면 도안에 어울리는 조합으로 칠한다.
   // isStill 이면 움직임 없이 다 칠한 모습만 보여 준다.
-  function BloomPrint({ art, medium, setId = art.set, isStill = false }) {
+  function BloomPrint({ art, medium, isStill = false }) {
     const [fills, setFills] = React.useState([]);
     React.useEffect(() => {
       let timer = 0;
       let cancelled = false;
-      const colors = window.ColorTools.findSet(setId, window.ColorTools.listSets(art)).colors.map((item) => item.c);
-      window.ArtworkAssets.loadPaintPage(art).then((page) => {
+      const colors = window.ColorTools.findSet(art.set, window.ColorTools.listSets(art)).colors.map((item) => item.c);
+      const guiding = window.ColorGuide.load(art).catch(() => null);
+      Promise.all([window.ArtworkAssets.loadPaintPage(art), guiding]).then(([page, guide]) => {
         if (cancelled) return;
-        const groups = window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");
+        const groups = guide ? window.ColorGuide.paintAll(page, guide, medium) : window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");
         if (isStill || prefersCalm()) {
           setFills(groups.flat());
           return;
