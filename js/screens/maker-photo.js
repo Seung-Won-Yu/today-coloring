@@ -294,7 +294,7 @@
   function NameField({ title, onChange }) {
     return e("label", { className: "settings-field name-field" },
       e("h3", null, "이름"),
-      e("input", { type: "text", value: title, maxLength: TITLE_LIMIT, enterKeyHint: "done", onChange: (event) => onChange(event.target.value), onKeyDown: (event) => { if (event.key === "Enter") event.target.blur(); } })
+      e("input", { type: "text", autoComplete: "off", value: title, maxLength: TITLE_LIMIT, enterKeyHint: "done", onChange: (event) => onChange(event.target.value), onKeyDown: (event) => { if (event.key === "Enter") event.target.blur(); } })
     );
   }
 

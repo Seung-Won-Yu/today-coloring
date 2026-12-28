@@ -124,7 +124,7 @@
       e("form", { ref: dialogRef, tabIndex: -1, className: "dialog own-card", role: "dialog", "aria-modal": "true", "aria-label": "내 도안", onClick: (event) => event.stopPropagation(), onSubmit: submit },
         e("label", { className: "name-field" },
           e("h2", null, "도안 이름"),
-          e("input", { type: "text", value: title, maxLength: TITLE_LIMIT, enterKeyHint: "done", onChange: (event) => setTitle(event.target.value) })
+          e("input", { type: "text", autoComplete: "off", value: title, maxLength: TITLE_LIMIT, enterKeyHint: "done", onChange: (event) => setTitle(event.target.value) })
         ),
         e("div", { className: "confirm-card__actions" },
           e(BigButton, { className: "confirm-card__btn", variant: "soft", onClick: onClose }, "취소"),
