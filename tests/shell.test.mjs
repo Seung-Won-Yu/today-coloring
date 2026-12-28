@@ -33,9 +33,51 @@ test("코드에 적힌 그림 파일이 모두 있다", () => {
   assert.deepEqual(paths.filter((path) => !exists(path)), []);
 });
 
+// Math.sin 같은 계산의 소수점 끝자리는 컴퓨터마다 조금 다르다. 그 때문에 좌표가 0.1쯤 어긋나거나 곡선에서 고른 점이 달라질 수 있어서,
+// 글자가 다르면 선이 지나는 자리를 견준다. 선이 SAME_LINE 보다 멀어지거나 선의 개수, 굵기, 색이 다르면 다른 그림이다.
+const SAME_LINE = 0.5;
+const NUMBER = /-?(?:\d+\.?\d*|\.\d+)/g;
+const readNumbers = (text) => Array.from(text.matchAll(NUMBER), Number);
+
+// "M x y l dx dy dx dy … Z" 꼴의 선 하나를 점으로 읽는다. 다른 꼴이면 null
+function readLine(path) {
+  const match = path.match(/^M([^a-zA-Z]+)l([^a-zA-Z]+)(Z?)$/);
+  if (!match) return null;
+  let [x, y] = readNumbers(match[1]);
+  const points = [[x, y]];
+  const steps = readNumbers(match[2]);
+  for (let i = 0; i < steps.length; i += 2) points.push([x += steps[i], y += steps[i + 1]]);
+  return match[3] ? [...points, points[0]] : points;
+}
+
+function isOnLine([x, y], line) {
+  return line.some(([ax, ay], i) => {
+    const [bx, by] = line[Math.min(i + 1, line.length - 1)];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t) < SAME_LINE;
+  });
+}
+
+function isSamePath(one, other) {
+  if (one === other) return true;
+  const [before, after] = [one, other].map(readLine);
+  if (before && after) return before.every((point) => isOnLine(point, after)) && after.every((point) => isOnLine(point, before));
+  const [shape, otherShape] = [one, other].map((path) => path.replace(NUMBER, "#").replace(/[\s,]+/g, ""));
+  const numbers = readNumbers(other);
+  return shape === otherShape && readNumbers(one).every((value, i) => Math.abs(value - numbers[i]) < SAME_LINE);
+}
+
+function isSameDrawing(one, other) {
+  if (one === other) return true;
+  const PATH = / d="([^"]*)"/g;
+  const [before, after] = [one, other].map((svg) => Array.from(svg.matchAll(PATH), (match) => match[1].split(/(?=M)/)).flat());
+  return one.replace(PATH, "") === other.replace(PATH, "") && before.length === after.length && before.every((path, i) => isSamePath(path, after[i]));
+}
+
 test("선 도안의 그림과 목록이 그리는 코드와 같다 (다르면 node scripts/lineart/build.mjs)", () => {
   assert.equal(read("js/data/lineart.js"), renderList());
-  assert.deepEqual(ITEMS.filter((item) => read(`assets/images/lineart/${item.id}.svg`) !== render(item)).map((item) => item.id), []);
+  assert.deepEqual(ITEMS.filter((item) => !isSameDrawing(read(`assets/images/lineart/${item.id}.svg`), render(item))).map((item) => item.id), []);
 });
 
 test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합은 여덟 색이다", () => {

@@ -8,6 +8,9 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const mix = ([ax, ay], [bx, by], t) => [lerp(ax, bx, t), lerp(ay, by, t)];
 export const range = (count, make = (i) => i) => Array.from({ length: count }, (_, i) => make(i, count > 1 ? i / (count - 1) : 0));
 
+// 딱 나누어떨어지는 길이가 컴퓨터마다 다른 끝자리 때문에 한 칸 늘지 않게 올림한다.
+const countUp = (value) => Math.ceil(value - 1e-7);
+
 // 점을 잇는 매끈한 곡선을 촘촘한 점으로 바꾼다 (Catmull-Rom).
 export function curve(points, closed = false, step = 9) {
   const n = points.length;
@@ -15,7 +18,7 @@ export function curve(points, closed = false, step = 9) {
   const output = [];
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const parts = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
+    const parts = Math.max(1, countUp(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
     for (let k = 0; k < parts; k++) {
       const t = k / parts;
       output.push([0, 1].map((axis) => 0.5 * (2 * b[axis] + (c[axis] - a[axis]) * t + (2 * a[axis] - 5 * b[axis] + 4 * c[axis] - d[axis]) * t * t + (3 * b[axis] - a[axis] - 3 * c[axis] + d[axis]) * t ** 3)));
@@ -26,7 +29,7 @@ export function curve(points, closed = false, step = 9) {
 }
 
 export function bezier(a, b, c, d, step = 9) {
-  const parts = Math.max(4, Math.ceil((Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]) + Math.hypot(d[0] - c[0], d[1] - c[1])) / step));
+  const parts = Math.max(4, countUp((Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]) + Math.hypot(d[0] - c[0], d[1] - c[1])) / step));
   return range(parts + 1, (_, t) => [0, 1].map((k) => (1 - t) ** 3 * a[k] + 3 * (1 - t) ** 2 * t * b[k] + 3 * (1 - t) * t * t * c[k] + t ** 3 * d[k]));
 }
 
