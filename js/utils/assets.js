@@ -23,7 +23,22 @@
     return context.getImageData(0, 0, image.width, image.height).data;
   }
 
+  // 선 도안은 SVG 한 장이 전부다. 어느 화면에서나 같은 크기로 그려야 저장한 자리가 맞는다.
+  async function readLinePage(art) {
+    const { width, height } = window.LINE_ART_SIZE;
+    const image = await loadImage(art.src);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    return window.PaintEngine.createPaintPage(window.PaintEngine.readLineArt(context.getImageData(0, 0, width, height).data, width, height));
+  }
+
   async function readPage(art) {
+    if (art.isLineArt) return readLinePage(art);
     const [base, line, region] = await Promise.all([art.src, art.lineLayerSrc, art.regionMapSrc].map(loadImage));
     const { width, height } = base;
     if ([line, region].some((image) => image.width !== width || image.height !== height)) throw new Error("도안 파일의 크기가 서로 다릅니다: " + art.id);

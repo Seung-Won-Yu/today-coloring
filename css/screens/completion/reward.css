@@ -12,6 +12,7 @@
 .completion__copy { padding:18px 0 20px; text-align:center; }
 .completion__title { font-size:var(--t-title); font-weight:700; line-height:1.3; letter-spacing:-.02em; }
 .completion__copy > p { margin-top:4px; color:var(--ink-2); text-wrap:balance; }
+.replay-tools { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 8px; margin-top:8px; }
 .completion__copy strong { color:var(--ink); font-weight:600; }
 
 .completion__actions { display:grid; gap:10px; }
@@ -42,6 +43,7 @@
   }
   .completion__art { grid-area:1 / 1 / -1 / 2; min-height:0; justify-items:end; }
   .completion__copy { grid-area:2 / 2; padding:0 0 22px; text-align:left; }
+  .replay-tools { justify-content:flex-start; margin-left:-9px; }
   .completion__actions { grid-area:3 / 2; width:min(100%, 380px); margin-inline:0; }
 }
 @media (min-width:1000px) and (min-height:620px) and (min-aspect-ratio:1/1) {

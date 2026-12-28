@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadScripts, plain } from './helpers.mjs';
 
-const { PaintEngine } = loadScripts(['js/utils/paint.js']);
+const { PaintEngine } = loadScripts(['js/utils/texture.js', 'js/utils/paint.js']);
 const RED = '#E0584F';
 const BLUE = '#3E6FB0';
 
@@ -102,4 +102,66 @@ test('남은 칸 표시는 빈칸에만 칠해진다', () => {
 test('칸이 없는 자리의 옛 기록이나 잘못된 색은 그냥 넘어간다', () => {
   const session = PaintEngine.createPaintSession(createPage());
   assert.equal(session.applyFills([fill(0, 0, RED), fill(999, 999, RED), fill(10, 10, 'red')]), null);
+});
+
+// ── 재료와 선 도안 ──
+
+test('재료마다 결이 다르고, 모르는 재료는 고르게 칠한다', () => {
+  const shades = (m) => {
+    const session = PaintEngine.createPaintSession(createPage());
+    session.applyFills([{ ...fill(10, 10, RED), m }]);
+    assert.deepEqual(colorAt(session, 40, 30), [255, 255, 255]);
+    return new Set(Array.from({ length: 400 }, (_, i) => colorAt(session, 5 + i % 20, 5 + Math.floor(i / 20)).join())).size;
+  };
+  assert.equal(shades(undefined), 1);
+  assert.equal(shades('oil'), 1);
+  assert.ok(shades('pencil') > 5);
+  assert.ok(shades('water') > 5);
+});
+
+test('재료를 섞어 조금씩 칠한 결과와 한 번에 다시 그린 결과가 같다', () => {
+  const page = createPage();
+  const steps = [{ ...fill(10, 10, RED), m: 'pencil' }, { ...fill(40, 30, BLUE), m: 'water' }, fill(10, 10, BLUE), { ...fill(10, 10, BLUE), m: 'water' }];
+  const live = PaintEngine.createPaintSession(page);
+  steps.forEach((_, index) => live.applyFills(steps.slice(0, index + 1)));
+  const again = PaintEngine.createPaintSession(page);
+  again.applyFills(steps);
+  assert.deepEqual([...live.pixels], [...again.pixels]);
+  live.applyFills([]);
+  assert.deepEqual([...live.pixels], [...page.base]);
+});
+
+test('같은 색이라도 재료가 다르면 그 칸을 다시 칠한다', () => {
+  const session = PaintEngine.createPaintSession(createPage());
+  session.applyFills([{ ...fill(10, 10, RED), m: 'pencil' }]);
+  assert.equal(session.labelAt(10, 10), 1);
+  assert.equal(session.emptyCellAt(10, 10), 0);
+  const target = session.findTarget(10, 10, RED, 1, 'water');
+  assert.equal(session.labelAt(target.x, target.y), 1);
+});
+
+test('선 그림 한 장에서 칸을 읽고, 눈에 안 띄는 틈은 잉크로 메운다', () => {
+  const width = 80;
+  const height = 60;
+  const rgba = new Uint8ClampedArray(width * height * 4).fill(255);
+  const ink = (x, y) => rgba.fill(0, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  for (let y = 0; y < height; y++) for (let x = 38; x <= 41; x++) ink(x, y);
+  // 오른쪽 칸 안에 3x3 틈을 품은 검은 덩어리
+  for (let y = 20; y < 34; y++) for (let x = 56; x < 70; x++) if (x < 61 || x > 63 || y < 26 || y > 28) ink(x, y);
+  const page = PaintEngine.createPaintPage(PaintEngine.readLineArt(rgba, width, height));
+  assert.equal(page.cells.length, 2);
+  assert.deepEqual([...page.base.slice((27 * width + 62) * 4, (27 * width + 62) * 4 + 3)], [0, 0, 0]);
+  const session = PaintEngine.createPaintSession(page);
+  session.applyFills([fill(10, 10, RED)]);
+  assert.deepEqual(colorAt(session, 20, 40), [0xE0, 0x58, 0x4F]);
+  assert.deepEqual(colorAt(session, 75, 40), [255, 255, 255]);
+});
+
+test('견본 칠하기는 빈칸을 남기지 않는다', () => {
+  const page = createPage();
+  for (const isRadial of [true, false]) {
+    const session = PaintEngine.createPaintSession(page);
+    session.applyFills(PaintEngine.suggestFills(page, [RED, BLUE], 'pencil', isRadial).flat());
+    assert.equal(session.getProgress().left, 0);
+  }
 });

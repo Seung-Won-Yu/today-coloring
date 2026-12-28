@@ -50,7 +50,8 @@
 
     const requestedDifficulty = params.get("difficulty");
     const difficulty = modeConfig.selectionPolicy === "care" ? "easy" : VALID_DIFFICULTIES.includes(requestedDifficulty) ? requestedDifficulty : null;
-    const pool = difficulty ? artworks.filter((art) => art.difficulty === difficulty) : artworks;
+    // 난이도를 정해 주지 않으면 오래 걸리는 촘촘한 도안은 빼고 고른다.
+    const pool = artworks.filter((art) => difficulty ? art.difficulty === difficulty : art.difficulty !== "hard");
     const recentIds = readRecentIds();
     const freshPool = pool.filter((art) => !recentIds.includes(art.id));
     const candidates = freshPool.length ? freshPool : pool;
@@ -122,7 +123,7 @@
     // 한 번 칠하고 끝나는 세션이라 진행 기록이나 갤러리를 불러오지도, 남기지도 않는다.
     const [paint, setPaint] = React.useState({ fills: [], undoDepth: 0 });
     const { fills } = paint;
-    const [selected, setSelected] = React.useState(window.PALETTE[0].c);
+    const [medium, setMedium] = React.useState("pencil");
     const [saved, setSaved] = React.useState(false);
     const autoReturnSeconds = Math.ceil(modeConfig.autoReturnMs / 1000);
     const [remainingSeconds, setRemainingSeconds] = React.useState(autoReturnSeconds);
@@ -248,9 +249,10 @@
       screen === "color" && e(ColoringScreen, {
         art,
         paint,
-        selected,
-        onSelect: setSelected,
         onPaintChange: setPaint,
+        medium,
+        onMedium: setMedium,
+        simple: modeConfig.selectionPolicy === "care",
         onExit: () => setScreen("intro"),
         onFinish: finish,
         exitLabel: "안내"

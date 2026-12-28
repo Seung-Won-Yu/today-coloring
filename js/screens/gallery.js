@@ -2,7 +2,8 @@
 (function() {
   const e = React.createElement;
   const { BigButton } = window.UIComponents;
-  const { ArtworkImage, PaintedThumb, PaintedPrint } = window.ArtworkView;
+  const { ArtworkImage, PaintedThumb } = window.ArtworkView;
+  const { ReplayPrint } = window.Replay;
   const CARD_SIZES = "(min-width: 700px) 22vw, 40vw";
   const SUGGESTION_COUNT = 3;
 
@@ -33,15 +34,17 @@
     );
   }
 
-  function ViewScreen({ item, onBack, onSave, onRecolor, onDelete }) {
+  function ViewScreen({ item, videoState, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
+    const [playKey, setPlayKey] = React.useState(0);
     const art = findArtwork(item.artId);
     return e("div", { className: "screen completion completion--view" },
       e("div", { className: "completion__art" },
-        e("div", { className: "print print--framed" }, e(PaintedPrint, { art, fills: item.fills, preview: item.snapshotDataUrl }))
+        e("div", { className: "print print--framed" }, e(ReplayPrint, { art, fills: item.fills, preview: item.snapshotDataUrl, playKey }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
-        e("p", null, formatDate(item.date, { year: "numeric", month: "long", day: "numeric" }), " 완성")
+        e("p", null, formatDate(item.date, { year: "numeric", month: "long", day: "numeric" }), " 완성"),
+        e(window.ReplayTools, { onReplay: () => setPlayKey((key) => key + 1), onSaveVideo, videoState })
       ),
       e("div", { className: "completion__actions" },
         e(BigButton, { icon: "save", onClick: onSave }, "이미지 저장"),

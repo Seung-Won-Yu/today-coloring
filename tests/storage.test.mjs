@@ -6,7 +6,7 @@ const PROGRESS = 'sori_progress_v1';
 const GALLERY = 'sori_gallery_v1';
 const SNAPSHOT = 'data:image/webp;base64,' + 'A'.repeat(4000);
 const makeFills = (count, color = '#E0584F') => Array.from({ length: count }, (_, i) => ({ x: 100 + i, y: 200 + i, color, v: 2 }));
-const open = (localStorage, files = ['js/data/artworks.js']) => loadScripts([...files, 'js/utils/storage.js'], { localStorage }).AppStorage;
+const open = (localStorage, files = ['js/data/lineart.js', 'js/data/artworks.js']) => loadScripts([...files, 'js/utils/storage.js'], { localStorage }).AppStorage;
 
 // 고치기 전 버전이 실제로 저장하던 모양
 const legacyEntry = (count) => {
@@ -118,5 +118,18 @@ test('미리보기는 칠한 내용이 같을 때만 쓴다', () => {
 
 test('설정값은 허용된 값으로 맞춘다', () => {
   const app = open(createStorage({ sori_settings_v1: JSON.stringify({ fontScale: 1.24, theme: '없는 색', paintFeedback: false }) }));
-  assert.deepEqual(plain(app.loadSettings()), { fontScale: 1.24, theme: '따뜻', paintFeedback: false });
+  assert.deepEqual(plain(app.loadSettings()), { fontScale: 1.24, theme: '따뜻', paintFeedback: false, sound: true, medium: 'pencil', simple: false });
+});
+
+test('칠한 재료가 저장했다 열어도 남고, 재료가 없는 옛 기록에는 생기지 않는다', () => {
+  const storage = createStorage();
+  const fills = [...makeFills(2), { x: 5, y: 6, color: '#E0584F', v: 2, m: 'pencil' }, { x: 7, y: 8, color: '#E0584F', v: 2, m: 'water' }];
+  open(storage).saveProgressEntry('vertical-02', { fills, undoDepth: 4 });
+  assert.deepEqual(plain(open(storage).loadProgress()['vertical-02'].fills), fills);
+});
+
+test('새 설정은 저장한 값 그대로 열리고, 모르는 재료는 색연필로 맞춘다', () => {
+  const load = (value) => plain(open(createStorage({ sori_settings_v1: JSON.stringify(value) })).loadSettings());
+  assert.deepEqual(load({ sound: false, medium: 'water', simple: true }), { fontScale: 1, theme: '따뜻', paintFeedback: true, sound: false, medium: 'water', simple: true });
+  assert.equal(load({ medium: 'oil' }).medium, 'pencil');
 });

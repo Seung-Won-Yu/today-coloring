@@ -55,8 +55,12 @@
   }
 
   // 아이폰의 내려받기는 '파일' 앱으로 들어가 사진첩에서 찾을 수 없다. 공유 창을 열면 '이미지 저장'으로 바로 사진첩에 담긴다.
+  function canShareFile(file) {
+    return isAppleTouchDevice() && Boolean(window.navigator.canShare) && window.navigator.canShare({ files: [file] });
+  }
+
   async function shareFile(file) {
-    if (!isAppleTouchDevice() || !window.navigator.canShare || !window.navigator.canShare({ files: [file] })) return null;
+    if (!canShareFile(file)) return null;
     try {
       await window.navigator.share({ files: [file] });
       return "shared";
@@ -87,5 +91,61 @@
     return await shareFile(file) || downloadFile(file);
   }
 
-  window.SaveImage = { renderArtwork, toPreviewDataUrl, saveArtworkImage };
+  // ── 칠한 과정을 짧은 영상으로 ──
+
+  const VIDEO_SIZE = { width: 720, height: 964 };
+  const VIDEO_HOLD = 1200;
+  const VIDEO_TYPES = ["video/mp4", "video/webm;codecs=vp9", "video/webm"];
+
+  function findVideoType() {
+    if (window.ReactNativeWebView || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+    return VIDEO_TYPES.find((type) => window.MediaRecorder.isTypeSupported(type)) || null;
+  }
+
+  async function makeReplayVideo(art, fills) {
+    const type = findVideoType();
+    const page = await window.ArtworkAssets.loadPaintPage(art);
+    const session = window.PaintEngine.createPaintSession(page);
+    const paper = document.createElement("canvas");
+    paper.width = page.width;
+    paper.height = page.height;
+    const paperContext = paper.getContext("2d");
+    const canvas = document.createElement("canvas");
+    canvas.width = VIDEO_SIZE.width;
+    canvas.height = VIDEO_SIZE.height;
+    const context = canvas.getContext("2d");
+    const draw = (count) => {
+      session.applyFills(fills.slice(0, count));
+      paperContext.putImageData(new ImageData(session.pixels, page.width, page.height), 0, 0);
+      context.drawImage(paper, 0, 0, canvas.width, canvas.height);
+    };
+    draw(0);
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 6000000 });
+    const chunks = [];
+    recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
+    const stopped = new Promise((resolve, reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = () => reject(new Error("영상을 만들지 못했습니다"));
+    });
+    const time = window.Replay.getReplayTime(fills.length);
+    const start = performance.now() + 400;
+    let drawn = 0;
+    recorder.start();
+    const timer = window.setInterval(() => {
+      const passed = performance.now() - start;
+      const count = window.Replay.getReplayCount(fills.length, passed / time);
+      if (count !== drawn) draw(drawn = count);
+      // 바뀐 것이 없어도 한 번씩 그려 멈춘 장면이 영상에 남게 한다.
+      else context.drawImage(paper, 0, 0, canvas.width, canvas.height);
+      if (passed > time + VIDEO_HOLD) {
+        window.clearInterval(timer);
+        recorder.stop();
+      }
+    }, 33);
+    await stopped;
+    const plainType = type.split(";")[0];
+    return new File(chunks, `${art.title}_과정.${plainType === "video/mp4" ? "mp4" : "webm"}`, { type: plainType });
+  }
+
+  window.SaveImage = { renderArtwork, toPreviewDataUrl, saveArtworkImage, canSaveVideo: () => Boolean(findVideoType()), makeReplayVideo, canShareFile, shareFile, downloadFile };
 })();

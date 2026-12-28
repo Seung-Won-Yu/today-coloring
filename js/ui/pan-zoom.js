@@ -1,13 +1,16 @@
-// 한 손가락 누르기·끌기, 두 손가락 확대, 마우스 끌기·휠 확대를 한곳에서 처리한다.
+// 한 손가락은 칠하기(또는 옮기기), 두 손가락은 확대·이동, 휠은 확대. 손짓을 한곳에서 처리한다.
 (function() {
   const { HOME, clampView, zoomAround, centerOn, clampScale } = window.Viewport;
   const DRAG_THRESHOLD = 8;
 
-  function usePanZoom({ areaRef, boxRef, onTap }) {
+  // getBrush  칠하는 붓을 돌려주는 함수. start·move·end·cancel 을 부른다.
+  // paint     { color, medium }
+  // drags     한 손가락으로 끌면 "paint" 는 이어 칠하고, "pan" 은 그림을 옮긴다. 살짝 누르면 언제나 칠한다.
+  function usePanZoom({ areaRef, boxRef, getBrush, paint, drags }) {
     const viewRef = React.useRef(HOME);
-    const onTapRef = React.useRef(onTap);
+    const optionsRef = React.useRef(null);
     const [isZoomed, setIsZoomed] = React.useState(false);
-    onTapRef.current = onTap;
+    optionsRef.current = { getBrush, paint, drags };
 
     const measure = () => {
       const area = areaRef.current;
@@ -33,6 +36,7 @@
       const area = areaRef.current;
       const pointers = new Map();
       let tap = null;
+      let brush = null;
       let gesture = null;
 
       const toLocal = (point) => {
@@ -62,14 +66,23 @@
       const handleDown = (event) => {
         if (event.pointerType === "mouse" && event.button !== 0 || pointers.size >= 2) return;
         pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-        // 두 번째 손가락이 닿으면 누르기가 아니라 확대다. 모두 뗄 때까지 칠하지 않는다.
-        tap = pointers.size === 1 ? { x: event.clientX, y: event.clientY } : null;
+        // 두 번째 손가락이 닿으면 칠하기가 아니라 확대다. 모두 뗄 때까지 칠하지 않는다.
+        const isFirst = pointers.size === 1;
+        const options = optionsRef.current;
+        tap = isFirst ? { x: event.clientX, y: event.clientY } : null;
+        if (brush) brush.cancel();
+        brush = isFirst && options.drags === "paint" && boxRef.current.contains(event.target) ? options.getBrush() : null;
+        if (brush) brush.start(event, options.paint);
         startGesture();
       };
       const handleMove = (event) => {
         if (!pointers.has(event.pointerId)) return;
         const point = { x: event.clientX, y: event.clientY };
         pointers.set(event.pointerId, point);
+        if (brush) {
+          brush.move(event);
+          return;
+        }
         if (tap) {
           if (Math.hypot(point.x - tap.x, point.y - tap.y) <= DRAG_THRESHOLD) return;
           tap = null;
@@ -83,7 +96,18 @@
         const point = tap;
         tap = null;
         if (pointers.size > 0) startGesture();
-        else if (point && event.type === "pointerup") onTapRef.current(point.x, point.y);
+        else if (brush) {
+          if (event.type === "pointerup") brush.end();
+          else brush.cancel();
+        } else if (point && event.type === "pointerup") {
+          const { getBrush: open, paint: chosen } = optionsRef.current;
+          const once = open();
+          if (once) {
+            once.start({ clientX: point.x, clientY: point.y }, chosen);
+            once.end();
+          }
+        }
+        if (pointers.size === 0) brush = null;
       };
       const handleWheel = (event) => {
         event.preventDefault();

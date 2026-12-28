@@ -34,6 +34,9 @@
 .settings-segment__btn[aria-pressed="true"] { background:var(--ink); color:var(--sheet); font-weight:600; }
 
 .settings-toggle { position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; margin-top:14px; font-weight:600; cursor:pointer; }
+.settings-toggle small { display:block; color:var(--ink-2); font-size:var(--t-small); font-weight:500; line-height:1.4; }
+.settings-card .text-btn { padding:0; }
+.settings-toggle + .settings-toggle { margin-top:0; }
 .settings-toggle input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .settings-toggle__track { flex:0 0 auto; width:52px; height:30px; padding:3px; border-radius:15px; box-shadow:inset 0 0 0 2px var(--ink-2); transition:background-color .18s; }
 .settings-toggle__track::before { content:""; display:block; width:24px; height:24px; border-radius:50%; background:var(--ink-2); scale:.7; transition:translate .18s cubic-bezier(.16, 1, .3, 1), scale .18s; }

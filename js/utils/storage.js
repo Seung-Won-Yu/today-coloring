@@ -14,7 +14,8 @@
   const THUMB_PREFIX = "sori_thumb_v1_";
   const FONT_SCALE_OPTIONS = [1, 1.12, 1.24];
   const THEME_OPTIONS = ["따뜻", "차분", "고대비"];
-  const DEFAULT_SETTINGS = { fontScale: 1, theme: "따뜻", paintFeedback: true };
+  const MEDIUM_OPTIONS = ["pencil", "marker", "water"];
+  const DEFAULT_SETTINGS = { fontScale: 1, theme: "따뜻", paintFeedback: true, sound: true, medium: "pencil", simple: false };
 
   function readJson(key, fallback) {
     try {
@@ -281,7 +282,10 @@
     return {
       fontScale: FONT_SCALE_OPTIONS.find((option) => Math.abs(option - Number(source.fontScale)) < 0.001) || DEFAULT_SETTINGS.fontScale,
       theme: THEME_OPTIONS.includes(source.theme) ? source.theme : DEFAULT_SETTINGS.theme,
-      paintFeedback: source.paintFeedback !== false
+      paintFeedback: source.paintFeedback !== false,
+      sound: source.sound !== false,
+      medium: MEDIUM_OPTIONS.includes(source.medium) ? source.medium : DEFAULT_SETTINGS.medium,
+      simple: source.simple === true
     };
   }
 

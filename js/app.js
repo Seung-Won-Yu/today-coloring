@@ -3,7 +3,7 @@
   const e = React.createElement;
   const { Icon } = window.UIComponents;
   const { ConfirmDialog, SettingsDialog } = window.Dialogs;
-  const { AppStorage, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, LobbyScreen } = window;
+  const { AppStorage, ProgressRules, ColoringScreen, CompletionScreen, HomeScreen, HowToModal, LobbyScreen } = window;
   const { GalleryScreen, ViewScreen } = window.GalleryScreens;
   const { enterAppDisplay } = window.AppDisplay;
 
@@ -11,6 +11,10 @@
   const EMPTY_PAINT = { fills: [], undoDepth: 0 };
   const THEME_ATTRIBUTES = { "차분": "cool", "고대비": "contrast" };
   const STORAGE_FULL_MESSAGE = "저장 공간이 부족해요. 오래된 작품을 삭제해 주세요";
+  // 첫 화면에서 저절로 칠해지는 도안. 가운데에서 퍼지는 만다라가 가장 잘 보인다.
+  const BLOOM_ARTWORKS = window.ARTWORKS.filter((art) => art.category === "만다라");
+  // 오늘의 도안은 저절로 칠한 견본이 잘 어울리는 무늬에서 고른다.
+  const TODAY_ARTWORKS = window.ARTWORKS.filter((art) => ["만다라", "무늬"].includes(art.category) || art.id.startsWith("patch-"));
   const findArtwork = (id) => window.ARTWORKS.find((art) => art.id === id) || null;
 
   function useToast() {
@@ -43,16 +47,19 @@
   }
 
   function App() {
-    const [screen, setScreen] = React.useState("lobby");
     const [artId, setArtId] = React.useState(null);
     const [paint, setPaint] = React.useState(EMPTY_PAINT);
     const [progress, setProgress] = React.useState(AppStorage.loadProgress);
     const [gallery, setGallery] = React.useState(AppStorage.loadGallery);
     const [viewItem, setViewItem] = React.useState(null);
     const [settings, setSettings] = React.useState(AppStorage.loadSettings);
-    const [selected, setSelected] = React.useState(window.PALETTE[0].c);
-    const [category, setCategory] = React.useState(window.CATEGORIES[0]);
-    // 열려 있는 창 하나: { kind: "settings" | "delete" | "resetProgress" | "deleteAll" | "recolor" | "replace" }
+    const [tab, setTab] = React.useState("추천");
+    const [level, setLevel] = React.useState("all");
+    const [videoState, setVideoState] = React.useState("idle");
+    // 쓰던 사람은 소개를 건너뛰고 도안부터 본다.
+    const [rootScreen] = React.useState(() => Object.keys(progress).length + gallery.length > 0 ? "home" : "lobby");
+    const [screen, setScreen] = React.useState(rootScreen);
+    // 열려 있는 창 하나: { kind: "settings" | "guide" | "delete" | "resetProgress" | "deleteAll" | "recolor" | "replace" }
     const [dialog, setDialog] = React.useState(null);
     const [toast, flash] = useToast();
     const navRef = React.useRef(null);
@@ -63,10 +70,10 @@
     const appRef = React.useRef(null);
 
     const art = findArtwork(artId);
-    const resumeArt = findArtwork(ProgressRules.findResumeId(progress, gallery));
+    const resumeArts = ProgressRules.listResumeIds(progress, gallery).map(findArtwork);
     const todayArt = React.useMemo(() => {
       const usedIds = [...Object.keys(progress), ...gallery.map((item) => item.artId)];
-      return ProgressRules.pickTodayArtwork(window.ARTWORKS, new Date(), usedIds);
+      return ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date(), usedIds);
     }, [progress, gallery]);
     const go = (next) => navRef.current.go(next);
 
@@ -100,7 +107,7 @@
 
     React.useEffect(() => {
       const nav = window.ScreenHistory.createScreenHistory({
-        root: "lobby",
+        root: rootScreen,
         onChange: (next) => {
           const latest = latestRef.current;
           latest.leaveColoring();
@@ -142,14 +149,21 @@
 
     // ── 화면 이동 ──
 
+    const changeTab = (next) => {
+      setTab(next);
+      appRef.current.querySelector(".home").scrollTop = 0;
+    };
     const openColoring = (id, nextPaint) => {
       latestRef.current.artId = id;
       setArtId(id);
       setPaint(nextPaint);
       go("color");
     };
-    const pickArt = (id) => {
+    // startSet  어떤 색 조합으로 시작할지. 고르지 않으면 도안에 어울리는 조합이다.
+    const [startSet, setStartSet] = React.useState(null);
+    const pickArt = (id, setId = null) => {
       enterAppDisplay();
+      setStartSet(setId);
       const saved = progress[id];
       openColoring(id, saved ? { fills: saved.fills, undoDepth: saved.undoDepth } : EMPTY_PAINT);
     };
@@ -213,6 +227,35 @@
       }
     };
 
+    // 영상은 만드는 데 몇 초가 걸린다. 아이폰의 공유 창은 누른 직후에만 열리므로, 다 만든 뒤 한 번 더 누르게 한다.
+    const videoRef = React.useRef(null);
+    const saveVideo = async (targetArt, fills) => {
+      const { SaveImage } = window;
+      const made = videoRef.current;
+      if (made && made.fills === fills) {
+        if (await SaveImage.shareFile(made.file) === null) SaveImage.downloadFile(made.file);
+        return;
+      }
+      setVideoState("making");
+      try {
+        const file = await SaveImage.makeReplayVideo(targetArt, fills);
+        if (SaveImage.canShareFile(file)) {
+          videoRef.current = { fills, file };
+          setVideoState("ready");
+          return;
+        }
+        SaveImage.downloadFile(file);
+        flash("영상을 저장했어요");
+      } catch (_) {
+        flash("영상을 만들지 못했어요");
+      }
+      setVideoState("idle");
+    };
+    React.useEffect(() => {
+      videoRef.current = null;
+      setVideoState("idle");
+    }, [screen]);
+
     // ── 설정 ──
 
     const updateSettings = (patch) => {
@@ -250,10 +293,13 @@
         case "home":
           return e(HomeScreen, {
             todayArt,
-            resumeArt,
+            resumeArts,
             progress,
-            category,
-            onCategory: setCategory,
+            tab,
+            level,
+            simple: settings.simple,
+            onTab: changeTab,
+            onLevel: setLevel,
             onPick: pickArt,
             onSettings: () => setDialog({ kind: "settings" })
           });
@@ -262,16 +308,20 @@
             key: artId,
             art,
             paint,
-            selected,
-            onSelect: setSelected,
+            startSet,
             onPaintChange: handlePaintChange,
             onExit: () => go("home"),
             onFinish: finish,
-            paintFeedback: settings.paintFeedback,
+            medium: settings.medium,
+            onMedium: (medium) => updateSettings({ medium }),
+            sound: settings.sound,
+            onSound: (sound) => updateSettings({ sound }),
+            calm: !settings.paintFeedback,
+            simple: settings.simple,
             artApiRef
           });
         case "done":
-          return e(CompletionScreen, { art, fills: paint.fills, saved: isKept, onSave: () => saveImage(art, paint.fills), onKeep: requestKeep, onNew: () => go("home"), onBack: () => go("color") });
+          return e(CompletionScreen, { art, fills: paint.fills, saved: isKept, calm: !settings.paintFeedback, videoState, onSave: () => saveImage(art, paint.fills), onSaveVideo: () => saveVideo(art, paint.fills), onKeep: requestKeep, onNew: () => go("home"), onBack: () => go("color") });
         case "gallery":
           return e(GalleryScreen, {
             items: gallery,
@@ -284,11 +334,11 @@
             }
           });
         case "view":
-          return e(ViewScreen, { item: viewItem, onBack: () => go("gallery"), onSave: () => saveImage(findArtwork(viewItem.artId), viewItem.fills), onRecolor: requestRecolor, onDelete: () => setDialog({ kind: "delete" }) });
+          return e(ViewScreen, { item: viewItem, videoState, onBack: () => go("gallery"), onSave: () => saveImage(findArtwork(viewItem.artId), viewItem.fills), onSaveVideo: () => saveVideo(findArtwork(viewItem.artId), viewItem.fills), onRecolor: requestRecolor, onDelete: () => setDialog({ kind: "delete" }) });
         default:
           return e(LobbyScreen, {
-            art: resumeArt || todayArt,
-            entry: resumeArt ? progress[resumeArt.id] : null,
+            art: ProgressRules.pickTodayArtwork(BLOOM_ARTWORKS, new Date(), [todayArt.id]),
+            medium: settings.medium,
             onStart: () => {
               enterAppDisplay();
               go("home");
@@ -305,11 +355,13 @@
         settings,
         onChange: updateSettings,
         onClose: closeDialog,
+        onGuide: () => setDialog({ kind: "guide" }),
         progressCount: Object.keys(progress).length,
         galleryCount: gallery.length,
         onResetProgress: () => setDialog({ kind: "resetProgress" }),
         onDeleteAllRecords: () => setDialog({ kind: "deleteAll" })
       }),
+      dialog && dialog.kind === "guide" && e(HowToModal, { art: todayArt, onClose: closeDialog }),
       confirmation && e(ConfirmDialog, { key: dialog.kind, ...confirmation, onCancel: closeDialog })
     );
   }

@@ -2,13 +2,14 @@
 (function() {
   const e = React.createElement;
   const { Icon, BigButton } = window.UIComponents;
-  const { ArtworkImage, PaintedPrint } = window.ArtworkView;
+  const { ArtworkImage } = window.ArtworkView;
+  const { BloomPrint } = window.Replay;
   const { useDialogKeyboard } = window.Dialogs;
 
   const GUIDE_STEPS = [
-    { kind: "art", title: "그림 고르기", text: "오늘 칠하고 싶은 그림을 천천히 살펴보고 골라요.", points: ["그림을 누르면 바로 색칠 화면으로", "칠하던 그림은 언제든 이어서"] },
-    { kind: "palette", title: "색 고르기", text: "아래 팔레트에서 색을 누르면 고른 색이 크게 보여요.", points: ["옆으로 밀면 색이 더 나와요", "이미 칠한 칸도 다른 색으로 바꿀 수 있어요"] },
-    { kind: "fill", title: "천천히 색칠", text: "빈칸을 누르면 그 칸이 한 번에 채워져요.", points: ["두 손가락으로 벌려 작은 칸 확대", "‘남은 칸’을 누르면 빈칸을 찾아 줘요"] }
+    { kind: "art", title: "그림 고르기", text: "분류와 난이도로 마음에 드는 도안을 찾아요.", points: ["그림을 누르면 바로 색칠 화면으로", "칠하던 그림은 언제든 이어서"] },
+    { kind: "palette", title: "색 고르기", text: "도안마다 어울리는 여덟 색이 먼저 꽂혀 있어요.", points: ["조합 이름을 누르면 다른 색이 모두 나와요", "색연필·마카·수채로 느낌을 바꿀 수 있어요"] },
+    { kind: "fill", title: "쓱쓱 색칠", text: "문지르면 색이 차올라요. 선 밖으로는 나가지 않아요.", points: ["톡 눌러도 한 칸이 채워져요", "작은 칸은 두 손가락으로 벌려 확대해요"] }
   ];
 
   const GUIDE_IMAGE_SIZES = "(min-width: 700px) 280px, 46vw";
@@ -17,20 +18,15 @@
     return e("span", { className: "guide-pointer guide-pointer--" + kind, "aria-hidden": "true" });
   }
 
-  function GuideVisual({ kind, art }) {
+  function GuideVisual({ kind, art, isShown }) {
     if (kind === "palette") {
       return e("div", { className: "guide-visual guide-visual--palette", "aria-hidden": "true" },
-        e("div", { className: "guide-swatches" }, window.PALETTE.slice(0, 12).map((p, index) => e("span", { key: p.c, className: index === 6 ? "is-picked" : "", style: { background: p.c } }, index === 6 && e(GuidePointer, { kind }))))
+        e("div", { className: "tray guide-tray" }, window.ColorTools.findSet(art.set).colors.map((item, index) => e("span", { key: item.c, className: "tool" + (index === 2 ? " tool--on" : "") }, e(window.ColorTools.Tool, { medium: "pencil", color: item.c }))))
       );
     }
     if (kind === "fill") {
-      const panda = window.ARTWORKS.find((item) => item.id === "vertical-02");
       return e("div", { className: "guide-visual guide-visual--fill", "aria-hidden": "true" },
-        e("div", { className: "guide-print" },
-          e(ArtworkImage, { art: panda, sizes: GUIDE_IMAGE_SIZES }),
-          e("img", { className: "guide-print__painted", src: "assets/images/guide/panda-painted.webp?v=2", alt: "", draggable: "false" }),
-          e(GuidePointer, { kind })
-        )
+        e("div", { className: "guide-print" }, isShown && e(BloomPrint, { art, medium: "pencil" }))
       );
     }
     return e("div", { className: "guide-visual guide-visual--art", "aria-hidden": "true" },
@@ -61,7 +57,7 @@
         e("button", { type: "button", className: "guide-modal__skip icon-btn", onClick: onClose, "aria-label": "닫기" }, e(Icon, { name: "close", size: 24 })),
         e("div", { className: "guide-carousel", ref: trackRef, onScroll: handleScroll },
           GUIDE_STEPS.map((item, index) => e("section", { className: "guide-slide", key: item.kind, "aria-hidden": index !== step },
-            e(GuideVisual, { kind: item.kind, art }),
+            e(GuideVisual, { kind: item.kind, art, isShown: index === step }),
             e("div", { className: "guide-copy" },
               e("h2", null, `${index + 1}. ${item.title}`),
               e("p", null, item.text),
@@ -80,8 +76,8 @@
     );
   }
 
-  // 오늘의 도안(칠하던 그림이 있으면 그 그림)을 벽에 걸린 한 장처럼 크게 보여 준다.
-  function LobbyScreen({ art, entry, onStart }) {
+  // 도안 한 장이 눈앞에서 저절로 칠해진다. 설명보다 먼저 무엇을 하는 앱인지 보여 준다.
+  function LobbyScreen({ art, medium, onStart }) {
     const [showGuide, setShowGuide] = React.useState(false);
     const closeGuide = React.useCallback(() => setShowGuide(false), []);
     return e("div", { className: "screen lobby-screen" },
@@ -90,14 +86,12 @@
         e("button", { type: "button", className: "lobby-guide-btn text-btn", onClick: () => setShowGuide(true) }, "방법")
       ),
       e("figure", { className: "lobby-print" },
-        e("div", { className: "print" }, entry
-          ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
-          : e(ArtworkImage, { art, sizes: "(min-width: 900px) 520px, 74vw", priority: true })),
-        e("figcaption", null, e("strong", null, art.title), e("span", null, entry ? "칠하던 그림" : "오늘의 도안"))
+        e("div", { className: "print" }, e(BloomPrint, { art, medium })),
+        e("figcaption", null, e("strong", null, art.title), e("span", null, `‘${window.ColorTools.findSet(art.set).name}’ 색 조합`))
       ),
       e("div", { className: "lobby-copy" },
-        e("h1", null, "한 장 골라 색을 채워요"),
-        e("p", null, "큰 도안을 고르고 천천히 완성해보세요."),
+        e("h1", null, "쓱쓱 문지르면 색이 차올라요"),
+        e("p", null, `도안 ${window.ARTWORKS.length}장, 어울리는 색 조합 ${window.COLOR_SETS.length}가지. 골라서 바로 칠해 보세요.`),
         e(BigButton, { className: "lobby-start-btn", onClick: onStart }, "그림 고르기")
       ),
       showGuide && e(HowToModal, { art, onClose: closeGuide })
@@ -105,4 +99,5 @@
   }
 
   window.LobbyScreen = LobbyScreen;
+  window.HowToModal = HowToModal;
 })();

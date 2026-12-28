@@ -4,12 +4,13 @@
   const THUMB_WIDTH = 269;
 
   // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
+  // 선 도안은 SVG 한 장이라 고를 것이 없다.
   function ArtworkImage({ art, sizes = "200px", priority = false }) {
     return e("img", {
       className: "artwork-image",
       src: art.thumbSrc,
-      srcSet: `${art.thumbSrc} 269w, ${art.thumbLargeSrc} 538w`,
-      sizes,
+      srcSet: art.isLineArt ? undefined : `${art.thumbSrc} 269w, ${art.thumbLargeSrc} 538w`,
+      sizes: art.isLineArt ? undefined : sizes,
       alt: "",
       loading: priority ? "eager" : "lazy",
       decoding: "async",
@@ -21,10 +22,14 @@
     return e("img", { className: "preview-image", src, alt: "", decoding: "async", draggable: "false" });
   }
 
-  // apiRef 로 색칠 화면에 넘겨주는 것: 누른 자리의 칸 찾기, 진행률, 남은 칸, 작은 그림 만들기
-  function CanvasArt({ art, fills, apiRef, onDraw }) {
+  // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기
+  // brush 는 { onFill, onRub, isCalm }. 색칠 화면에서만 준다.
+  function CanvasArt({ art, fills, apiRef, brush, onDraw }) {
     const canvasRef = React.useRef(null);
     const maskRef = React.useRef(null);
+    const brushRef = React.useRef(null);
+    const brushOptionsRef = React.useRef(brush);
+    brushOptionsRef.current = brush;
     const [session, setSession] = React.useState(null);
     const [failed, setFailed] = React.useState(false);
     const [attempt, setAttempt] = React.useState(0);
@@ -54,21 +59,34 @@
         canvas.height = height;
         canvas.dataset.drawn = "true";
         context.putImageData(image, 0, 0);
+      } else if (brushRef.current) {
+        brushRef.current.sync(dirty, fills[fills.length - 1]);
       } else if (dirty) {
         context.putImageData(image, 0, 0, dirty.minX, dirty.minY, dirty.maxX - dirty.minX + 1, dirty.maxY - dirty.minY + 1);
       }
       if (onDraw) onDraw(session);
     }, [session, fills]);
 
+    React.useEffect(() => {
+      if (!session || !brushOptionsRef.current) return;
+      brushRef.current = window.Brush.createBrush({
+        canvas: canvasRef.current,
+        session,
+        onFill: (fill) => brushOptionsRef.current.onFill(fill),
+        onRub: (distance) => brushOptionsRef.current.onRub(distance),
+        isCalm: () => brushOptionsRef.current.isCalm
+      });
+      return () => {
+        brushRef.current.dispose();
+        brushRef.current = null;
+      };
+    }, [session]);
+
     React.useEffect(() => () => { if (apiRef) apiRef.current = null; }, []);
 
     if (apiRef) {
       apiRef.current = session && {
-        findFill(clientX, clientY, color) {
-          const rect = canvasRef.current.getBoundingClientRect();
-          const reach = session.width / rect.width;
-          return session.findTarget(Math.floor((clientX - rect.left) * reach), Math.floor((clientY - rect.top) * reach), color, reach);
-        },
+        getBrush: () => brushRef.current,
         getProgress: session.getProgress,
         getRemainingCells: session.getRemainingCells,
         createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
@@ -87,7 +105,7 @@
     }
 
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
-      !session && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false" }),
+      !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false" }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
       apiRef && e("canvas", { ref: maskRef, className: "canvas-art-remaining", "aria-hidden": "true" }),
       !session && !failed && e("div", { className: "canvas-art-status", role: "status" }, "도안을 펼치는 중"),

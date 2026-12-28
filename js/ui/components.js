@@ -8,11 +8,13 @@ function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
     back: e("g", { ...p, strokeWidth: Math.max(stroke, 2.4) }, e("path", { d: "M13.5 5L6.5 12l7 7" }), e("path", { d: "M7.5 12H20" })),
     chevronLeft: e("path", { ...p, d: "M15 6l-6 6 6 6" }),
     chevronRight: e("path", { ...p, d: "M9 6l6 6-6 6" }),
+    chevronUp: e("path", { ...p, d: "M6 15l6-6 6 6" }),
     grid: e("g", { ...p }, e("rect", { x: "4", y: "4", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "13", y: "4", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "4", y: "13", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "13", y: "13", width: "7", height: "7", rx: "1.5" })),
     undo: e("g", { ...p }, e("path", { d: "M9 14l-5-5 5-5" }), e("path", { d: "M4 9h10a5 5 0 010 10h-3" })),
-    reset: e("g", { ...p }, e("path", { d: "M4 4v6h6" }), e("path", { d: "M5.4 14a7 7 0 101.8-7.1L4 10" }), e("path", { d: "M12 9v4l3 2" })),
-    zoomIn: e("g", { ...p }, e("circle", { cx: "11", cy: "11", r: "7" }), e("path", { d: "M16 16l4 4M11 8v6M8 11h6" })),
-    zoomOut: e("g", { ...p }, e("circle", { cx: "11", cy: "11", r: "7" }), e("path", { d: "M16 16l4 4M8 11h6" })),
+    replay: e("g", { ...p }, e("path", { d: "M4 4v6h6" }), e("path", { d: "M5.4 14a7 7 0 101.8-7.1L4 10" })),
+    film: e("g", { ...p }, e("rect", { x: "3.5", y: "6", width: "12", height: "12", rx: "2" }), e("path", { d: "M15.5 11l5-3v8l-5-3" })),
+    sound: e("g", { ...p }, e("path", { d: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" }), e("path", { d: "M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11" })),
+    soundOff: e("g", { ...p }, e("path", { d: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" }), e("path", { d: "M16 9.5l5 5M21 9.5l-5 5" })),
     save: e("g", { ...p }, e("path", { d: "M12 4v10M12 14l-4-4M12 14l4-4" }), e("path", { d: "M5 18h14" })),
     check: e("path", { ...p, d: "M5 12l5 5L19 7" }),
     frame: e("g", { ...p }, e("rect", { x: "4", y: "3.5", width: "16", height: "17", rx: "1.5" }), e("rect", { x: "8", y: "7.5", width: "8", height: "9" })),
@@ -26,64 +28,6 @@ function BigButton({ children, variant = "solid", icon, className = "", ...rest 
   return e("button", { type: "button", className: `bigbtn bigbtn--${variant} ${className}`.trim(), ...rest }, icon && e(Icon, { name: icon, size: 22 }), e("span", null, children));
 }
 
-// 이 색 위에는 어두운 글씨가 어울리는지
-function isLight(hex) {
-  const h = hex.replace("#", "");
-  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 165;
-}
-function Palette({ selected, onSelect, layout }) {
-  const side = layout === "side";
-  const trackRef = React.useRef(null);
-  const [scrollState, setScrollState] = React.useState({ canPrev: false, canNext: false });
-  React.useEffect(() => {
-    const track = trackRef.current;
-    if (!track || side) return;
-    const update = () => {
-      const canPrev = track.scrollLeft > 2;
-      const canNext = track.scrollLeft < track.scrollWidth - track.clientWidth - 2;
-      setScrollState((prev) => prev.canPrev === canPrev && prev.canNext === canNext ? prev : { canPrev, canNext });
-    };
-    update();
-    track.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      track.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, [side]);
-  const scrollPalette = (direction) => {
-    const track = trackRef.current;
-    track.scrollBy({ left: Math.max(120, Math.round(track.clientWidth * 0.72)) * direction, behavior: "smooth" });
-  };
-  const renderNav = (name, label, direction, enabled) => e("button", {
-    type: "button",
-    className: "palette__nav palette__nav--" + name,
-    onClick: () => scrollPalette(direction),
-    disabled: !enabled,
-    "aria-label": label
-  }, e(Icon, { name: direction < 0 ? "chevronLeft" : "chevronRight", size: 20 }));
-  const className = "palette palette--" + (side ? "side" : "bottom") + (scrollState.canPrev ? " palette--can-prev" : "") + (scrollState.canNext ? " palette--can-next" : "");
-  return e("div", { className },
-    !side && renderNav("prev", "이전 색 보기", -1, scrollState.canPrev),
-    e("div", { ref: trackRef, className: "palette__track", role: "group", "aria-label": "색 고르기" }, window.PALETTE.map((p) => {
-      const on = selected === p.c;
-      const light = isLight(p.c);
-      return e("button", {
-        key: p.c,
-        type: "button",
-        className: "swatch" + (light ? " swatch--light" : "") + (on ? " swatch--on" : ""),
-        style: { background: p.c },
-        // 색은 눌렀다 뗄 때 고른다. 누르는 순간 고르면 옆으로 밀어 다른 색을 찾을 때마다 색이 바뀐다.
-        onClick: () => onSelect(p.c),
-        "aria-label": p.name,
-        "aria-pressed": on
-      }, on && e(Icon, { name: "check", size: 22, stroke: 3 }));
-    })),
-    !side && renderNav("next", "다음 색 보기", 1, scrollState.canNext)
-  );
-}
-
 function useWindowSize() {
   const read = () => ({ width: window.innerWidth, height: window.innerHeight });
   const [size, setSize] = React.useState(read);
@@ -95,5 +39,5 @@ function useWindowSize() {
   return size;
 }
 
-  window.UIComponents = { Icon, BigButton, Palette, useWindowSize };
+  window.UIComponents = { Icon, BigButton, useWindowSize };
 })();

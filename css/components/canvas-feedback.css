@@ -121,32 +121,6 @@
   }
 }
 
-/* ── 칠한 자리 표시 ── */
-.paint-feedback {
-  position:absolute;
-  z-index:4;
-  width:52px;
-  height:52px;
-  margin:-26px 0 0 -26px;
-  border-radius:50%;
-  pointer-events:none;
-  border:3px solid rgba(255,255,255,.9);
-  background:rgba(255,255,255,.22);
-  animation:paintFeedback .46s ease-out forwards;
-}
-
-@keyframes paintFeedback {
-  from {
-    transform:scale(.28);
-    opacity:1;
-  }
-
-  to {
-    transform:scale(1.55);
-    opacity:0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .canvas-art-remaining.is-on {
     animation:remainingShow 1.8s step-end 1 !important;

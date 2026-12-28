@@ -104,11 +104,19 @@
     );
   }
 
+  function SettingsToggle({ label, help, checked, onChange }) {
+    return e("label", { className: "settings-toggle" },
+      e("span", null, label, help && e("small", null, help)),
+      e("input", { type: "checkbox", checked, onChange: (event) => onChange(event.target.checked) }),
+      e("span", { className: "settings-toggle__track", "aria-hidden": "true" })
+    );
+  }
+
   function SettingsRecord({ label, help, onClick, disabled }) {
     return e("button", { type: "button", className: "settings-record", onClick, disabled }, e("strong", null, label), e("span", null, help));
   }
 
-  function SettingsDialog({ settings, onChange, onClose, progressCount, galleryCount, onResetProgress, onDeleteAllRecords }) {
+  function SettingsDialog({ settings, onChange, onClose, onGuide, progressCount, galleryCount, onResetProgress, onDeleteAllRecords }) {
     const dialogRef = React.useRef(null);
     useDialogKeyboard(dialogRef, onClose);
     return e("div", { className: "dialog-layer", role: "presentation", onClick: onClose },
@@ -129,11 +137,10 @@
           isSelected: (value) => settings.theme === value,
           onSelect: (theme) => onChange({ theme })
         }),
-        e("label", { className: "settings-toggle" },
-          e("span", null, "칠한 자리에 물결 표시"),
-          e("input", { type: "checkbox", checked: settings.paintFeedback, onChange: (event) => onChange({ paintFeedback: event.target.checked }) }),
-          e("span", { className: "settings-toggle__track", "aria-hidden": "true" })
-        ),
+        e(SettingsToggle, { label: "쉬운 색칠", help: "톡 누르면 칠해지고, 끌면 그림이 움직여요.", checked: settings.simple, onChange: (simple) => onChange({ simple }) }),
+        e(SettingsToggle, { label: "칠하는 소리", checked: settings.sound, onChange: (sound) => onChange({ sound }) }),
+        e(SettingsToggle, { label: "색이 번지는 움직임", checked: settings.paintFeedback, onChange: (paintFeedback) => onChange({ paintFeedback }) }),
+        e("button", { type: "button", className: "text-btn", onClick: onGuide }, "색칠 방법 보기"),
         e("div", { className: "settings-records" },
           e(SettingsRecord, {
             label: "색칠 기록 초기화",
