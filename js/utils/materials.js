@@ -93,6 +93,9 @@
       return 1 + (paperTone(T.getPaperTile(), x, y) - 0.5) * 0.05;
     }
 
+    // 밝은 물감일수록 그늘을 옅게 한다. 흰색과 노랑이 회색이나 흙빛으로 탁해지지 않는다.
+    const shadeOf = (r, g, b) => 1 - 0.66 * ease(150, 250, r * 0.3 + g * 0.59 + b * 0.11);
+    const soften = (level, shade) => level < 128 ? (level - 128) / 127 * shade : (level - 128) / 127;
     // 유화 물감 한 점. tone 은 밝기, warmth 는 빛깔의 기울기, relief 는 두께에 닿은 빛 (모두 -1~1)
     function oilChannel(value, index, tone, warmth, relief) {
       let paint = tone < 0 ? value * (1 + tone * 1.15) + value * value / 255 * -tone * 0.5 : value * (1 + tone * 0.34) + (SUNLIT[index] - value) * tone * 0.36;
@@ -108,9 +111,10 @@
       if (!oil) oil = window.Painterly.openOil(page);
       const label = labels[pos] || owners()[pos];
       if (!oil.done[label]) oil.paintCell(label);
-      const tone = (oil.tone[pos] - 128) / 127;
+      const shade = shadeOf(r, g, b);
+      const tone = soften(oil.tone[pos], shade);
       const warmth = (oil.warmth[pos] - 128) / 127;
-      const relief = (oil.relief[pos] - 128) / 127;
+      const relief = soften(oil.relief[pos], shade);
       const keep = paper + (1 - paper) * LINE_DEPTH[OIL];
       const idx = pos * 4;
       const grey = (r * 0.3 + g * 0.59 + b * 0.11) * (1 - OIL_VIVID);
@@ -221,8 +225,9 @@
         cg = shine(g, 1, value, isFoil);
         cb = shine(b, 2, value, isFoil);
       } else if (isOil) {
-        const relief = ((mixed & 255) - 128) / 127;
-        const tone = ((mixed >> 8 & 255) - 128) / 127;
+        const shade = shadeOf(r, g, b);
+        const relief = soften(mixed & 255, shade);
+        const tone = soften(mixed >> 8 & 255, shade);
         cr = oilChannel(r, 0, tone, tone, relief);
         cg = oilChannel(g, 1, tone, tone, relief);
         cb = oilChannel(b, 2, tone, tone, relief);
