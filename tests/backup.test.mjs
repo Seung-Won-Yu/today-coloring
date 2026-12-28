@@ -7,7 +7,7 @@ const PROGRESS = "sori_progress_v1";
 const GALLERY = "sori_gallery_v1";
 const fillsOf = (count, more = {}) => Array.from({ length: count }, (_, i) => ({ x: 100 + i, y: 200 + i, color: "#E0584F", m: "oil", v: 4, ...more }));
 const entry = (count, updatedAt) => ({ fills: fillsOf(count), undoDepth: 1, artworkVersion: "1", updatedAt, percent: 12 });
-const item = (id, artId, count) => ({ id, artId, fills: fillsOf(count), date: 1700000000000, artworkVersion: "1", finish: { look: "water" } });
+const item = (id, artId, count) => ({ id, artId, fills: fillsOf(count), date: 1700000000000, artworkVersion: "1", finish: { look: "water", light: "dusk" } });
 
 function openApp(initial = {}, arts = []) {
   const storage = createStorage(Object.fromEntries(Object.entries(initial).map(([key, value]) => [key, JSON.stringify(value)])));

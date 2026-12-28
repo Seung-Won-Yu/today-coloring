@@ -129,6 +129,47 @@
   const loadPage = (art) => window.Late.arrived.then(() => window.ArtworkAssets.loadPaintPage(art));
   const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
 
+  // 다 칠한 그림 위에 빛을 입힌 그림을 겹친다 (relight.js). 시간을 바꾸면 앞의 그림 위로 서서히 떠오른다.
+  // 처음부터 빛을 입힌 작품을 열 때는 곧바로 그 모습으로 보인다.
+  const LIGHT_FADE = 1100;
+  function useLight(boxRef, { art, light, session, fills }) {
+    const shownRef = React.useRef(null);
+    React.useLayoutEffect(() => {
+      const box = boxRef.current;
+      if (!box || !session) return undefined;
+      const isFirst = shownRef.current === null;
+      shownRef.current = light || "day";
+      const before = [...box.children];
+      let timer = 0;
+      const clear = () => before.forEach((canvas) => canvas.remove());
+      if (!light) {
+        before.forEach((canvas) => canvas.classList.remove("is-on"));
+        timer = window.setTimeout(clear, LIGHT_FADE);
+        return () => window.clearTimeout(timer);
+      }
+      let cancelled = false;
+      const draw = (sheet) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = session.width;
+        canvas.height = session.height;
+        canvas.getContext("2d").putImageData(new ImageData(window.Relight.cast(sheet, session.pixels, session.width, session.height), session.width, session.height), 0, 0);
+        box.append(canvas);
+        if (!isFirst) void canvas.offsetWidth;
+        else canvas.style.transition = "none";
+        canvas.classList.add("is-on");
+        timer = window.setTimeout(clear, LIGHT_FADE);
+      };
+      const known = window.Relight.peek(art, light);
+      if (isFirst && known) draw(known);
+      // 누른 단추가 켜진 모습부터 보여 준다.
+      else Promise.all([window.Relight.load(art, light), new Promise((resolve) => { timer = window.setTimeout(resolve, 30); })]).then(([sheet]) => { if (!cancelled) draw(sheet); }).catch(() => {});
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }, [light, session, fills]);
+  }
+
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
   // brush 는 { onFill, onRub, onMiss, onPick, isCalm }. 색칠 화면에서만 준다.
   // guide 는 { numberOf, number, left }. 번호 따라 칠할 때만 준다.
@@ -147,6 +188,8 @@
     const [trace, setTrace] = React.useState(null);
     const shownArtRef = React.useRef(null);
     const finishKey = finish ? window.Finish.keyOf(finish) : "";
+    const light = finish ? window.Relight.lightOf(art, finish) : null;
+    const lightRef = React.useRef(null);
 
     React.useEffect(() => {
       let cancelled = false;
@@ -155,7 +198,7 @@
       if (!isSameArt) setSession(null);
       setFailed(false);
       const shown = isSameArt ? new Promise((resolve) => window.setTimeout(resolve, 30)) : null;
-      Promise.all([loadPage(art), shown]).then(([page]) => {
+      Promise.all([loadPage(art), shown, light && window.Relight.load(art, light).catch(() => null)]).then(([page]) => {
         if (cancelled) return;
         shownArtRef.current = art;
         if (canvasRef.current) delete canvasRef.current.dataset.drawn;
@@ -186,6 +229,7 @@
       }
       if (onDraw) onDraw(session);
     }, [session, fills]);
+    useLight(lightRef, { art, light, session, fills });
 
     React.useEffect(() => {
       if (!session || !brushOptionsRef.current) return;
@@ -247,6 +291,7 @@
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
       !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false", onLoad: (event) => event.target.classList.add("is-loaded") }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
+      art.hasLights && !brush && e("div", { ref: lightRef, className: "canvas-art-light", "aria-hidden": "true" }),
       apiRef && session && session.page.lines && e("canvas", { ref: linesRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
       session && guide && e(GuideLayer, { page: session.page, ...guide }),
       apiRef && e("canvas", { ref: maskRef, className: "canvas-art-remaining", "aria-hidden": "true" }),
@@ -262,15 +307,7 @@
   // 칠한 그림을 화면 밖에서 그려 작은 그림으로 만든다. 여러 장이면 한 장씩 차례로 만들어 화면이 멈추지 않게 한다.
   let thumbQueue = Promise.resolve();
   function createPaintedThumb(art, fills, finish) {
-    const result = thumbQueue.then(() => loadPage(art)).then((page) => {
-      const session = createSession(page, finish);
-      session.applyFills(fills);
-      const canvas = document.createElement("canvas");
-      canvas.width = session.width;
-      canvas.height = session.height;
-      canvas.getContext("2d").putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0);
-      return window.SaveImage.toPreviewDataUrl(canvas, THUMB_WIDTH, 0.74);
-    });
+    const result = thumbQueue.then(() => window.Late.arrived).then(() => window.SaveImage.renderArtwork(art, fills, finish)).then((canvas) => window.SaveImage.toPreviewDataUrl(canvas, THUMB_WIDTH, 0.74));
     thumbQueue = result.catch(() => {}).then(() => new Promise((resolve) => setTimeout(resolve, 16)));
     return result;
   }

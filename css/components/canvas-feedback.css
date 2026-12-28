@@ -33,6 +33,27 @@
   opacity:0;
 }
 
+/* 다 칠한 그림에 드는 노을과 밤의 빛 (js/utils/relight.js) */
+.canvas-art-light,
+.canvas-art-light canvas {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+}
+.canvas-art-light {
+  z-index:2;
+  pointer-events:none;
+}
+.canvas-art-light canvas {
+  object-fit:cover;
+  opacity:0;
+  transition:opacity 1s cubic-bezier(.4, 0, .3, 1);
+}
+.canvas-art-light canvas.is-on {
+  opacity:1;
+}
+
 /* 칠한 그림을 크게 볼 때: 작은 그림을 깔아 두고 선명한 그림이 준비되면 덮는다. */
 .painted-print {
   position:relative;

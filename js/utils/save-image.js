@@ -3,15 +3,25 @@
   // finish 는 완성작의 화풍. 완성 화면이 없는 곳(single.html)에서는 주지 않는다.
   const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
 
+  function toCanvas(pixels, { width, height }) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").putImageData(new ImageData(pixels, width, height), 0, 0);
+    return canvas;
+  }
+
+  // 고른 빛의 지도. 고르지 않았으면 null
+  async function loadLight(art, finish) {
+    const light = finish && window.Relight.lightOf(art, finish);
+    return light ? window.Relight.load(art, light) : null;
+  }
+
   async function renderArtwork(art, fills, finish) {
-    const page = await window.ArtworkAssets.loadPaintPage(art);
+    const [page, sheet] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), loadLight(art, finish)]);
     const session = createSession(page, finish);
     session.applyFills(fills);
-    const canvas = document.createElement("canvas");
-    canvas.width = page.width;
-    canvas.height = page.height;
-    canvas.getContext("2d").putImageData(new ImageData(session.pixels, page.width, page.height), 0, 0);
-    return canvas;
+    return toCanvas(sheet ? window.Relight.cast(sheet, session.pixels, page.width, page.height) : session.pixels, page);
   }
 
   // 갤러리·목록에 쓰는 작은 그림. Safari는 WebP로 내보내지 못해 큰 PNG를 주므로 JPEG로 바꾼다.
@@ -103,6 +113,8 @@
 
   const VIDEO_SIZE = { width: 720, height: 964 };
   const VIDEO_HOLD = 1200;
+  // 빛을 입힌 그림은 다 칠한 뒤에 빛이 서서히 바뀐다.
+  const VIDEO_DAWN = 1600;
   const VIDEO_TYPES = ["video/mp4", "video/webm;codecs=vp9", "video/webm"];
 
   function findVideoType() {
@@ -112,11 +124,9 @@
 
   async function makeReplayVideo(art, fills, finish) {
     const type = findVideoType();
-    const page = await window.ArtworkAssets.loadPaintPage(art);
+    const [page, sheet] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), loadLight(art, finish)]);
     const session = createSession(page, finish);
-    const paper = document.createElement("canvas");
-    paper.width = page.width;
-    paper.height = page.height;
+    const paper = toCanvas(session.pixels, page);
     const paperContext = paper.getContext("2d");
     const canvas = document.createElement("canvas");
     canvas.width = VIDEO_SIZE.width;
@@ -138,6 +148,7 @@
     const time = window.Replay.getReplayTime(fills.length);
     const start = performance.now() + 400;
     let drawn = 0;
+    let lit = null;
     recorder.start();
     const timer = window.setInterval(() => {
       const passed = performance.now() - start;
@@ -145,7 +156,13 @@
       if (count !== drawn) draw(drawn = count);
       // 바뀐 것이 없어도 한 번씩 그려 멈춘 장면이 영상에 남게 한다.
       else context.drawImage(paper, 0, 0, canvas.width, canvas.height);
-      if (passed > time + VIDEO_HOLD) {
+      if (sheet && drawn === fills.length) {
+        if (!lit) lit = toCanvas(window.Relight.cast(sheet, session.pixels, page.width, page.height), page);
+        context.globalAlpha = Math.max(0, Math.min(1, (passed - time) / VIDEO_DAWN));
+        context.drawImage(lit, 0, 0, canvas.width, canvas.height);
+        context.globalAlpha = 1;
+      }
+      if (passed > time + VIDEO_HOLD + (sheet ? VIDEO_DAWN : 0)) {
         window.clearInterval(timer);
         recorder.stop();
       }

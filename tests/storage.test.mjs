@@ -215,12 +215,15 @@ test('완성작의 화풍이 작품과 함께 남고, 화풍이 없던 옛 작�
     { id: 'a', artId: 'vertical-02', fills: makeFills(1), date: 5, artworkVersion: '1' },
     { id: 'b', artId: 'vertical-02', fills: makeFills(2), date: 4, artworkVersion: '1', finish: { look: 'oil', bare: true } },
     { id: 'c', artId: 'vertical-02', fills: makeFills(3), date: 3, artworkVersion: '1', finish: { look: 'laser', bare: 'yes' } },
-    { id: 'd', artId: 'vertical-02', fills: makeFills(4), date: 2, artworkVersion: '1', finish: 'water' }
+    { id: 'd', artId: 'vertical-02', fills: makeFills(4), date: 2, artworkVersion: '1', finish: 'water' },
+    { id: 'e', artId: 'vertical-02', fills: makeFills(5), date: 1, artworkVersion: '1', finish: { look: 'oil', light: 'night' } },
+    { id: 'f', artId: 'vertical-02', fills: makeFills(6), date: 0.5, artworkVersion: '1', finish: { light: 'noon' } }
   ]));
   const finishes = () => plain(open(storage).loadGallery()).map(({ id, finish }) => [id, finish || null]);
-  assert.deepEqual(finishes(), [['a', null], ['b', { look: 'oil', bare: true }], ['c', null], ['d', null]]);
+  assert.deepEqual(finishes(), [['a', null], ['b', { look: 'oil', bare: true }], ['c', null], ['d', null], ['e', { look: 'oil', light: 'night' }], ['f', null]]);
   app.updateGalleryItem('a', { finish: { look: 'water' } });
   app.updateGalleryItem('b', { finish: null });
-  assert.deepEqual(finishes(), [['a', { look: 'water' }], ['b', null], ['c', null], ['d', null]]);
+  app.updateGalleryItem('e', { finish: { light: 'dusk' } });
+  assert.deepEqual(finishes(), [['a', { look: 'water' }], ['b', null], ['c', null], ['d', null], ['e', { light: 'dusk' }], ['f', null]]);
   assert.equal(plain(open(storage).loadGallery())[0].fills.length, 1);
 });

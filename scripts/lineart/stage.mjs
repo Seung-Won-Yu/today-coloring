@@ -70,8 +70,11 @@ function triangulate(points) {
 //   steps   밝기를 나누는 자리들. 이 경계마다 칸이 나뉜다.
 //   sky     (x, y) => { id, color, ink }    아무것도 없는 자리의 색. x, y 는 0~1
 //   fog     { color, from, to }             멀수록 섞이는 색
+//   probe   (자리) => { light, glow, mono } 또는 null. 주면 자리마다의 빛을 rays 로 함께 돌려준다 (lights.mjs).
+//           자리는 { mat, id, part, point }, 하늘이면 { sky: 이름, x, y }. light 는 그 자리에 닿는 빛을 바꾸고,
+//           glow 는 스스로 내는 빛, mono 는 칠한 색을 얼마나 빼고 볼지(0~1)다.
 export function createStage(options) {
-  const { width: W = 1792, height: H = 2400, eye, target, fov = 40, ortho, ambient = ["#FFFFFF", 0.5], sun, lamps = [], steps = [0.5, 0.85], sky, fog, up = [0, 1, 0] } = options;
+  const { width: W = 1792, height: H = 2400, eye, target, fov = 40, ortho, ambient = ["#FFFFFF", 0.5], sun, lamps = [], steps = [0.5, 0.85], sky, fog, probe, up = [0, 1, 0] } = options;
   const forward = unit(sub(target, eye));
   const right = unit(cross(forward, up));
   const above = cross(right, forward);
@@ -369,6 +372,12 @@ export function createStage(options) {
     const keys = new Float64Array(W * H);
     const picture = new Float32Array(W * H * 3);
     const inked = new Uint8Array(W * H);
+    const rays = probe && { light: new Float32Array(W * H * 3), glow: new Float32Array(W * H * 3), mono: new Float32Array(W * H) };
+    const cast = (pos, { light, glow, mono } = {}, own) => {
+      rays.light.set(light || own, pos * 3);
+      if (glow) rays.glow.set(glow, pos * 3);
+      rays.mono[pos] = mono || 0;
+    };
     const patterns = new Map();
     const skyIds = new Map();
     for (let pos = 0; pos < seen.length; pos++) {
@@ -380,6 +389,7 @@ export function createStage(options) {
         keys[pos] = -at;
         if (found.ink) inked[pos] = 1;
         picture.set(tint, pos * 3);
+        if (rays) cast(pos, probe({ sky: found.id, x: (pos % W + 0.5) / W, y: (Math.floor(pos / W) + 0.5) / H }) || {}, [1, 1, 1]);
         continue;
       }
       const facet = facets[owners[i]];
@@ -393,9 +403,11 @@ export function createStage(options) {
       const { mat } = facet;
       let base = facet.base;
       let pattern = 0;
+      let paintId = null;
       if (mat.paint) {
         const made = mat.paint(blend(spots, 2, 0), blend(spots, 2, 1), point, normal);
         if (made) {
+          paintId = made.id;
           const name = `${owners[i]}|${made.id}`;
           if (!patterns.has(name)) patterns.set(name, { at: patterns.size + 1, tint: made.color ? readColor(made.color) : facet.base });
           pattern = patterns.get(name).at;
@@ -415,6 +427,7 @@ export function createStage(options) {
           color = add(color, mul(bulb.tint, bulb.power * facing / (1 + (far / bulb.reach) ** 2)));
         }
       }
+      if (rays) cast(pos, probe({ mat, id: paintId, part: facet.part, point }) || {}, color);
       const level = color[0] * 0.3 + color[1] * 0.55 + color[2] * 0.15;
       const cuts = mat.steps || steps;
       let band = 0;
@@ -428,7 +441,7 @@ export function createStage(options) {
       keys[pos] = (owners[i] * 16384 + pattern) * 16 + band + 1;
     }
     drawWires(depth, inked);
-    return { width: W, height: H, keys, picture, inked, depth, seen, partOf: (pos) => seen[pos] < 0 ? 0 : facets[owners[seen[pos]]].part, groupOf: (pos) => seen[pos] < 0 ? 0 : facets[owners[seen[pos]]].group, facetOf: (pos) => seen[pos] < 0 ? -1 : owners[seen[pos]] };
+    return { width: W, height: H, keys, picture, inked, rays, depth, seen, partOf: (pos) => seen[pos] < 0 ? 0 : facets[owners[seen[pos]]].part, groupOf: (pos) => seen[pos] < 0 ? 0 : facets[owners[seen[pos]]].group, facetOf: (pos) => seen[pos] < 0 ? -1 : owners[seen[pos]] };
   }
 
   function drawWires(depth, inked) {

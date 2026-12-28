@@ -2,6 +2,7 @@
 // 이름은 묶음 안에서의 차례다. 새 도안은 묶음의 맨 끝에 더한다. 사이에 끼우면 이미 칠한 그림이 다른 도안으로 열린다.
 import { CITIES } from "./cities.mjs";
 import { CREATURES } from "./creatures.mjs";
+import { LIGHTS } from "./lights.mjs";
 import { QUIET } from "./quiet.mjs";
 import { ROOMS } from "./rooms.mjs";
 import { SHAPES } from "./shapes.mjs";
@@ -14,5 +15,5 @@ const NORMAL = ["rooms-01", "rooms-03", "city-07", "tale-04", "quiet-05", "quiet
 
 export const SCENES = Object.entries(GROUPS).flatMap(([group, scenes]) => scenes.map((scene, index) => {
   const id = `${group}-${String(index + 1).padStart(2, "0")}`;
-  return { id, version: "1", difficulty: EASY.includes(id) ? "easy" : NORMAL.includes(id) ? "normal" : "hard", ...scene };
+  return { id, version: "1", difficulty: EASY.includes(id) ? "easy" : NORMAL.includes(id) ? "normal" : "hard", ...scene, ...(LIGHTS[id] ? { lights: true } : {}) };
 }));

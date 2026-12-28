@@ -40,9 +40,12 @@
       frame = requestAnimationFrame(step);
       return () => cancelAnimationFrame(frame);
     }, [playKey, isReady]);
-    const shown = React.useMemo(() => count === fills.length ? fills : fills.slice(0, count), [fills, count]);
+    const isDone = count === fills.length;
+    const shown = React.useMemo(() => isDone ? fills : fills.slice(0, count), [fills, count]);
+    // 칠하는 동안은 낮이고, 다 칠하면 고른 시간의 빛으로 바뀐다.
+    const look = isDone || !finish || !finish.light ? finish : { ...finish, light: null };
     if (!playKey) return e(PaintedPrint, { art, fills, finish, preview });
-    return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, finish, willPaint: true, onDraw: () => setIsReady(true) }));
+    return e("div", { className: "painted-print" }, e(CanvasArt, { art, fills: shown, finish: look, willPaint: true, onDraw: () => setIsReady(true) }));
   }
 
   // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.

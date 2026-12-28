@@ -1,8 +1,11 @@
 // 완성작의 화풍 고르기: 칠한 그대로, 수채화, 유화. 고르면 그림 전체가 그 화풍으로 다시 그려진다.
+// 장면 도안은 시간도 고른다: 낮, 노을, 밤. 고르면 그 시간의 빛이 그림에 든다 (relight.js).
 (function() {
   const e = React.createElement;
+  const { Icon } = window.UIComponents;
   const { Toggle } = window.ToolPanel;
   const LOOKS = [{ look: null, name: "칠한 그대로" }, { look: "water", name: "수채화" }, { look: "oil", name: "유화" }];
+  const TIMES = [{ light: null, name: "낮", icon: "sun" }, { light: "dusk", name: "노을", icon: "sunset" }, { light: "night", name: "밤", icon: "moon" }];
   // 화풍의 견본. 이 그림에 많이 쓴 색 셋으로 물결 세 줄을 칠한다.
   const SAMPLE = { width: 192, height: 128, line: 4 };
 
@@ -42,12 +45,28 @@
     return e("canvas", { ref: canvasRef, className: "finish__swatch", width: SAMPLE.width, height: SAMPLE.height, "aria-hidden": "true" });
   }
 
-  // finish { look, bare } 또는 null. 수채화와 유화는 윤곽선을 지운 모습에서 시작한다. children 은 윤곽선 스위치 옆에 놓는 단추들
+  function TimePicker({ art, light, onChange }) {
+    // 누르면 바로 바뀌도록 두 시간의 빛을 미리 받아 둔다.
+    React.useEffect(() => { window.Relight.LIGHTS.forEach((name) => window.Relight.load(art, name).catch(() => {})); }, [art]);
+    return e("div", { className: "finish__times", role: "group", "aria-label": "시간" }, TIMES.map((item) => e("button", {
+      key: item.name,
+      type: "button",
+      className: "finish__time",
+      "aria-pressed": item.light === light,
+      onClick: () => { if (item.light !== light) onChange(item.light); }
+    }, e(Icon, { name: item.icon, size: 20 }), item.name)));
+  }
+
+  // finish { look, bare, light } 또는 null. 수채화와 유화는 윤곽선을 지운 모습에서 시작한다. children 은 윤곽선 스위치 옆에 놓는 단추들
   // 다 그려진 그림 위에 칠하는 도안은 윤곽선을 지울 수 없다 (finish.js).
   function FinishPicker({ art, fills, finish, onChange, children }) {
     const { look = null, bare = false } = finish || {};
+    const light = window.Relight.lightOf(art, finish);
     const canBare = Boolean(art.isLineArt);
-    const change = (next) => onChange(next.look || next.bare ? next : null);
+    const change = (changed) => {
+      const next = { look, bare, light, ...changed };
+      onChange(next.look || next.bare || next.light ? next : null);
+    };
     return e("div", { className: "finish" },
       e("div", { className: "finish__looks", role: "group", "aria-label": "화풍" }, LOOKS.map((item) => e("button", {
         key: item.name,
@@ -56,7 +75,8 @@
         "aria-pressed": item.look === look,
         onClick: () => { if (item.look !== look) change({ look: item.look, bare: canBare && Boolean(item.look) }); }
       }, e(Swatch, { look: item.look, fills, bare: canBare && (item.look === look ? bare : Boolean(item.look)) }), e("span", null, item.name)))),
-      e("div", { className: "finish__tools" }, canBare && e(Toggle, { label: "윤곽선", checked: !bare, onChange: (isShown) => change({ look, bare: !isShown }) }), children)
+      window.Relight.canLight(art) && e(TimePicker, { art, light, onChange: (next) => change({ light: next }) }),
+      e("div", { className: "finish__tools" }, canBare && e(Toggle, { label: "윤곽선", checked: !bare, onChange: (isShown) => change({ bare: !isShown }) }), children)
     );
   }
 

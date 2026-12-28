@@ -14,6 +14,7 @@
   const THUMB_PREFIX = "sori_thumb_v1_";
   const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "oil", "air", "metal", "glitter"];
   const FINISH_LOOKS = ["water", "oil"];
+  const FINISH_LIGHTS = ["dusk", "night"];
   const TOOL_OPTIONS = ["fill", "brush", "gradient", "blend", "erase"];
   // 처음 쓰는 사람의 붓 굵기 (그림 픽셀)
   const DEFAULT_SIZES = { pencil: 22, crayon: 26, marker: 22, water: 34, oil: 40, air: 60, metal: 12, glitter: 26, blend: 44, erase: 30 };
@@ -220,11 +221,12 @@
     return rest;
   }
 
-  // 완성작의 화풍 { look, bare } (finish.js). 예전 작품에는 없는 값이고, 없으면 칠한 그대로 보여 준다.
+  // 완성작의 화풍과 빛 { look, bare, light } (finish.js). 예전 작품에는 없는 값이고, 없으면 칠한 그대로 보여 준다.
   function normalizeFinish(value) {
     const look = isRecord(value) && FINISH_LOOKS.includes(value.look) ? value.look : null;
     const bare = isRecord(value) && value.bare === true;
-    return look || bare ? { ...(look ? { look } : {}), ...(bare ? { bare } : {}) } : null;
+    const light = isRecord(value) && FINISH_LIGHTS.includes(value.light) ? value.light : null;
+    return look || bare || light ? { ...(look ? { look } : {}), ...(bare ? { bare } : {}), ...(light ? { light } : {}) } : null;
   }
 
   function createGalleryItem(item) {

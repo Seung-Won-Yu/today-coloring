@@ -47,6 +47,10 @@
 .finish__look:focus-visible { outline:none; }
 .finish__look:focus-visible .finish__swatch { outline:3px solid var(--accent); outline-offset:5px; }
 .finish__tools { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+/* 시간 고르기: 낮, 노을, 밤 */
+.finish__times { display:grid; grid-template-columns:repeat(3, 1fr); padding:3px; border-radius:22px; background:rgba(255, 255, 255, .1); }
+.finish__time { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px; border-radius:19px; color:var(--ink-2); font-size:var(--t-small); font-weight:600; transition:background-color .16s, color .16s; }
+.finish__time[aria-pressed="true"] { background:var(--key-on); color:var(--key-on-ink); }
 .finish__tools .switch { gap:9px; padding:0 9px 0 14px; border-radius:22px; background:rgba(255, 255, 255, .1); }
 .view-btn { display:flex; align-items:center; gap:7px; min-height:44px; padding:0 14px 0 11px; border-radius:22px; background:rgba(255, 255, 255, .1); font-size:var(--t-small); font-weight:600; }
 .view-btn:disabled { opacity:.5; }
@@ -68,6 +72,7 @@
 }
 @media (hover:hover) and (pointer:fine) {
   .finish__look:hover .finish__swatch { opacity:1; }
+  .finish__time:not([aria-pressed="true"]):hover { color:var(--ink); }
   .view-btn:hover:not(:disabled),
   .completion__actions .bigbtn--soft:hover:not(:disabled) { background:rgba(255, 255, 255, .2); }
 }
@@ -85,6 +90,10 @@
   .finish__swatch { height:64px; }
   .finish__tools { justify-content:flex-start; }
   .completion__actions { grid-area:3 / 2; width:100%; margin-inline:0; }
+}
+/* 가로로 든 휴대폰: 오른쪽 글과 단추가 화면보다 길어도 그림은 제자리에 온전히 보인다. */
+@media (min-width:700px) and (min-aspect-ratio:1/1) and (max-height:640px) {
+  .completion__art { position:sticky; top:0; align-self:start; height:calc(92 * var(--vh) - 8px); }
 }
 @media (max-height:640px) and (max-aspect-ratio:1/1) {
   .completion { padding-block:12px; }
