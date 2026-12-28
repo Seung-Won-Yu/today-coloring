@@ -18,9 +18,9 @@
     return colors.map((color, index) => `radial-gradient(60vmax 60vmax at ${GLOW_SPOTS[index]}, ${color}, transparent 70%)`).join(", ") || "none";
   }
 
-  function Stage({ fills, className = "", children, ...rest }) {
+  function Stage({ fills, children, ...rest }) {
     const glow = React.useMemo(() => mixGlow(fills), [fills]);
-    return e("main", { className: ("screen completion " + className).trim(), ...rest }, e("span", { className: "completion__glow", "aria-hidden": "true", style: { backgroundImage: glow } }), children);
+    return e("main", { className: "screen completion", ...rest }, e("span", { className: "completion__glow", "aria-hidden": "true", style: { backgroundImage: glow } }), children);
   }
 
   function ReplayTools({ onReplay, onSaveVideo, videoState }) {

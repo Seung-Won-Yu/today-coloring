@@ -40,7 +40,7 @@
 
   const { width: W, height: H } = LINE_ART_SIZE;
   const COVER_WIDTH = 480;
-  const COVER_QUALITY = 0.72;
+  const COVER_QUALITY = 0.5;
 
   function createCanvas(width, height, draw) {
     const canvas = Object.assign(document.createElement("canvas"), { width, height });
@@ -66,12 +66,6 @@
     const picks = chooseColors(page, { ...await drawTinted(item), set, isRadial: item.category === "만다라" });
     const points = page.cells.map((cell) => PaintPage.findInside(page, cell));
     return { page, picks, points, guide: packGuide(picks, points) };
-  }
-
-  function paintAll({ page, picks, points }, medium = "pencil") {
-    const session = PaintEngine.createPaintSession(page);
-    session.applyFills(points.flatMap((point, index) => point ? [{ ...point, color: picks[index].color, v: PaintEngine.LATEST, ...(medium === "marker" ? {} : { m: medium }) }] : []));
-    return createCanvas(W, H, (context) => context.putImageData(new ImageData(session.pixels, W, H), 0, 0));
   }
 
   function shrink(full) {
@@ -231,5 +225,5 @@
     state.textContent = "모두 저장했어요. canvas-art.js 의 COVERS_VERSION 과 color-guide.js 의 GUIDES_VERSION 을 올려 주세요.";
   });
 
-  window.GuideTool = { ITEMS, SCENES, makeGuide, makeGlass, makeScene, makeCover, shrink, paintAll, createCanvas, makeFiles, makeGlassFiles, makeSceneFiles, makeCovers };
+  window.GuideTool = { ITEMS, SCENES, makeGuide, makeGlass, makeScene, makeCover, shrink, createCanvas, makeFiles, makeGlassFiles, makeSceneFiles, makeCovers };
 </script>

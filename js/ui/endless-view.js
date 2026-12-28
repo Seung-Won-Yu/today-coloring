@@ -68,6 +68,14 @@
     });
   }
 
+  // 색을 정하려면 그림을 두 번 읽어야 해서 느린 기기에서는 멈칫한다. 벽을 내리는 동안에는 선만 걸고, 멈추면 색을 입힌다.
+  const STILL = 200;
+  let movedAt = -STILL;
+  document.addEventListener("scroll", () => { movedAt = performance.now(); }, { capture: true, passive: true });
+  async function waitStill(signal) {
+    while (!signal.aborted && performance.now() - movedAt < STILL) await new Promise((resolve) => window.setTimeout(resolve, STILL));
+  }
+
   // 도안 한 장. 선이 먼저 걸리고, 칠할 색이 정해지면 그 밑에 번진다. pattern 은 { kind, seed, level }
   function PatternImage({ pattern, onFail }) {
     const { kind, seed, level } = pattern;
@@ -87,6 +95,8 @@
         // 색이 없어도 도안은 걸려 있으므로, 여기서 실패하면 선만 둔다.
         try {
           const { rasterize } = await load();
+          await waitStill(signal);
+          if (signal.aborted) return;
           const [plain, tinted] = await Promise.all([rasterize(svg), rasterize(tintedSvg)]);
           if (signal.aborted) return;
           const { data, width, height } = await ask({ pattern, plain, tinted }, signal);

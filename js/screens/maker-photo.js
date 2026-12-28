@@ -272,9 +272,9 @@
         e("button", { type: "button", className: "print maker__paper maker__paper--sample", onClick: onPick, "aria-label": "사진 고르기" },
           e(CoverImage, { name: "photo" }), e("span", { className: "tile__half" }, e(CoverImage, { name: "photo-outline" })))
       ),
-      e("div", { className: "maker__panel maker__panel--start" },
+      e("div", { className: "maker__panel" },
         e("p", { className: "maker__lead" }, "사진을 올리면 윤곽을 따라 선을 그어 도안으로 바꿔요. 스테인드글라스처럼 조각내거나, 손으로 그린 선을 그대로 살릴 수도 있어요."),
-        e(BigButton, { className: "maker__save", icon: "photo", onClick: onPick }, "사진 고르기"),
+        e(BigButton, { icon: "photo", onClick: onPick }, "사진 고르기"),
         e("p", { className: "maker__note" }, e("span", { className: "maker__drop" }, "이 화면에 끌어 놓거나 붙여 넣어도 돼요. "), "올린 그림은 이 기기 밖으로 나가지 않아요.")
       )
     );
@@ -446,7 +446,7 @@
         e(NameField, { title, onChange: setTitle }),
         e("div", { className: "maker__actions" },
           e(BigButton, { variant: "soft", icon: "photo", onClick: onPick }, "다른 사진"),
-          e(BigButton, { className: "maker__save", onClick: save, disabled: !isReady || isSaving || result.cells === 0 }, isSaving ? "펴는 중" : "칠하기")
+          e(BigButton, { onClick: save, disabled: !isReady || isSaving || result.cells === 0 }, isSaving ? "펴는 중" : "칠하기")
         )
       )
     );

@@ -7,9 +7,6 @@ function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
   const p = { fill: "none", stroke: color, strokeWidth: stroke, strokeLinecap: "round", strokeLinejoin: "round" };
   const paths = {
     back: e("g", { ...p, strokeWidth: Math.max(stroke, 2.4) }, e("path", { d: "M13.5 5L6.5 12l7 7" }), e("path", { d: "M7.5 12H20" })),
-    chevronLeft: e("path", { ...p, d: "M15 6l-6 6 6 6" }),
-    chevronRight: e("path", { ...p, d: "M9 6l6 6-6 6" }),
-    chevronUp: e("path", { ...p, d: "M6 15l6-6 6 6" }),
     plus: e("path", { ...p, d: "M12 5v14M5 12h14" }),
     more: e("g", { fill: color }, e("circle", { cx: "5.5", cy: "12", r: "1.8" }), e("circle", { cx: "12", cy: "12", r: "1.8" }), e("circle", { cx: "18.5", cy: "12", r: "1.8" })),
     grid: e("g", { ...p }, e("rect", { x: "4", y: "4", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "13", y: "4", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "4", y: "13", width: "7", height: "7", rx: "1.5" }), e("rect", { x: "13", y: "13", width: "7", height: "7", rx: "1.5" })),
@@ -31,7 +28,6 @@ function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
     eraser: e("g", { ...p }, e("path", { d: "M8.5 19.5l-4.3-4.3a2 2 0 010-2.8l8.2-8.2a2 2 0 012.8 0l4.6 4.6a2 2 0 010 2.8l-7.9 7.9z" }), e("path", { d: "M8.3 8.3l7.4 7.4M7.5 19.5h12.5" })),
     dropper: e("g", { ...p }, e("path", { d: "M13 7l4 4M11.5 8.5l4 4-7.7 7.7c-.7.7-3.8 1.3-4 1-.3-.3.3-3.3 1-4z" }), e("path", { d: "M13.5 7.5l3-3a2.1 2.1 0 013 3l-3 3z", fill: color })),
     symmetry: e("g", { ...p }, e("path", { d: "M12 3v18", strokeDasharray: "2.6 2.6" }), e("path", { d: "M9 7L3.5 17H9z", fill: color }), e("path", { d: "M15 7l5.5 10H15z" })),
-    swap: e("g", { ...p }, e("path", { d: "M7 4L4 7l3 3M4 7h11a4 4 0 014 4M17 20l3-3-3-3" }), e("path", { d: "M20 17H9a4 4 0 01-4-4" })),
     dice: e("g", { ...p }, e("rect", { x: "4", y: "4", width: "16", height: "16", rx: "3.5" }), e("g", { fill: color, stroke: "none" }, e("circle", { cx: "8.7", cy: "8.7", r: "1.5" }), e("circle", { cx: "15.3", cy: "15.3", r: "1.5" }), e("circle", { cx: "12", cy: "12", r: "1.5" }))),
     photo: e("g", { ...p }, e("rect", { x: "3.5", y: "5", width: "17", height: "14", rx: "2.5" }), e("path", { d: "M4 16l4.5-4.5 4 4 2.5-2.5 5 5" }), e("circle", { cx: "15.5", cy: "9.5", r: "1.3", fill: color, stroke: "none" })),
     minus: e("path", { ...p, d: "M5.5 12h13" }),

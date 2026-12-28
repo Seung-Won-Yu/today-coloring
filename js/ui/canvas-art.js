@@ -119,10 +119,12 @@
 
     React.useEffect(() => {
       let cancelled = false;
-      // 화풍만 바꿀 때는 새 그림이 준비될 때까지 지금 그림을 그대로 둔다.
-      if (shownArtRef.current !== art) setSession(null);
+      // 화풍만 바꿀 때는 새 그림이 준비될 때까지 지금 그림을 그대로 두고, 누른 단추가 켜진 모습부터 보여 준다.
+      const isSameArt = shownArtRef.current === art;
+      if (!isSameArt) setSession(null);
       setFailed(false);
-      window.ArtworkAssets.loadPaintPage(art).then((page) => {
+      const shown = isSameArt ? new Promise((resolve) => window.setTimeout(resolve, 30)) : null;
+      Promise.all([window.ArtworkAssets.loadPaintPage(art), shown]).then(([page]) => {
         if (cancelled) return;
         shownArtRef.current = art;
         if (canvasRef.current) delete canvasRef.current.dataset.drawn;

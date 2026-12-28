@@ -154,7 +154,7 @@
       e("section", { ref: dialogRef, tabIndex: -1, className: "dialog settings-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "settings-title", onClick: (event) => event.stopPropagation() },
         e("header", null,
           e("h2", { id: "settings-title" }, "설정"),
-          e("button", { type: "button", className: "settings-card__close icon-btn", onClick: onClose, "aria-label": "설정 닫기" }, e(Icon, { name: "close", size: 24 }))
+          e("button", { type: "button", className: "icon-btn", onClick: onClose, "aria-label": "설정 닫기" }, e(Icon, { name: "close", size: 24 }))
         ),
         e(SettingsToggle, { label: "칠하는 소리", checked: settings.sound, onChange: (sound) => onChange({ sound }) }),
         e(SettingsToggle, { label: "색이 번지는 움직임", checked: settings.paintFeedback, onChange: (paintFeedback) => onChange({ paintFeedback }) }),

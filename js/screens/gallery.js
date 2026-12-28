@@ -39,7 +39,7 @@
   function ViewScreen({ item, videoState, onFinishChange, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
     const [playKey, setPlayKey] = React.useState(0);
     const art = findArtwork(item.artId);
-    return e(Stage, { fills: item.fills, className: "completion--view" },
+    return e(Stage, { fills: item.fills },
       e("div", { className: "completion__art" },
         e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills: item.fills, finish: item.finish, preview: item.snapshotDataUrl, playKey }), e(Shine, { art, fills: item.fills }))
       ),
