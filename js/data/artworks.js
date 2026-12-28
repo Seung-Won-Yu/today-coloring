@@ -11,14 +11,6 @@ var ARTWORK_IDS = [
 
 var CATEGORY_ORDER = ['꽃과 식물', '동물과 자연', '일상 소품', '전통과 공예', '풍경 여행'];
 
-var THEME_HINTS = {
-  '꽃과 식물': '꽃과 잎',
-  '동물과 자연': '동물과 숲',
-  '일상 소품': '일상 소품',
-  '전통과 공예': '전통 공예',
-  '풍경 여행': '여행 풍경'
-};
-
 var ARTWORK_META = {
   '01': { title: '초원의 양', category: '동물과 자연', difficulty: 'normal' },
   '02': { title: '대나무 숲 아기 판다', category: '동물과 자연', difficulty: 'easy' },

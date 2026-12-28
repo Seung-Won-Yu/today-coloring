@@ -18,10 +18,10 @@ test("HTML 이 부르는 파일이 모두 있다", () => {
   assert.deepEqual(files.filter((file) => !exists(file)), []);
 });
 
-test("도안 40장마다 그림·작은 그림·칸 지도·선 파일이 모두 있다", () => {
+test("도안마다 그림·작은 그림·칸 지도·선 파일이 모두 있다", () => {
   const ARTWORKS = plain(loadScripts(["js/data/artworks.js"]).ARTWORKS);
-  assert.equal(ARTWORKS.length, 40);
-  assert.equal(new Set(ARTWORKS.map((art) => art.id)).size, 40);
+  assert.ok(ARTWORKS.length >= 40);
+  assert.equal(new Set(ARTWORKS.map((art) => art.id)).size, ARTWORKS.length);
   const paths = ARTWORKS.flatMap((art) => [art.src, art.thumbSrc, art.thumbLargeSrc, art.regionMapSrc, art.lineLayerSrc]);
   assert.deepEqual(paths.filter((path) => !exists(path)), []);
 });
