@@ -38,7 +38,7 @@ const BOOKS = [
   { id: "garden", title: "펜화 정원", note: "가까이 들여다본 꽃과 풀", order: [4, 2, 3, 6, 5, 1] },
   { id: "endless", title: "끝없는 무늬", note: "칠할수록 깊어지는 무늬", order: [7, 5, 6, 4, 8, 1, 2, 3] },
   { id: "vista", title: "겹겹 풍경", note: "결을 따라 칠하는 먼 풍경", order: [1, 2, 4, 3, 6, 5] },
-  { id: "folk", title: "민화 한 폭", note: "병풍과 청자에서 빌려 온 그림", order: [2, 1, 3] }
+  { id: "folk", title: "민화 한 폭", note: "병풍과 청자에서 빌려 온 그림", order: [1, 2, 3] }
 ];
 
 export const ITEMS = SERIES.flatMap(([series, category, items]) => items.map(({ title, set, level, version = "1", draw }, index) => ({

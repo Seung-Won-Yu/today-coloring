@@ -100,5 +100,5 @@ window.ART_BOOKS = [
   {"id":"garden","title":"펜화 정원","note":"가까이 들여다본 꽃과 풀","arts":["garden-04","garden-02","garden-03","garden-06","garden-05","garden-01"]},
   {"id":"endless","title":"끝없는 무늬","note":"칠할수록 깊어지는 무늬","arts":["endless-07","endless-05","endless-06","endless-04","endless-08","endless-01","endless-02","endless-03"]},
   {"id":"vista","title":"겹겹 풍경","note":"결을 따라 칠하는 먼 풍경","arts":["vista-01","vista-02","vista-04","vista-03","vista-06","vista-05"]},
-  {"id":"folk","title":"민화 한 폭","note":"병풍과 청자에서 빌려 온 그림","arts":["folk-02","folk-01","folk-03"]}
+  {"id":"folk","title":"민화 한 폭","note":"병풍과 청자에서 빌려 온 그림","arts":["folk-01","folk-02","folk-03"]}
 ];

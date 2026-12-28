@@ -2,6 +2,8 @@
 (function() {
   const e = React.createElement;
   const THUMB_WIDTH = 269;
+  // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
+  const COVERS_VERSION = "2";
 
   // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
   // 선 도안은 SVG 한 장이라 고를 것이 없다.
@@ -165,9 +167,9 @@
     return e("div", { ref, className: "painted-thumb" }, image ? e(PreviewImage, { src: image }) : e(ArtworkImage, { art, sizes }));
   }
 
-  // 어울리는 색으로 다 칠한 견본. 그 자리에서 칠하면 화면이 멈칫해서 미리 칠해 둔 그림을 쓴다 (scripts/covers.html).
-  function CoverImage({ art }) {
-    return e("img", { className: "artwork-image", src: `assets/images/covers/${art.id}.webp?v=${art.version}`, alt: "", loading: "lazy", decoding: "async", draggable: "false" });
+  // 다 칠한 견본처럼 첫 화면에 거는 그림. 그 자리에서 칠하면 화면이 멈칫해서 미리 만들어 둔다 (scripts/covers.html).
+  function CoverImage({ name }) {
+    return e("img", { className: "artwork-image", src: `assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, alt: "", loading: "lazy", decoding: "async", draggable: "false" });
   }
 
   // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로 보여 준다.

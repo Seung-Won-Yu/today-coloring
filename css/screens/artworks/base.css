@@ -30,6 +30,15 @@
 .wall .artcard { width:var(--small); scroll-snap-align:start; }
 .wall .artcard--tall { grid-row:1 / 3; width:var(--tall); }
 
+.home-all { padding:18px var(--gutter) 40px; }
+
+/* 배경이 그려진 도안을 모은 자리 */
+.scenes { padding-top:18px; border-top:1px solid var(--line); }
+.scenes > header { padding:14px var(--gutter) 0; }
+.scenes h2 { font-size:var(--t-head); font-weight:700; letter-spacing:-.015em; }
+.scenes p { color:var(--ink-2); font-size:var(--t-small); }
+.scenes .cardgrid { padding-top:18px; }
+
 /* ── 내 도안 ── */
 .maker-intro { display:flex; align-items:center; gap:22px; padding:30px var(--gutter); }
 .maker-intro > .print { flex:0 0 auto; width:min(40vw, 240px); }

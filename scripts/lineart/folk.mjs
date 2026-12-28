@@ -111,7 +111,7 @@ export const folk = [
     const carp = (x, y, s, angle, bend) => {
       const spine = range(41, (_, t) => { const m = facing(x, y, angle, s); return m(lerp(150, -150, t), Math.sin(t * 3.2 + 0.4) * 34 * bend); });
       const normal = (i) => { const a = spine[Math.max(0, i - 1)]; const b = spine[Math.min(40, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
-      const half = (t) => 50 * s * Math.sin(Math.PI * Math.min(1, (t * 0.93 + 0.006) ** 0.6)) ** 0.9 + 6 * s;
+      const half = (t) => 50 * s * Math.sin(Math.PI * Math.min(1, (t * 0.93 + 0.006) ** 0.6)) ** 0.9 + 6 * s * Math.min(1, t * 16);
       const at = (t, k) => { const i = Math.max(0, Math.min(40, Math.round(t * 40))); const [nx, ny] = normal(i); return [spine[i][0] + nx * half(t) * k, spine[i][1] + ny * half(t) * k]; };
       const tail = (k) => { const m = facing(...at(1, 0), Math.atan2(spine[40][1] - spine[36][1], spine[40][0] - spine[36][0]), s); within(page, [...bezier(m(-14, 0), m(30, k * 20), m(70, k * 70), m(120, k * 74)), ...bezier(m(120, k * 74), m(96, k * 40), m(80, k * 16), m(66, 0)).slice(1)], () => [0.35, 0.7].forEach((q) => line(page, bezier(m(-10, 0), m(30, k * 26 * q), m(70, k * 60 * q), m(130, k * 84 * q)), 3.6)), { width: 4.6, weight: 3 }); };
       const fin = (t, k, size) => { const [px, py] = at(t, k * 0.8); const m = facing(px, py, Math.atan2(normal(Math.round(t * 40))[1] * k, normal(Math.round(t * 40))[0] * k), size * s); within(page, [...bezier(m(-6, -26), m(20, -40), m(60, -10), m(72, 26)), ...bezier(m(72, 26), m(40, 30), m(16, 30), m(-6, 22)).slice(1)], () => [0.3, 0.65].forEach((q) => line(page, [m(-6, lerp(-22, 20, q)), m(76, lerp(-10, 30, q))], 3.6)), { width: 4.4, weight: 2.4 }); };

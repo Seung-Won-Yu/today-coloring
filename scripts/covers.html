@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- 첫 화면에 거는 칠한 견본(assets/images/covers)을 만든다.
-     로컬 서버로 연 뒤 아래에 나온 그림을 내려받아 그 폴더에 넣는다. 묶음의 첫 도안이나 색 조합을 바꾸면 다시 만든다. -->
+<!-- 첫 화면에 거는 그림(assets/images/covers)을 만든다.
+     로컬 서버로 연 뒤 아래에 나온 그림을 내려받아 그 폴더에 넣는다. 묶음의 첫 도안이나 사진 바꾸는 코드를 고치면 다시 만든다. -->
 <html lang="ko">
 <meta charset="utf-8">
 <title>칠한 견본 만들기</title>
@@ -12,35 +12,151 @@
 <script src="../js/utils/texture.js"></script>
 <script src="../js/utils/paint.js"></script>
 <script src="../js/utils/assets.js"></script>
+<script src="../js/utils/sketch.js"></script>
+<script src="cover-colors.js"></script>
 <script>
   const WIDTH = 600;
   const HEIGHT = Math.round(WIDTH * LINE_ART_SIZE.height / LINE_ART_SIZE.width);
-  // 묶음마다 첫 도안, 그리고 "내 사진도 도안이 돼요"에 쓰는 한 장 (js/screens/home.js 의 MAKER_SAMPLE)
-  const IDS = [...ART_BOOKS.map((book) => book.arts[0]), "vertical-29"];
 
-  async function paint(id) {
-    const art = findArtwork(id);
-    // 앱의 그림 주소는 저장소 첫 폴더가 기준이다.
-    const page = await ArtworkAssets.loadPaintPage({ ...art, ...Object.fromEntries(["src", "lineLayerSrc", "regionMapSrc"].filter((key) => art[key]).map((key) => [key, "../" + art[key]])) });
-    const session = PaintEngine.createPaintSession(page);
-    const colors = COLOR_SETS.find((set) => set.id === art.set).colors.map((item) => item.c);
-    session.applyFills(PaintEngine.suggestFills(page, colors, "pencil", false).flat());
-    const full = document.createElement("canvas");
-    full.width = session.width;
-    full.height = session.height;
-    full.getContext("2d").putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0);
-    const small = document.createElement("canvas");
-    small.width = WIDTH;
-    small.height = HEIGHT;
-    const context = small.getContext("2d");
-    context.imageSmoothingQuality = "high";
-    context.drawImage(full, 0, 0, WIDTH, HEIGHT);
+  function createCanvas(width, height, draw) {
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    draw(canvas.getContext("2d"));
+    return canvas;
+  }
+
+  function show(name, full) {
+    const small = createCanvas(WIDTH, HEIGHT, (context) => {
+      context.imageSmoothingQuality = "high";
+      context.drawImage(full, 0, 0, WIDTH, HEIGHT);
+    });
     const link = document.createElement("a");
-    link.download = id + ".webp";
-    link.href = small.toDataURL("image/webp", 0.78);
-    link.append(Object.assign(new Image(), { src: link.href, alt: art.title }), link.download);
+    link.download = name + ".webp";
+    link.href = small.toDataURL("image/webp", 0.8);
+    link.append(Object.assign(new Image(), { src: link.href, alt: name }), link.download);
     document.body.append(link);
   }
 
-  IDS.reduce((before, id) => before.then(() => paint(id)), Promise.resolve()).then(() => { document.title = "다 만들었어요"; });
+  async function paintCover(id) {
+    const art = findArtwork(id);
+    const page = await ArtworkAssets.loadPaintPage({ ...art, src: "../" + art.src });
+    const session = PaintEngine.createPaintSession(page);
+    const colors = CoverColors[id](page.cells, page);
+    session.applyFills(page.cells.flatMap((cell, index) => PaintEngine.suggestFills({ ...page, cells: [cell] }, [colors[index]], "pencil", false).flat()));
+    show(id, createCanvas(session.width, session.height, (context) => context.putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0)));
+  }
+
+  // "내 사진도 도안이 돼요"의 사진 자리. 남의 사진을 쓰지 않으려고 새벽 호수를 그려서 쓰고, 앱이 실제로 바꾼 도안과 나란히 보여 준다.
+  function drawLake(context, W, H) {
+    let seed = 11;
+    const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const gradient = (y0, y1, stops) => {
+      const fill = context.createLinearGradient(0, y0, 0, y1);
+      stops.forEach(([at, color]) => fill.addColorStop(at, color));
+      return fill;
+    };
+    const shore = H * 0.66;
+    context.fillStyle = gradient(0, shore, [[0, "#5C7FAE"], [0.45, "#E5A98F"], [0.75, "#F8D9A6"], [1, "#FBE8C6"]]);
+    context.fillRect(0, 0, W, shore);
+    const sun = [W * 0.74, H * 0.2];
+    const glow = context.createRadialGradient(...sun, 0, ...sun, W * 0.42);
+    glow.addColorStop(0, "rgba(255,246,214,.95)");
+    glow.addColorStop(0.2, "rgba(255,226,160,.55)");
+    glow.addColorStop(1, "rgba(255,210,150,0)");
+    context.fillStyle = glow;
+    context.fillRect(0, 0, W, shore);
+    context.fillStyle = "#FFF8E2";
+    context.beginPath();
+    context.arc(...sun, W * 0.078, 0, Math.PI * 2);
+    context.fill();
+    // 능선: 가운데를 거듭 꺾어 산의 윤곽을 만든다. 앞으로 올수록 짙다.
+    const ridge = (left, right, rough) => {
+      let points = [left, right];
+      for (let depth = 0, size = rough; depth < 8; depth++, size *= 0.54) points = points.flatMap((value, i) => i ? [(value + points[i - 1]) / 2 + (random() - 0.5) * size, value] : [value]);
+      return points;
+    };
+    [["#C99AA0", "#EBC3AC", 0.4, 0.47, 0.2], ["#8F7F9E", "#CDA7A6", 0.52, 0.42, 0.2], ["#56688C", "#9490A5", 0.5, 0.56, 0.17], ["#2C4A5E", "#4A6478", 0.6, 0.56, 0.08]].forEach(([top, bottom, left, right, rough]) => {
+      const points = ridge(H * left, H * right, H * rough);
+      context.fillStyle = gradient(Math.min(...points), shore, [[0, top], [1, bottom]]);
+      context.beginPath();
+      context.moveTo(0, shore);
+      points.forEach((y, i) => context.lineTo(i / (points.length - 1) * W, y));
+      context.lineTo(W, shore);
+      context.fill();
+    });
+    // 물에 비친 모습
+    context.save();
+    context.translate(0, shore * 2);
+    context.scale(1, -1);
+    context.drawImage(context.canvas, 0, shore - (H - shore), W, H - shore, 0, shore - (H - shore), W, H - shore);
+    context.restore();
+    context.fillStyle = gradient(shore, H, [[0, "rgba(196,214,220,.5)"], [1, "rgba(52,92,120,.7)"]]);
+    context.fillRect(0, shore, W, H - shore);
+    for (let i = 0; i < 90; i++) {
+      const t = random();
+      const y = shore + 6 + t * t * (H - shore);
+      context.fillStyle = `rgba(255,226,180,${0.05 + random() * 0.13})`;
+      context.fillRect(sun[0] + (random() - 0.5) * W * (0.2 + t * 0.7), y, W * (0.05 + random() * 0.16), 1 + t * 3);
+    }
+    // 줄무늬 열기구. 빛이 해 쪽에서 비쳐 반대쪽이 어둡다.
+    const balloon = (x, y, r, colors) => {
+      const side = (u, t) => {
+        // t 0 꼭대기, 1 목. u -1 왼쪽, 1 오른쪽
+        const half = t < 0.62 ? Math.sin(Math.acos(1 - t / 0.62)) : Math.cos((t - 0.62) / 0.38 * 1.32);
+        return [x + u * r * half, y - r + t * r * 2.35];
+      };
+      const count = 7;
+      for (let i = 0; i < count; i++) {
+        const [a, b] = [i, i + 1].map((k) => Math.sin((k / count - 0.5) * Math.PI));
+        context.fillStyle = colors[i % colors.length];
+        context.beginPath();
+        for (let t = 0; t <= 60; t++) context.lineTo(...side(a, t / 60));
+        for (let t = 60; t >= 0; t--) context.lineTo(...side(b, t / 60));
+        context.fill();
+      }
+      const shade = context.createRadialGradient(x + r * 0.35, y - r * 0.35, r * 0.1, x, y, r * 1.5);
+      shade.addColorStop(0, "rgba(255,240,205,.34)");
+      shade.addColorStop(0.5, "rgba(120,60,70,0)");
+      shade.addColorStop(1, "rgba(40,24,60,.5)");
+      context.fillStyle = shade;
+      context.beginPath();
+      for (let t = 0; t <= 60; t++) context.lineTo(...side(-1, t / 60));
+      for (let t = 60; t >= 0; t--) context.lineTo(...side(1, t / 60));
+      context.fill();
+      const neck = y + r * 1.35;
+      const w = r * 0.24;
+      context.strokeStyle = "#4A2F2A";
+      context.lineWidth = Math.max(2, r * 0.018);
+      [-1, 1].forEach((k) => { context.beginPath(); context.moveTo(x + k * r * 0.24, neck); context.lineTo(x + k * w * 0.9, neck + r * 0.3); context.stroke(); });
+      context.fillStyle = "#6B4230";
+      context.fillRect(x - w, neck + r * 0.28, w * 2, r * 0.32);
+      context.fillStyle = "#B98556";
+      context.fillRect(x - w * 1.1, neck + r * 0.24, w * 2.2, r * 0.085);
+    };
+    balloon(W * 0.36, H * 0.3, W * 0.225, ["#C2453B", "#F2E3C6", "#D98A3D"]);
+    balloon(W * 0.83, H * 0.42, W * 0.085, ["#3F7F86", "#F2E3C6"]);
+    balloon(W * 0.1, H * 0.5, W * 0.055, ["#E0A33E", "#B4483C"]);
+    // 앞쪽 물가
+    context.fillStyle = gradient(H * 0.84, H, [[0, "#3E5B45"], [1, "#1C3328"]]);
+    context.beginPath();
+    context.moveTo(0, H);
+    ridge(H * 0.84, H * 0.95, H * 0.05).forEach((y, i, all) => context.lineTo(i / (all.length - 1) * W, y));
+    context.lineTo(W, H);
+    context.fill();
+    // 필름 알갱이
+    const image = context.getImageData(0, 0, W, H);
+    for (let i = 0; i < image.data.length; i += 4) { const grain = (random() - 0.5) * 9; for (let c = 0; c < 3; c++) image.data[i + c] += grain; }
+    context.putImageData(image, 0, 0);
+  }
+
+  function makePhotoSample() {
+    const { width, height } = LINE_ART_SIZE;
+    const photo = createCanvas(width, height, (context) => drawLake(context, width, height));
+    const { rgba } = Sketch.draw({ rgba: photo.getContext("2d").getImageData(0, 0, width, height).data, width, height, kind: "photo", detail: "medium" });
+    show("photo", photo);
+    // 투명한 자리를 흰 종이로 채운다.
+    const lines = createCanvas(width, height, (context) => context.putImageData(new ImageData(rgba, width, height), 0, 0));
+    show("photo-lines", createCanvas(width, height, (context) => { context.fillStyle = "#fff"; context.fillRect(0, 0, width, height); context.drawImage(lines, 0, 0); }));
+  }
+
+  Object.keys(CoverColors).reduce((before, id) => before.then(() => paintCover(id)), Promise.resolve()).then(makePhotoSample).then(() => { document.title = "다 만들었어요"; });
 </script>

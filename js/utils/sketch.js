@@ -6,23 +6,27 @@
 //
 // 결과는 흰 바탕에 검은 선만 있는 그림이고, 칸은 PaintEngine.readLineArt 가 다시 읽는다.
 (function(root) {
-  // 사진을 칸으로 나눌 때 남길 칸 수
-  const CELL_COUNTS = { large: 60, medium: 130, small: 260 };
+  // 사진을 단순하게 만드는 정도: 나타낼 색 수, 남길 칸 수, 가장 작은 칸, 붓의 폭, 경계를 둥글리는 폭
+  const PHOTO_STEPS = {
+    large: { colors: 10, cells: 60, smallest: 260, reach: 7, round: 5 },
+    medium: { colors: 14, cells: 130, smallest: 110, reach: 4, round: 4 },
+    small: { colors: 18, cells: 260, smallest: 60, reach: 3, round: 3 }
+  };
+  // 색 덩어리로 처음 나눌 때 이보다 작은 조각은 이웃에 붙인다.
+  const FIRST_PIECE = 40;
+  // 칸으로 나눌 수 없는 가는 선을 남기는 기준: 길이, 길이에 견준 굵기, 짧아도 남길 만큼 또렷한 세기
+  const STROKE_MIN_LENGTH = 60;
+  const STROKE_MAX_WIDTH = 9;
+  const STROKE_CLEAR_DEPTH = 42;
   // 선 그림에서 종이보다 이만큼(0~1) 어두우면 선으로 보기 시작하고, 다음 값부터 완전한 선이다.
   const INK_RANGES = { bold: [0.3, 0.52], normal: [0.14, 0.36], faint: [0.05, 0.2] };
-  const FIRST_SEGMENT_SCALE = 5;
-  const MIN_SEGMENT = 70;
   const THIN_DARK_RADIUS = 3;
   // 경계의 색 차이는 이만큼 떨어진 두 점에서 잰다. 초점이 흐린 경계도 놓치지 않는다.
   const STEP_REACH = 2;
-  // 이보다 흐릿한 경계는 하늘이나 벽의 그러데이션으로 보고 칸을 나누지 않는다.
-  const SOFT_STEP = 5;
-  const SOFT_DISTANCE = 16;
-  // 가는 선으로 보기 시작하는 세기와 완전한 선이 되는 세기
-  const HAIR_RANGES = { large: [1.5, 3.4], medium: [1.05, 2.7], small: [0.75, 2.2] };
-  const HAIR_MIN_LENGTH = 26;
+  // 경계선의 굵기. 양쪽 색이 많이 다를수록 굵다.
   const LINE_WIDTH = [1.15, 2.5];
   const PALETTE_SIZE = 8;
+  const MIN_COLOR_GAP = 6;
 
   // ── 색 ──
 
@@ -148,62 +152,6 @@
     return { parent, find };
   }
 
-  // 이웃한 점의 색 차이가 작은 것부터 이어 붙인다 (Felzenszwalb & Huttenlocher 2004).
-  function segment({ w, h, planes: [L, A, B] }) {
-    const total = w * h;
-    const LEVELS = 1024;
-    const count = (w - 1) * h + w * (h - 1);
-    const from = new Int32Array(count);
-    const to = new Int32Array(count);
-    const level = new Uint16Array(count);
-    const starts = new Int32Array(LEVELS + 1);
-    let edges = 0;
-    const add = (p, q) => {
-      const distance = Math.hypot(L[p] - L[q], A[p] - A[q], B[p] - B[q]);
-      from[edges] = p;
-      to[edges] = q;
-      level[edges] = Math.min(LEVELS - 1, distance * 16);
-      starts[level[edges++] + 1]++;
-    };
-    for (let y = 0, pos = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, pos++) {
-        if (x < w - 1) add(pos, pos + 1);
-        if (y < h - 1) add(pos, pos + w);
-      }
-    }
-    for (let i = 0; i < LEVELS; i++) starts[i + 1] += starts[i];
-    const order = new Int32Array(count);
-    for (let i = 0; i < count; i++) order[starts[level[i]]++] = i;
-
-    const { parent, find } = createGroups(total);
-    const size = new Int32Array(total).fill(1);
-    const limit = new Float32Array(total).fill(FIRST_SEGMENT_SCALE);
-    const join = (a, b, distance) => {
-      parent[b] = a;
-      size[a] += size[b];
-      limit[a] = distance + FIRST_SEGMENT_SCALE / size[a] * 12;
-    };
-    for (const i of order) {
-      const a = find(from[i]);
-      const b = find(to[i]);
-      const distance = level[i] / 16;
-      if (a !== b && distance <= limit[a] && distance <= limit[b]) join(a, b, distance);
-    }
-    for (const i of order) {
-      const a = find(from[i]);
-      const b = find(to[i]);
-      if (a !== b && (size[a] < MIN_SEGMENT || size[b] < MIN_SEGMENT)) join(a, b, level[i] / 16);
-    }
-    const names = new Map();
-    const labels = new Int32Array(total);
-    for (let pos = 0; pos < total; pos++) {
-      const top = find(pos);
-      if (!names.has(top)) names.set(top, names.size);
-      labels[pos] = names.get(top);
-    }
-    return { labels, count: names.size };
-  }
-
   function createHeap() {
     const items = [];
     const swap = (i, j) => { [items[i], items[j]] = [items[j], items[i]]; };
@@ -264,11 +212,10 @@
       const distance = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
       const weight = one.size * other.size / (one.size + other.size);
       const step = border.step / border.length;
-      const isSoft = step < SOFT_STEP && distance < SOFT_DISTANCE ** 2 || step < SOFT_STEP / 2;
-      const sharp = isSoft ? 0.002 : 0.1 + (step / 14) ** 1.5;
+      const sharp = 0.25 + (step / 14) ** 1.5;
       // 길게 맞닿은 이웃일수록 먼저 합쳐 가늘고 긴 조각을 없앤다.
       const contact = border.length / Math.sqrt(Math.min(one.size, other.size));
-      heap.push({ cost: weight ** 0.8 * (distance + 6) * sharp / (0.5 + contact), a, b, isSoft, versions: one.version + other.version });
+      heap.push({ cost: weight ** 0.8 * (distance + 6) * sharp / (0.5 + contact), a, b, versions: one.version + other.version });
     };
     regions.forEach((region, a) => region.near.forEach((_, b) => { if (a < b) propose(a, b); }));
     const { parent, find } = createGroups(count);
@@ -277,7 +224,7 @@
       const { a, b } = next;
       const [one, other] = [regions[a], regions[b]];
       if (!one.alive || !other.alive || one.version + other.version !== next.versions) continue;
-      if (left <= target && !next.isSoft) continue;
+      if (left <= target) break;
       other.alive = false;
       parent[b] = a;
       one.size += other.size;
@@ -349,19 +296,35 @@
       }
       pieces.push(members);
     }
-    pieces.map((members, id) => ({ members, id })).filter(({ members }) => members.length < minSize).sort((a, b) => a.members.length - b.members.length).forEach(({ members, id }) => {
+    // 붙여서 커진 조각은 더 붙이지 않는다. 그러지 않으면 자잘한 결만 있는 사진이 통째로 한 칸이 된다.
+    const { parent, find } = createGroups(pieces.length);
+    const sizes = pieces.map((members) => members.length);
+    const order = pieces.map((_, id) => id).filter((id) => sizes[id] < minSize).sort((a, b) => sizes[a] - sizes[b]);
+    order.forEach((id) => {
+      if (find(id) !== id || sizes[id] >= minSize) return;
       const votes = new Map();
-      for (const pos of members) {
+      for (const pos of pieces[id]) {
         const x = pos % w;
         for (const near of [x > 0 ? pos - 1 : -1, x < w - 1 ? pos + 1 : -1, pos - w, pos + w]) {
-          if (near >= 0 && near < total && result[near] !== id) votes.set(result[near], (votes.get(result[near]) || 0) + 1);
+          if (near < 0 || near >= total) continue;
+          const other = find(result[near]);
+          if (other !== id) votes.set(other, (votes.get(other) || 0) + 1);
         }
       }
       let best = -1;
       votes.forEach((count, label) => { if (best < 0 || count > votes.get(best)) best = label; });
-      if (best >= 0) for (const pos of members) result[pos] = best;
+      if (best < 0) return;
+      parent[id] = best;
+      sizes[best] += sizes[id];
+      if (sizes[best] < minSize) for (const pos of pieces[id]) pieces[best].push(pos);
     });
-    return result;
+    // 번호는 0부터 빈틈없이 다시 매긴다. 이 번호로 남은 칸 수를 센다.
+    const names = new Map();
+    return result.map((id) => {
+      const top = find(id);
+      if (!names.has(top)) names.set(top, names.size);
+      return names.get(top);
+    });
   }
 
   // 두 배로 키우면서 경계를 매끈하게 잇는다.
@@ -400,7 +363,7 @@
   // ── 선 긋기 ──
 
   // 칸과 칸 사이에 선을 긋는다. 색 차이가 큰 경계일수록 굵어 앞뒤가 살아난다.
-  function drawBorders(labels, width, height, contrast, isCovered) {
+  function drawBorders(labels, width, height, contrast) {
     const ink = new Float32Array(width * height);
     const stamp = (x, y, radius) => {
       const reach = Math.ceil(radius + 1);
@@ -416,7 +379,7 @@
       for (let x = 0; x < width; x++, pos++) {
         const label = labels[pos];
         const other = x < width - 1 && labels[pos + 1] !== label ? labels[pos + 1] : y < height - 1 && labels[pos + width] !== label ? labels[pos + width] : label;
-        if (other !== label && !isCovered(pos)) stamp(x, y, contrast(label, other));
+        if (other !== label) stamp(x, y, contrast(label, other));
       }
     }
     return blur(ink, width, height, 0.9).map((value) => smoothstep(0.24, 0.74, value));
@@ -449,87 +412,6 @@
     return rgba;
   }
 
-  // 결을 따라 이어지는 가는 선. 어두운 줄기를 가로질러 잰 세기를 결 방향으로 모아 끊기지 않게 한다 (Kang 외 2007).
-  // 값은 L(0~100) 기준의 세기다.
-  function traceHair(L, w, h) {
-    const total = w * h;
-    const soft = blur(L, w, h, 0.8);
-    const at = (x, y) => soft[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))];
-    const xx = new Float32Array(total);
-    const xy = new Float32Array(total);
-    const yy = new Float32Array(total);
-    for (let y = 0, pos = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, pos++) {
-        const gx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
-        const gy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
-        xx[pos] = gx * gx;
-        xy[pos] = gx * gy;
-        yy[pos] = gy * gy;
-      }
-    }
-    const [sxx, sxy, syy] = [xx, xy, yy].map((plane) => blur(plane, w, h, 2.6));
-    const dirX = new Float32Array(total);
-    const dirY = new Float32Array(total);
-    for (let pos = 0; pos < total; pos++) {
-      const angle = 0.5 * Math.atan2(2 * sxy[pos], sxx[pos] - syy[pos]);
-      dirX[pos] = Math.cos(angle);
-      dirY[pos] = Math.sin(angle);
-    }
-    const sample = (plane, x, y) => {
-      const cx = Math.max(0, Math.min(w - 1.001, x));
-      const cy = Math.max(0, Math.min(h - 1.001, y));
-      const pos = (cy | 0) * w + (cx | 0);
-      const fx = cx % 1;
-      const top = plane[pos] + (plane[pos + 1] - plane[pos]) * fx;
-      return top + (plane[pos + w] + (plane[pos + w + 1] - plane[pos + w]) * fx - top) * (cy % 1);
-    };
-    const bell = (t, sigma) => Math.exp(-t * t / (2 * sigma * sigma));
-    const normalize = (values) => {
-      const sum = values.reduce((a, b) => a + b);
-      return values.map((value) => value / sum);
-    };
-    const offsets = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
-    const center = normalize(offsets.map((t) => bell(t, 0.95)));
-    const surround = normalize(offsets.map((t) => bell(t, 2.1)));
-    const across = new Float32Array(total);
-    for (let y = 0, pos = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, pos++) {
-        let value = 0;
-        for (let i = 0; i < 9; i++) value += (surround[i] - center[i]) * sample(soft, x + dirX[pos] * offsets[i], y + dirY[pos] * offsets[i]);
-        across[pos] = value;
-      }
-    }
-    const STEPS = 7;
-    const along = Array.from({ length: STEPS + 1 }, (_, i) => bell(i, 3.2));
-    const output = new Float32Array(total);
-    for (let y = 0, pos = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, pos++) {
-        // 둘레까지 밋밋하면 이어 볼 것도 없다.
-        if (across[pos] < 0.3) continue;
-        let value = across[pos];
-        let weight = 1;
-        for (const sign of [1, -1]) {
-          let [px, py, tx, ty] = [x, y, -dirY[pos] * sign, dirX[pos] * sign];
-          for (let i = 1; i <= STEPS; i++) {
-            px += tx;
-            py += ty;
-            if (px < 0 || py < 0 || px > w - 1 || py > h - 1) break;
-            value += along[i] * sample(across, px, py);
-            weight += along[i];
-            const next = Math.round(py) * w + Math.round(px);
-            const turn = -dirY[next] * tx + dirX[next] * ty < 0 ? -1 : 1;
-            tx = -dirY[next] * turn;
-            ty = dirX[next] * turn;
-          }
-        }
-        output[pos] = value / weight;
-      }
-    }
-    // 나뭇잎이나 바위처럼 온통 결인 곳에서는 두드러진 줄기만 남긴다.
-    const around = blur(output, w, h, 12);
-    return output.map((value, pos) => value - around[pos] * 1.6);
-  }
-
   // 어둡거나 뿌연 사진도 밝기가 고르게 퍼지게 한다.
   function balance(L) {
     const sorted = Float32Array.from(L).sort();
@@ -544,55 +426,138 @@
   // ── 사진 ──
 
   function drawPhoto(rgba, width, height, detail) {
+    const { colors: colorCount, cells, smallest, reach, round } = PHOTO_STEPS[detail] || PHOTO_STEPS.medium;
     const half = readHalf(rgba, width, height);
     const { w, h } = half;
-    const L = balance(half.planes[0]);
+    const even = balance(half.planes[0]);
+    const close = (plane) => spread(spread(plane, w, h, THIN_DARK_RADIUS, 1), w, h, THIN_DARK_RADIUS, -1);
     // 가늘고 어두운 선을 걷어 낸 면으로 칸을 나누고, 걷어 낸 선은 그 위에 되살린다.
-    const closed = spread(spread(L, w, h, THIN_DARK_RADIUS, 1), w, h, THIN_DARK_RADIUS, -1);
-    const thin = closed.map((value, pos) => value - L[pos]);
-    const flat = flatten({ w, h, planes: [closed, half.planes[1], half.planes[2]] }, 26, 30);
-    let labels = mergeRegions(flat, segment(flat), CELL_COUNTS[detail] || CELL_COUNTS.medium);
-    labels = tidyLabels(smoothLabels(labels, w, h, 3, 3), w, h, MIN_SEGMENT);
+    const thin = close(even).map((value, pos) => value - even[pos]);
+    const closed = close(liftLocal(even, w, h));
+    const calm = simplify({ w, h, planes: [closed, half.planes[1], half.planes[2]] }, reach);
 
-    const names = Math.max(...labels.reduce((set, label) => set.add(label), new Set())) + 1;
-    const sums = new Float64Array(names * 4);
+    // 몇 가지 색으로만 나타내면 하늘과 물도 결이 있는 덩어리로 나뉜다.
+    const centers = findColors(calm.planes, colorCount);
+    const tones = smoothLabels(nearestColors(calm.planes, centers), w, h, 2, 2);
+    const pieces = tidyLabels(tones, w, h, FIRST_PIECE);
+    let labels = mergeRegions(calm, { labels: pieces, count: pieces.reduce((top, label) => Math.max(top, label), 0) + 1 }, cells);
+    labels = tidyLabels(smoothLabels(labels, w, h, round, 4), w, h, smallest);
+
+    const count = labels.reduce((top, label) => Math.max(top, label), 0) + 1;
+    const sums = new Float64Array(count * 4);
     for (let pos = 0; pos < labels.length; pos++) {
       const at = labels[pos] * 4;
       sums[at]++;
-      for (let c = 0; c < 3; c++) sums[at + 1 + c] += flat.planes[c][pos];
+      for (let c = 0; c < 3; c++) sums[at + 1 + c] += calm.planes[c][pos];
     }
     const mean = (label, c) => sums[label * 4 + 1 + c] / sums[label * 4];
     const widths = new Map();
     const contrast = (a, b) => {
-      const key = a < b ? a * names + b : b * names + a;
+      const key = a < b ? a * count + b : b * count + a;
       if (!widths.has(key)) {
         const distance = Math.hypot(mean(a, 0) - mean(b, 0), mean(a, 1) - mean(b, 1), mean(a, 2) - mean(b, 2));
-        widths.set(key, LINE_WIDTH[0] + (LINE_WIDTH[1] - LINE_WIDTH[0]) * smoothstep(6, 44, distance));
+        widths.set(key, LINE_WIDTH[0] + (LINE_WIDTH[1] - LINE_WIDTH[0]) * smoothstep(8, 46, distance));
       }
       return widths.get(key);
     };
-    const [from, to] = HAIR_RANGES[detail] || HAIR_RANGES.medium;
-    const hair = enlarge(traceHair(L, w, h), w, h).map((value) => smoothstep(from, to, value));
-    removeSpecks(hair, width, height, HAIR_MIN_LENGTH * 4);
-    const outline = enlarge(blur(thin, w, h, 0.7), w, h).map((value) => smoothstep(22, 36, value));
-    // 원래 굵은 외곽선이 있는 자리에는 경계를 또 긋지 않는다.
-    const covered = spread(outline, width, height, 5, 1);
-    const ink = drawBorders(enlargeLabels(labels, w, h), width, height, contrast, (pos) => covered[pos] > 0.9);
-    // 칸의 경계 바로 옆을 나란히 달리는 가는 선은 겹쳐 굵어 보이므로 옅게 한다.
-    const beside = blur(spread(ink, width, height, 2, 1), width, height, 1.2);
-    for (let pos = 0; pos < ink.length; pos++) ink[pos] = Math.max(ink[pos], hair[pos] * (0.9 - 0.75 * beside[pos]), outline[pos]);
+    const ink = drawBorders(enlargeLabels(labels, w, h), width, height, contrast);
+    const strokes = traceStrokes(thin, ink, w, h);
+    for (let pos = 0; pos < ink.length; pos++) ink[pos] = Math.max(ink[pos], strokes[pos]);
     return { rgba: toPixels(ink), colors: pickColors(half) };
   }
 
-  // 사진에서 자주 보이면서 서로 다른 색을 골라 밝은 것부터 늘어놓는다. 종이에 칠했을 때 탁하지 않게 조금 맑게 한다.
-  function pickColors({ planes: [L, A, B] }) {
+  // 어두운 숲이나 그늘 속에서도 앞뒤가 갈리도록 둘레와의 밝기 차이를 키운다.
+  function liftLocal(L, w, h) {
+    const around = blur(blur(L, w, h, 12), w, h, 16);
+    return L.map((value, pos) => value + (value - around[pos]) * 0.55 + (50 - around[pos]) * 0.18);
+  }
+
+  // 눈매, 안경테, 외곽선처럼 칸으로 나눌 수 없는 가늘고 어두운 선.
+  // 잎이나 풀처럼 자잘한 곳일수록 더 또렷한 것만 긋고, 칸의 경계와 나란히 붙은 선은 겹쳐 굵어지므로 뺀다.
+  function traceStrokes(thin, borders, w, h) {
+    const soft = blur(thin, w, h, 0.8);
+    const crowd = blur(soft.map((value) => smoothstep(14, 26, value)), w, h, 11);
+    const strokes = enlarge(soft.map((value, pos) => {
+      const from = 14 + 34 * smoothstep(0.08, 0.26, crowd[pos]);
+      return smoothstep(from, from + 12, value);
+    }), w, h);
+    const beside = blur(spread(borders, w * 2, h * 2, 2, 1), w * 2, h * 2, 1.2);
+    const kept = strokes.map((value, pos) => smoothstep(0.35, 0.75, value) * (1 - 0.9 * beside[pos]));
+    // 짧은 선은 눈동자나 입처럼 아주 또렷할 때만 남긴다. 나머지는 티끌처럼 떠 보인다.
+    removeSpecks(kept, w * 2, h * 2, (members) => {
+      const spans = [(pos) => pos % (w * 2), (pos) => Math.floor(pos / (w * 2))].map((read) => {
+        const [low, high] = members.reduce(([least, most], pos) => [Math.min(least, read(pos)), Math.max(most, read(pos))], [Infinity, -Infinity]);
+        return high - low;
+      });
+      const length = Math.hypot(...spans);
+      const depth = members.reduce((most, pos) => Math.max(most, soft[(Math.floor(pos / (w * 2)) >> 1) * w + (pos % (w * 2) >> 1)]), 0);
+      return length >= STROKE_MIN_LENGTH && members.length < length * STROKE_MAX_WIDTH || depth >= STROKE_CLEAR_DEPTH && members.length >= 40;
+    });
+    return kept.map((value) => value < 0.2 ? 0 : value);
+  }
+
+  // 붓으로 넓게 칠한 것처럼 만든다. 둘레의 네 방향 가운데 가장 고른 쪽의 색을 따라, 잎이나 돌의 잔결은 뭉치고 윤곽은 남는다 (Kuwahara).
+  function simplify(picture, reach) {
+    const { w, h } = picture;
+    let planes = flatten(picture, 18, 34).planes;
+    const W = w + 1;
+    for (let pass = 0; pass < 2; pass++) {
+      const tables = planes.map((plane) => {
+        const sum = new Float64Array(W * (h + 1));
+        const square = new Float64Array(W * (h + 1));
+        for (let y = 0; y < h; y++) {
+          let row = 0;
+          let rowSquare = 0;
+          for (let x = 0; x < w; x++) {
+            const value = plane[y * w + x];
+            row += value;
+            rowSquare += value * value;
+            sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + row;
+            square[(y + 1) * W + x + 1] = square[y * W + x + 1] + rowSquare;
+          }
+        }
+        return { sum, square };
+      });
+      const next = planes.map(() => new Float32Array(w * h));
+      const box = (table, l, t, r, b) => table[b * W + r] - table[t * W + r] - table[b * W + l] + table[t * W + l];
+      for (let y = 0, pos = 0; y < h; y++) {
+        for (let x = 0; x < w; x++, pos++) {
+          const total = [0, 0, 0];
+          let weights = 0;
+          for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+            const l = Math.max(0, x + dx * reach);
+            const r = Math.min(w, x + dx * reach + reach + 1);
+            const t = Math.max(0, y + dy * reach);
+            const b = Math.min(h, y + dy * reach + reach + 1);
+            const area = (r - l) * (b - t);
+            let spreadOut = 0;
+            const mean = tables.map(({ sum, square }) => {
+              const average = box(sum, l, t, r, b) / area;
+              spreadOut += box(square, l, t, r, b) / area - average * average;
+              return average;
+            });
+            const weight = 1 / (0.5 + Math.max(0, spreadOut)) ** 4;
+            weights += weight;
+            for (let c = 0; c < 3; c++) total[c] += mean[c] * weight;
+          }
+          for (let c = 0; c < 3; c++) next[c][pos] = total[c] / weights;
+        }
+      }
+      planes = next;
+    }
+    return { w, h, planes };
+  }
+
+  const colorDistance = (p, q) => ((p[0] - q[0]) * 0.8) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
+
+  // 그림을 잘 나타내는 색을 count 개 고른다.
+  function findColors([L, A, B], count) {
     const samples = [];
     for (let pos = 0; pos < L.length; pos += 37) samples.push([L[pos], A[pos], B[pos]]);
-    const distance = (p, q) => ((p[0] - q[0]) * 0.8) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
     let centers = [samples[samples.length >> 1]];
-    const nearest = (sample) => centers.reduce((best, center) => Math.min(best, distance(sample, center)), Infinity);
-    while (centers.length < PALETTE_SIZE) {
-      // 이미 고른 색에서 멀고, 사진에 어느 정도 넓게 있는 색
+    const nearest = (sample) => centers.reduce((best, center) => Math.min(best, colorDistance(sample, center)), Infinity);
+    while (centers.length < count) {
+      // 이미 고른 색에서 멀고, 그림에 어느 정도 넓게 있는 색
       const scores = samples.map(nearest);
       const far = Math.max(...scores);
       const pool = samples.filter((_, index) => scores[index] > far * 0.55);
@@ -602,15 +567,39 @@
       const sums = centers.map(() => [0, 0, 0, 0]);
       samples.forEach((sample) => {
         let best = 0;
-        centers.forEach((center, index) => { if (distance(sample, center) < distance(sample, centers[best])) best = index; });
+        centers.forEach((center, index) => { if (colorDistance(sample, center) < colorDistance(sample, centers[best])) best = index; });
         sample.forEach((value, c) => { sums[best][c] += value; });
         sums[best][3]++;
       });
       centers = centers.map((center, index) => sums[index][3] ? sums[index].slice(0, 3).map((value) => value / sums[index][3]) : center);
     }
-    const clear = centers.map(([l, a, b]) => [Math.min(97, 10 + l * 0.93), a * 1.18, b * 1.18]);
-    const kept = clear.filter((color, index) => clear.slice(0, index).every((other) => distance(color, other) > 36));
-    return kept.sort((a, b) => b[0] - a[0]).map(toHex);
+    return centers;
+  }
+
+  function nearestColors([L, A, B], centers) {
+    const labels = new Int32Array(L.length);
+    for (let pos = 0; pos < L.length; pos++) {
+      let least = Infinity;
+      for (let index = 0; index < centers.length; index++) {
+        const center = centers[index];
+        const distance = ((L[pos] - center[0]) * 0.8) ** 2 + (A[pos] - center[1]) ** 2 + (B[pos] - center[2]) ** 2;
+        if (distance < least) [least, labels[pos]] = [distance, index];
+      }
+    }
+    return labels;
+  }
+
+  // 사진의 색 가운데 서로 가장 다른 것들을 골라 밝은 것부터 늘어놓는다. 어두운 사진에서도 종이에 칠했을 때 탁하지 않게 밝고 맑게 한다.
+  function pickColors({ planes }) {
+    const pool = findColors(planes, PALETTE_SIZE * 3).map(([l, a, b]) => [Math.min(97, 30 + l * 0.72), a * 1.35, b * 1.35]);
+    const picked = [pool.shift()];
+    while (picked.length < PALETTE_SIZE) {
+      const apart = pool.map((color) => Math.min(...picked.map((other) => colorDistance(color, other))));
+      const farthest = apart.indexOf(Math.max(...apart));
+      if (apart[farthest] < MIN_COLOR_GAP ** 2) break;
+      picked.push(...pool.splice(farthest, 1));
+    }
+    return picked.sort((a, b) => b[0] - a[0]).map(toHex);
   }
 
   // ── 선 그림 ──
@@ -693,7 +682,8 @@
     return ink;
   }
 
-  function removeSpecks(ink, width, height, minSize) {
+  // 이어진 조각마다 isKept 에 물어 남길 것만 남긴다.
+  function removeSpecks(ink, width, height, isKept) {
     const seen = new Uint8Array(ink.length);
     for (let start = 0; start < ink.length; start++) {
       if (seen[start] || ink[start] < 0.2) continue;
@@ -709,7 +699,7 @@
           members.push(near);
         }
       }
-      if (members.length < minSize) members.forEach((pos) => { ink[pos] = 0; });
+      if (!isKept(members)) members.forEach((pos) => { ink[pos] = 0; });
     }
   }
 
@@ -794,7 +784,7 @@
   function drawLines(rgba, width, height, strength) {
     const [from, to] = INK_RANGES[strength] || INK_RANGES.normal;
     const ink = readInk(readLuminance(rgba), width, height).map((value) => smoothstep(from, to, value));
-    removeSpecks(ink, width, height, 24);
+    removeSpecks(ink, width, height, (members) => members.length >= 24);
     closeGaps(ink, width, height);
     return { rgba: toPixels(ink), colors: [] };
   }
