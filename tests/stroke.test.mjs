@@ -1,9 +1,10 @@
 // 붓질, 그러데이션, 대칭
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { ENGINE, loadScripts, plain } from './helpers.mjs';
 
-const { PaintEngine, PaintPage, Stroke, Symmetry, Materials } = loadScripts(ENGINE);
+const { PaintEngine, PaintPage, Stroke, Symmetry, Materials, Rub } = loadScripts(ENGINE);
 const RED = '#E0584F';
 const BLUE = '#3E6FB0';
 
@@ -56,14 +57,85 @@ test('적은 점을 다시 읽으면 같은 자리와 힘이 나온다', () => {
 
 test('도구마다 손으로 그은 그림과 기록에서 다시 그린 그림이 픽셀까지 같다', () => {
   const page = createPage();
-  TOOLS.forEach((name) => {
+  [4, PaintEngine.LATEST].forEach((v) => TOOLS.forEach((name) => {
     const m = name === 'marker' ? undefined : name;
     const live = PaintEngine.createPaintSession(page);
     const fills = [{ x: 20, y: 20, color: BLUE, v: 3, m: 'pencil' }];
     live.applyFills(fills);
-    fills.push(draw(live, { m }, zigzag(20, 12)), draw(live, { m, color: '#F6C84C', o: 60 }, zigzag(30, 20)));
+    fills.push(draw(live, { m, v }, zigzag(20, 12)), draw(live, { m, v, color: '#F6C84C', o: 60 }, zigzag(30, 20)));
     assert.equal(live.applyFills(fills), null, '이미 그린 붓질은 다시 그리지 않는다');
-    assert.deepEqual(live.pixels, again(page, fills).pixels, name);
+    assert.deepEqual(live.pixels, again(page, fills).pixels, `${name} v${v}`);
+  }));
+});
+
+test('쌓이는 방식이 생기기 전에 적은 붓질은 그때 모습 그대로 열린다', () => {
+  const page = createPage();
+  const print = (v) => {
+    const hash = createHash('sha256');
+    TOOLS.forEach((name) => {
+      const session = PaintEngine.createPaintSession(page);
+      const m = name === 'marker' ? undefined : name;
+      session.applyFills([{ x: 120, y: 20, color: BLUE, v, m: 'oil' }]);
+      draw(session, { m, v }, zigzag(20, 12));
+      draw(session, { m, v, color: BLUE, w: 34, o: 70, f: 1 }, zigzag(50, 60, 60));
+      hash.update(session.pixels);
+    });
+    return hash.digest('hex').slice(0, 16);
+  };
+  // 2026-12-29 에 공개한 판이 그린 그림의 지문. 바꾸지 않는다.
+  assert.deepEqual([4, 5].map(print), ['96e095e2acdd8e4a', '53a0908f2bda4be6']);
+});
+
+test('문질러 쌓이는 재료는 지나갈 때마다 달라지고, 손을 뗐다 다시 문질러도 이어서 쌓인다', () => {
+  const page = createPage();
+  const back = (times) => Array.from({ length: times + 1 }, (_, index) => [index % 2 ? 66 : 14, 40]);
+  // 한가운데의 짙기와, 엔진이 잰 쌓인 정도(소리와 진동이 따라가는 값)
+  const rub = (session, look, times) => {
+    let fullness = 0;
+    const { openStroke } = session;
+    draw({ ...session, openStroke: (fill) => {
+      const stroke = openStroke(fill);
+      return { ...stroke, end: (text) => { const done = stroke.end(text); fullness = stroke.fullness(); return done; } };
+    } }, look, back(times));
+    let sum = 0;
+    for (let y = 36; y < 44; y++) for (let x = 30; x < 50; x++) sum += 765 - colorAt(session, x, y).reduce((all, value) => all + value);
+    return { dark: sum / 160, fullness, pixels: session.pixels };
+  };
+  const names = TOOLS.filter(Rub.canRub);
+  assert.deepEqual(names, ['pencil', 'water', 'oil']);
+  names.forEach((m) => {
+    const look = { m, v: PaintEngine.LATEST, color: BLUE };
+    const [once, thrice, many] = [1, 3, 9].map((times) => rub(PaintEngine.createPaintSession(page), look, times));
+    assert.ok(thrice.fullness > once.fullness * 1.1 && many.fullness > thrice.fullness, `${m}: ${once.fullness} ${thrice.fullness} ${many.fullness}`);
+    assert.notDeepEqual(thrice.pixels, many.pixels, m);
+    // 유화는 짙어지는 대신 두꺼워진다.
+    if (m !== 'oil') assert.ok(thrice.dark > once.dark * 1.15 && many.dark > thrice.dark, `${m}: ${once.dark} ${thrice.dark} ${many.dark}`);
+    const session = PaintEngine.createPaintSession(page);
+    const steps = [0, 1, 2].map(() => rub(session, look, 1));
+    const grown = m === 'oil' ? 'fullness' : 'dark';
+    assert.ok(steps[1][grown] > steps[0][grown] && steps[2][grown] > steps[1][grown], `${m}: ${steps.map((step) => step[grown])}`);
+    assert.equal(PaintEngine.pickStrokeLook(m), PaintEngine.LATEST);
+  });
+  // 쌓이는 방식이 아직 없는 재료는 앞 번호로 적는다. 나중에 방식이 생겨도 그 붓질은 그대로 열린다.
+  assert.equal(PaintEngine.pickStrokeLook('crayon'), 5);
+});
+
+test('쌓은 붓질을 되돌리고 지워도 두께가 남지 않는다', () => {
+  const page = createPage();
+  ['pencil', 'oil'].forEach((m) => {
+    const look = { m, v: PaintEngine.LATEST, color: BLUE };
+    const light = [[14, 40], [66, 40]];
+    const fresh = PaintEngine.createPaintSession(page);
+    const only = draw(fresh, look, light);
+    const session = PaintEngine.createPaintSession(page);
+    const heavy = draw(session, look, zigzag(14, 14, 50));
+    session.applyFills([heavy]);
+    session.applyFills([]);
+    session.applyFills([only]);
+    assert.deepEqual(session.pixels, fresh.pixels, m);
+    const wiped = [heavy, { x: 40, y: 40, color: '#FFFFFF', m: 'erase', v: 6 }, only];
+    session.applyFills(wiped);
+    assert.deepEqual(session.pixels, fresh.pixels, `${m} 지운 뒤`);
   });
 });
 

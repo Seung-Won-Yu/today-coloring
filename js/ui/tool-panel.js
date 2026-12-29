@@ -28,8 +28,10 @@
     const session = window.PaintEngine.createPaintSession(page);
     const stroke = session.openStroke({ x: 20, y: 30, color, v: window.PaintEngine.LATEST, w: medium === "air" ? brush * 1.5 : brush, ...(medium === "marker" ? {} : { m: medium }) });
     const recorder = window.Stroke.createRecorder(2, stroke.add);
-    for (let step = 0; step <= 40; step++) {
-      const t = step / 40;
+    // 문질러 쌓이는 재료는 세 번 오가며 그어야 제 색이 보인다.
+    const steps = window.Rub.canRub(medium) ? 120 : 40;
+    for (let step = 0; step <= steps; step++) {
+      const t = step <= 40 ? step / 40 : Math.abs(step - 80) / 40;
       recorder.add(20 + t * (width - 40), height / 2 + Math.sin(t * Math.PI * 2) * 9, 0.25 + Math.sin(t * Math.PI) * 0.7);
     }
     stroke.end(recorder.end());

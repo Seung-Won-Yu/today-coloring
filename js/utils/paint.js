@@ -8,6 +8,7 @@
 //   함께 쓰는 것  r [돌리는 수, 뒤집는지]  짝이 되는 자리에도 똑같이 칠한다 (symmetry.js)
 //   m  재료 (materials.js). 없으면 고르게 칠하는 마카다. erase 는 지우개, blend 는 블렌딩.
 //   v  칠하는 방식. 3 부터 결이 있는 재료에 명암이 들어가고, 4 부터 수채가 물처럼 번진다. 5 로 칠하기 시작한 그림은 윤곽선이 옆 색으로 물든다.
+//      6 부터 붓질이 문지르는 만큼 쌓인다 (rub.js). 아직 쌓이지 않는 재료의 붓질은 5 로 적는다.
 //      그보다 앞의 번호로 저장된 그림은 예전 모습 그대로 칠한다.
 (function() {
   const { MIN_CELL_PIXELS, WHITE_LINE_ALPHA, UNDER_LINE_OFFSETS, findInner, findInside } = window.PaintPage;
@@ -35,7 +36,9 @@
   // 명암이 없던 때의 v
   const FLAT = 2;
   // 새로 칠할 때 적는 v
-  const LATEST = STAINED_SINCE;
+  const LATEST = window.Rub.SINCE;
+  // 붓질을 새로 적을 때의 v. 쌓이는 방식이 아직 없는 재료는 나중에 방식이 바뀌어도 그대로 열리도록 앞 번호로 적는다.
+  const pickStrokeLook = (name) => window.Rub.canRub(name) ? LATEST : STAINED_SINCE;
   // 붓으로 이만큼 채운 칸은 칠한 칸으로 센다.
   const ENOUGH_COVER = 0.5;
   // 붓질을 바로 되돌릴 수 있게 들고 있는 긋기 전 모습의 크기 (픽셀)
@@ -234,9 +237,17 @@
       return ink;
     }
 
-    function warmUp() {
+    // 준비할 것을 하나씩 해 두고, 더 남았는지 알려 준다. tip 은 쥐고 있는 붓. 붓질하지 않을 때는 주지 않는다.
+    const readyTips = new Set();
+    function warmUp(tip) {
+      const isWaiting = () => preparations.length > 0 || Boolean(tip) && !readyTips.has(tip);
       if (preparations.length > 0) preparations.shift()();
-      return preparations.length > 0;
+      else if (isWaiting()) {
+        readyTips.add(tip);
+        openInk();
+        window.Rub.prepare(tip);
+      }
+      return isWaiting();
     }
 
     // isChanged[칸 번호] 가 1 인 칸과, 그 색이 닿을 수 있는 둘레만 다시 그린다. 붓질이 얹힌 자리는 그대로 둔다.
@@ -488,6 +499,7 @@
         },
         flush: () => publish(stroke.flush()),
         cancel: () => publish(stroke.cancel()),
+        fullness: stroke.fullness,
         // text 는 다듬은 점들. 기록으로 남길 것을 돌려준다. 이미 그려져 있으므로 applyFills 가 다시 그리지 않는다.
         end(text) {
           const done = { ...fill, s: text };
@@ -681,5 +693,5 @@
     return { page, width, height, pixels, isStained: () => isStained, readStains, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear: findNearestCell, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { LATEST, WASHED: WASHED_SINCE, FLAT, createPaintSession, suggestFills, countPaint, pickLook };
+  window.PaintEngine = { LATEST, pickStrokeLook, WASHED: WASHED_SINCE, FLAT, createPaintSession, suggestFills, countPaint, pickLook };
 })();

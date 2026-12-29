@@ -13,7 +13,7 @@
   const FOLLOW = { pen: 0.82, mouse: 0.6, touch: 0.6 };
   // 펜을 이보다 눕히면(라디안) 넓고 옅게 칠한다.
   const TILTED = 0.75;
-  const { LATEST } = window.PaintEngine;
+  const { LATEST, pickStrokeLook } = window.PaintEngine;
   // 칠할 칸이 없는 자리에서 시작한 움직임
   const IDLE = { end() {} };
 
@@ -73,7 +73,7 @@
       const { tool, medium, color, size, opacity, spin, isFree } = paint;
       const name = tool === "brush" ? medium : tool;
       const isTilted = event.pointerType === "pen" && Number.isFinite(event.altitudeAngle) && event.altitudeAngle < TILTED;
-      const fill = { ...start, color, v: LATEST, w: isTilted ? Math.round(size * 2.4) : size };
+      const fill = { ...start, color, v: pickStrokeLook(name), w: isTilted ? Math.round(size * 2.4) : size };
       if (name !== "marker") fill.m = name;
       const strength = Math.round(opacity * (isTilted ? 0.55 : 1));
       if (strength < 100 && tool === "brush") fill.o = strength;
@@ -104,7 +104,7 @@
           // 한 화면 사이에 지나간 자리까지 모두 받아 곡선이 각지지 않게 한다.
           const events = moved.getCoalescedEvents ? moved.getCoalescedEvents() : [];
           const distance = (events.length > 0 ? events : [moved]).reduce((sum, each) => sum + step(each), 0);
-          if (distance > 0) onRub(distance, name);
+          if (distance > 0) onRub(distance, name, stroke.fullness());
           later(() => put(stroke.flush()));
         },
         end() {

@@ -112,7 +112,7 @@
   }
 
   // apiRef 로 색칠 화면에 넘겨주는 것: 붓, 진행률, 남은 칸, 작은 그림 만들기, 확대한 선
-  // brush 는 { onFill, onRub, onPick, isCalm }. 색칠 화면에서만 준다.
+  // brush 는 { tip, onReady, onFill, onRub, onPick, isCalm }. 색칠 화면에서만 준다. tip 은 쥐고 있는 붓이고, 미리 준비할 것이 다 되면 onReady 를 부른다.
   // willPaint 는 곧 이 자리에서 칠해질 그림인지. 다 칠한 그림을 보여 주기만 할 때는 주지 않는다.
   // finish 는 완성작의 화풍 (finish.js)
   function CanvasArt({ art, fills, finish, apiRef, brush, willPaint = Boolean(brush), onDraw }) {
@@ -132,6 +132,7 @@
     const finishKey = finish ? window.Finish.keyOf(finish) : "";
     const light = finish ? window.Relight.lightOf(art, finish) : null;
     const lightRef = React.useRef(null);
+    const tip = brush && brush.tip;
 
     React.useEffect(() => {
       let cancelled = false;
@@ -180,7 +181,7 @@
         canvas: canvasRef.current,
         session,
         onFill: (fill) => brushOptionsRef.current.onFill(fill),
-        onRub: (distance, name) => brushOptionsRef.current.onRub(distance, name),
+        onRub: (...rubbed) => brushOptionsRef.current.onRub(...rubbed),
         onPick: (color) => brushOptionsRef.current.onPick(color),
         onPut: (area) => { if (sharpRef.current) sharpRef.current.refresh(area); },
         onTrace: setTrace,
@@ -197,10 +198,13 @@
     React.useEffect(() => {
       if (!session || !willPaint) return undefined;
       let timer = 0;
-      const prepare = () => { if (session.warmUp()) timer = window.setTimeout(prepare, WARM_UP_GAP); };
+      const prepare = () => {
+        if (session.warmUp(tip)) timer = window.setTimeout(prepare, WARM_UP_GAP);
+        else if (brushOptionsRef.current) brushOptionsRef.current.onReady();
+      };
       timer = window.setTimeout(prepare, WARM_UP_DELAY);
       return () => window.clearTimeout(timer);
-    }, [session]);
+    }, [session, tip]);
 
     React.useEffect(() => () => { if (apiRef) apiRef.current = null; }, []);
 

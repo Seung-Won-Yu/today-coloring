@@ -40,4 +40,4 @@ export function createStorage(initial = {}, limit = Infinity) {
 export const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // 색칠 엔진을 이루는 파일들
-export const ENGINE = ['texture', 'paint-page', 'materials', 'line-color', 'stroke', 'symmetry', 'ink', 'painterly', 'paint'].map((name) => `js/utils/${name}.js`);
+export const ENGINE = ['texture', 'paint-page', 'materials', 'line-color', 'stroke', 'symmetry', 'ink', 'painterly', 'rub', 'paint'].map((name) => `js/utils/${name}.js`);

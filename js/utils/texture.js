@@ -173,6 +173,8 @@
     FOIL_SIZE,
     createClouds,
     getPaperTile: once(() => createTooth([[256, 0.5], [128, 0.34], [47, 0.16]], 31)),
+    // 색연필로 문지르는 종이. 손끝에 걸리는 결이 보이도록 알갱이가 조금 더 굵다.
+    getSketchTile: once(() => createTooth([[168, 0.5], [92, 0.36], [38, 0.14]], 83)),
     getCrayonTile: once(() => createWax(47)),
     getFoilTile: once(() => createFoil(59)),
     getGlitterTile: once(() => createGlitter(71)),

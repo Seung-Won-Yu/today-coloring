@@ -79,9 +79,11 @@
     // 붓질이나 그러데이션이 닿은 자리, 그 자리가 종이를 가린 정도
     const touched = new Uint8Array(total);
     const cover = new Uint8Array(total);
+    // 쌓인 물감의 두께. 문질러 쌓는 재료만 적는다.
+    const body = new Uint8Array(total);
     // 지금 긋는 붓질 하나만 쓰는 자리: 묻은 양과, 긋기 전의 모습
     const wet = new Float32Array(total);
-    const before = { colors: new Uint32Array(total), touched: new Uint8Array(total), cover: new Uint8Array(total) };
+    const before = { colors: new Uint32Array(total), touched: new Uint8Array(total), cover: new Uint8Array(total), body: new Uint8Array(total) };
     const mixed = new Uint32Array(total);
 
     const rowsOf = ({ minX, minY, maxX, maxY }, visit) => {
@@ -164,7 +166,9 @@
     //   allows(칸 번호)  이 칸들에만 얹는다. 되돌리기 뒤에 일부 칸만 다시 그릴 때 쓴다.
     function openStroke(fill, allows = () => true) {
       const name = fill.m || "marker";
-      const tip = TIPS[name];
+      const { Rub } = window;
+      const isRubbed = fill.v >= Rub.SINCE && Rub.canRub(name);
+      const tip = isRubbed ? Rub.TIPS[name] : TIPS[name];
       const code = CODES[name];
       const [r, g, b] = channels(fill.color);
       const ink = { code, r, g, b, opacity: (fill.o || 100) / 100 };
@@ -177,11 +181,58 @@
       const isOpen = isFree ? (owner) => opened[owner] === 1 : (owner, label) => owner === label;
       const mix = name === "blend" ? createMixer(fill.w / 2, isOpen) : null;
       const comb = tip.hasBristles ? window.Painterly.createComb(fill) : null;
+      const rub = isRubbed ? Rub.openRub(name, {
+        fill, color: [r, g, b], opacity: ink.opacity, pixels, width, body, before,
+        paper: (pos) => 1 - lineAlpha[pos] / 255,
+        wetOf: (pos) => wet[pos],
+        sameCell: (pos, at) => at >= 0 && at < total && owners[at] === owners[pos]
+      }) : null;
       const between = ([low, high], p) => low + (high - low) * p;
       const radiusAt = (p) => Math.max(MIN_RADIUS, fill.w / 2 * between(tip.size, p));
       const join = (area, minX, minY, maxX, maxY) => area
         ? { minX: Math.min(area.minX, minX), minY: Math.min(area.minY, minY), maxX: Math.max(area.maxX, maxX), maxY: Math.max(area.maxY, maxY) }
         : { minX, minY, maxX, maxY };
+
+      const keepBefore = (pos, owner) => {
+        before.colors[pos] = colors[pos];
+        before.touched[pos] = touched[pos];
+        before.cover[pos] = cover[pos];
+        before.body[pos] = body[pos];
+        seen.add(owner);
+      };
+      const boxOf = (cx, cy, radius) => [Math.max(0, Math.floor(cx - radius)), Math.max(0, Math.floor(cy - radius)), Math.min(width - 1, Math.ceil(cx + radius)), Math.min(height - 1, Math.ceil(cy + radius))];
+
+      // 지금 문지르는 자리에 얼마나 쌓였는지 (0~1)
+      let fullness = 0;
+      // 문질러 쌓는 도장. 지나갈 때마다 묻은 양을 더한다.
+      const soak = (point) => {
+        const radius = radiusAt(point.p);
+        const force = between(tip.force, point.p);
+        for (const print of prints) {
+          const { x: cx, y: cy } = print.turn(point.x, point.y);
+          const [minX, minY, maxX, maxY] = boxOf(cx, cy, radius);
+          Rub.turn(print, cx, cy, radius);
+          if (minX > maxX || minY > maxY) continue;
+          for (let y = minY; y <= maxY; y++) {
+            const dy = y + 0.5 - cy;
+            for (let x = minX, pos = y * width + minX; x <= maxX; x++, pos++) {
+              const owner = owners[pos];
+              if (isFree ? !opened[owner] : owner !== print.label) continue;
+              const dx = x + 0.5 - cx;
+              if (dx * dx + dy * dy >= radius * radius) continue;
+              const given = rub.give(print, dx, dy, radius) * force;
+              if (given <= 0) continue;
+              if (wet[pos] === 0) keepBefore(pos, owner);
+              wet[pos] = Math.min(Rub.MOST, wet[pos] + given);
+              if (rub.press) rub.press(pos, given);
+            }
+          }
+          const middle = Math.floor(cy) * width + Math.floor(cx);
+          if (print === prints[0] && wet[middle] > 0) fullness = rub.fullness(middle, wet[middle]);
+          print.fresh = join(print.fresh, minX, minY, maxX, maxY);
+          print.area = join(print.area, minX, minY, maxX, maxY);
+        }
+      };
 
       const stamp = (point) => {
         const radius = radiusAt(point.p);
@@ -191,10 +242,7 @@
         const soft = radius - core;
         for (const print of prints) {
           const { x: cx, y: cy } = print.turn(point.x, point.y);
-          const minX = Math.max(0, Math.floor(cx - radius));
-          const maxX = Math.min(width - 1, Math.ceil(cx + radius));
-          const minY = Math.max(0, Math.floor(cy - radius));
-          const maxY = Math.min(height - 1, Math.ceil(cy + radius));
+          const [minX, minY, maxX, maxY] = boxOf(cx, cy, radius);
           if (comb) comb.turn(print, cx, cy);
           if (minX > maxX || minY > maxY) continue;
           for (let y = minY; y <= maxY; y++) {
@@ -214,12 +262,7 @@
                 strength *= comb.load;
               }
               const now = wet[pos];
-              if (now === 0) {
-                before.colors[pos] = colors[pos];
-                before.touched[pos] = touched[pos];
-                before.cover[pos] = cover[pos];
-                seen.add(owner);
-              }
+              if (now === 0) keepBefore(pos, owner);
               if (tip.builds) wet[pos] = now + (1 - now) * strength;
               else if (strength > now) wet[pos] = strength;
             }
@@ -228,18 +271,21 @@
           print.area = join(print.area, minX, minY, maxX, maxY);
         }
       };
-      const path = window.Stroke.createPath(stamp, (p) => Math.max(0.6, radiusAt(p) * 2 * tip.step));
+      const path = window.Stroke.createPath(rub ? soak : stamp, (p) => Math.max(0.6, radiusAt(p) * 2 * tip.step));
 
       const flush = () => prints.filter((print) => print.fresh).map((print) => {
-        const area = print.fresh;
+        // 둘레의 두께를 보고 빛을 정하는 재료는 바뀐 자리의 바로 옆까지 다시 얹는다.
+        const spread = rub ? tip.reach : 0;
+        const area = clip({ minX: print.fresh.minX - spread, minY: print.fresh.minY - spread, maxX: print.fresh.maxX + spread, maxY: print.fresh.maxY + spread });
         print.fresh = null;
         for (let y = area.minY; y <= area.maxY; y++) {
           for (let x = area.minX, pos = y * width + area.minX; x <= area.maxX; x++, pos++) {
             const amount = wet[pos];
             if (amount === 0 || !isFree && owners[pos] !== print.label) continue;
-            const laid = materials.lay(pos, x, y, before.colors[pos], amount, ink, mix ? mix(pos, isFree ? 0 : print.label) : mixed[pos]);
+            const laid = rub ? rub.lay(pos, x, y, before.colors[pos], amount) : materials.lay(pos, x, y, before.colors[pos], amount, ink, mix ? mix(pos, isFree ? 0 : print.label) : mixed[pos]);
             if (code === CODES.blend) cover[pos] = before.cover[pos];
             else cover[pos] = code === CODES.erase ? before.cover[pos] * (1 - laid) : before.cover[pos] + (255 - before.cover[pos]) * laid;
+            if (code === CODES.erase) body[pos] = before.body[pos] * (1 - laid);
             touched[pos] = isMark ? before.touched[pos] || LAID : mark;
           }
         }
@@ -251,6 +297,7 @@
         add: path.add,
         flush,
         labels: () => seen,
+        fullness: () => fullness,
         // 다 그었다. 되돌릴 때 쓸 긋기 전의 모습을 돌려준다.
         end(keepsPatch) {
           path.end();
@@ -263,7 +310,7 @@
               rowsOf(area, (from, end) => { for (let pos = from; pos < end; pos++, to++) copy[to] = wet[pos] > 0 ? old[pos] : now[pos]; });
               return copy;
             };
-            return { area, colors: cut(colors, before.colors), touched: cut(touched, before.touched), cover: cut(cover, before.cover) };
+            return { area, colors: cut(colors, before.colors), touched: cut(touched, before.touched), cover: cut(cover, before.cover), body: cut(body, before.body) };
           }) : null;
           dry();
           return { areas, patch };
@@ -277,6 +324,7 @@
               colors[pos] = before.colors[pos];
               touched[pos] = before.touched[pos];
               cover[pos] = before.cover[pos];
+              body[pos] = before.body[pos];
             }
           }));
           dry();
@@ -294,6 +342,7 @@
           colors.set(cut("colors"), from);
           touched.set(cut("touched"), from);
           cover.set(cut("cover"), from);
+          body.set(cut("body"), from);
           row++;
         });
       });
@@ -316,6 +365,7 @@
           materials.tint(pos, x, y, color[0], color[1], color[2], code, true);
           touched[pos] = code === CODES.glass ? LEADED : LAID;
           cover[pos] = 255;
+          body[pos] = 0;
         }
       }
     }
@@ -327,6 +377,7 @@
         for (let pos = from; pos < to; pos++) if (owners[pos] === label) {
           touched[pos] = 0;
           cover[pos] = isFilled ? 255 : 0;
+          body[pos] = 0;
         }
       });
     }

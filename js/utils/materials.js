@@ -61,6 +61,17 @@
   // 기름에 갠 물감은 색연필보다 색이 깊다.
   const OIL_VIVID = 1.24;
 
+  // 밝은 물감일수록 그늘을 옅게 한다. 흰색과 노랑이 회색이나 흙빛으로 탁해지지 않는다.
+  const shadeOf = (r, g, b) => 1 - 0.66 * ease(150, 250, r * 0.3 + g * 0.59 + b * 0.11);
+  const soften = (level, shade) => level < 128 ? (level - 128) / 127 * shade : (level - 128) / 127;
+  // 유화 물감 한 점. tone 은 밝기, warmth 는 빛깔의 기울기, relief 는 두께에 닿은 빛 (모두 -1~1)
+  function oilChannel(value, index, tone, warmth, relief) {
+    let paint = tone < 0 ? value * (1 + tone * 1.15) + value * value / 255 * -tone * 0.5 : value * (1 + tone * 0.34) + (SUNLIT[index] - value) * tone * 0.36;
+    paint += (index === 0 ? 17 : index === 2 ? -19 : 1) * warmth;
+    paint = paint < 0 ? 0 : paint > 255 ? 255 : paint;
+    return relief > 0 ? paint + (255 - paint) * relief * 0.55 : paint * (1 + relief * 0.55);
+  }
+
   // page 한 장에 색을 얹는 도구. 결은 처음 쓸 때 한 번만 준비한다.
   function createMaterials(page, pixels) {
     const { width, base, lineAlpha, labels } = page;
@@ -98,16 +109,6 @@
       return 1 + (paperTone(T.getPaperTile(), x, y) - 0.5) * 0.05;
     }
 
-    // 밝은 물감일수록 그늘을 옅게 한다. 흰색과 노랑이 회색이나 흙빛으로 탁해지지 않는다.
-    const shadeOf = (r, g, b) => 1 - 0.66 * ease(150, 250, r * 0.3 + g * 0.59 + b * 0.11);
-    const soften = (level, shade) => level < 128 ? (level - 128) / 127 * shade : (level - 128) / 127;
-    // 유화 물감 한 점. tone 은 밝기, warmth 는 빛깔의 기울기, relief 는 두께에 닿은 빛 (모두 -1~1)
-    function oilChannel(value, index, tone, warmth, relief) {
-      let paint = tone < 0 ? value * (1 + tone * 1.15) + value * value / 255 * -tone * 0.5 : value * (1 + tone * 0.34) + (SUNLIT[index] - value) * tone * 0.36;
-      paint += (index === 0 ? 17 : index === 2 ? -19 : 1) * warmth;
-      paint = paint < 0 ? 0 : paint > 255 ? 255 : paint;
-      return relief > 0 ? paint + (255 - paint) * relief * 0.55 : paint * (1 + relief * 0.55);
-    }
     let oil = null;
     let wash = null;
     let film = null;
@@ -273,5 +274,5 @@
     return { tint, lay, preparations, setStained: (next) => { isStained = next; } };
   }
 
-  window.Materials = { CODES, WASH, TIPS, createMaterials };
+  window.Materials = { CODES, WASH, TIPS, shadeOf, oilChannel, createMaterials };
 })();
