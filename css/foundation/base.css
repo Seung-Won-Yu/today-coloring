@@ -101,7 +101,7 @@ button:disabled { cursor:default; }
 /* 크게 걸 때 표지 위에 겹치는 도안의 선 */
 /* 선만 있는 도안은 바탕이 비어 있어 종이를 깔아 준다. */
 .artwork-image--paper { background:#fff; }
-.artwork-image--lines { position:absolute; inset:0; mix-blend-mode:multiply; }
+.artwork-image--lines { position:absolute; inset:0; mix-blend-mode:multiply; opacity:.35; }
 
 /* ── 버튼 ── */
 .bigbtn {

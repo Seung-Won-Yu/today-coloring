@@ -5,7 +5,7 @@
   const WARM_UP_DELAY = 60;
   const WARM_UP_GAP = 20;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
-  const COVERS_VERSION = "6";
+  const COVERS_VERSION = "7";
 
   // 화면에 rootMargin 만큼 가까워졌는지. 화면마다 안에서 스크롤하므로 그 화면을 기준으로 잰다.
   // 앱을 막 켰을 때는 보이는 것만 친다. 화면 밖 그림을 함께 받으면 첫 화면이 늦어진다.

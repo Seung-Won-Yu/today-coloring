@@ -146,8 +146,8 @@
       paintRef.current = next;
       onPaintChange(next);
     };
-    // 색마다 다른 음. 도안에 어울리는 여덟 색이 한 음계를 이룬다.
-    const ringFor = (used) => Math.max(0, sets[0].colors.findIndex((item) => item.c === used));
+    // 색마다 다른 음. 묶음 하나의 여덟 색이 한 음계를 이룬다.
+    const ringFor = (used) => Math.max(0, ...sets.map(({ colors }) => colors.findIndex((item) => item.c === used)));
     // 한 번에 여러 칸을 이어 칠하면 화면이 다시 그려지기 전에 다음 칸이 들어온다.
     const addFill = (fill) => {
       const current = paintRef.current;

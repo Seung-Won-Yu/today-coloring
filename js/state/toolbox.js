@@ -20,19 +20,25 @@
     { id: "glitter", name: "반짝이" }
   ];
   const SIZE_STEP = 1.16;
-  const FIRST_COLOR_INDEX = 2;
-  const RECENT_LIMIT = 12;
+  const RECENT_LIMIT = 8;
 
-  // 도안에서 고를 수 있는 조합. 사진으로 만든 내 도안이면 그 사진에서 뽑은 색이 맨 앞에 온다. 도안에 어울리는 조합이 그다음이다.
+  // 도안에서 고를 수 있는 조합. 그 그림의 색과 거기에 아침·저녁·밤의 빛을 비춘 묶음이 앞에 오고(moods.js), 어디에나 쓰는 조합이 이어진다.
   function listSets(art) {
-    const own = window.COLOR_SETS.filter((set) => set.id === art.set);
-    return [...(art.ownSet ? [art.ownSet] : []), ...own, ...window.COLOR_SETS.filter((set) => set.id !== art.set)];
+    const base = art.ownSet || window.COLOR_SETS.find((set) => set.id === art.set) || window.COLOR_SETS[0];
+    const moods = window.Moods.listMoods(art, base);
+    return [...moods, ...window.COLOR_SETS.filter((set) => !moods.includes(set))];
   }
 
-  // 이어 칠하면 마지막에 쓰던 색에서, 처음이면 도안에 어울리는 조합에서 시작한다.
+  // 흰 종이에 칠했을 때 가장 또렷한 색
+  function pickVivid(colors) {
+    const strength = ({ c }) => { const [, a, b] = window.Ink.toLab(c); return Math.hypot(a, b); };
+    return colors.reduce((best, item) => strength(item) > strength(best) ? item : best).c;
+  }
+
+  // 이어 칠하면 마지막에 쓰던 색에서, 처음이면 그 그림의 색에서 시작한다.
   function chooseFirstColor(art, fills) {
     const last = [...fills].reverse().find((fill) => fill.m !== "erase" && fill.m !== "blend");
-    return last ? last.color : listSets(art)[0].colors[FIRST_COLOR_INDEX].c;
+    return last ? last.color : pickVivid(listSets(art)[0].colors);
   }
 
   // 스테인드글라스 도안은 다른 재료로 칠한 칸이 생기기 전까지 유리로 연다. 다른 도안에서 쓰던 재료는 그대로 남는다.

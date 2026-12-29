@@ -302,9 +302,9 @@ function paintFlat({ labels, cells }, picks, line) {
   return { data, width, height };
 }
 
-// 칸의 색을 선 밑까지 밀어 넣는다. 그래야 화면에 겹쳤을 때 선 옆에 흰 틈이 보이지 않는다.
+// 칸의 색을 선 밑까지 밀어 넣는다. 그래야 화면에 겹쳤을 때 선 옆에 흰 틈이 보이지 않고, 선에 그 색이 밴다.
 function reachUnderLines(labels) {
-  const REACH = 5;
+  const REACH = 9;
   let current = labels;
   [1, W].forEach((step) => {
     const next = Uint16Array.from(current);

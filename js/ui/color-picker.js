@@ -93,9 +93,10 @@
     return e("div", { className: "tones", role: "group", "aria-label": "밝기 단계" }, tones.map((tone, index) => e(Swatch, { key: index, color: tone, name: `밝기 ${index + 1}단계`, isOn: tone === color, onSelect })));
   }
 
-  // 조합마다 한 줄. 휴대폰에서는 옆으로, 넓은 화면에서는 아래로 이어진다.
-  function PaletteList({ sets, recent, color, onSelect }) {
-    const groups = [...(recent.length > 0 ? [{ id: "recent", name: "최근", colors: recent.map((c) => ({ c, name: "최근에 쓴 색" })) }] : []), ...sets, { id: "all", name: "낱색", colors: window.PALETTE }];
+  // 조합마다 한 줄. 휴대폰에서는 옆으로, 넓은 화면에서는 아래로 이어진다. 맨 앞 조합은 최근 색이 늘어도 제자리에 있다.
+  function PaletteList({ sets: [main, ...rest], recent, color, onSelect }) {
+    const used = recent.length > 0 ? [{ id: "recent", name: "최근", colors: recent.map((c) => ({ c, name: "최근에 쓴 색" })) }] : [];
+    const groups = [main, ...used, ...rest, { id: "all", name: "낱색", colors: window.PALETTE }];
     return e("div", { className: "palettes" }, groups.map((group) => e("section", { key: group.id, className: "palette", "aria-label": group.name },
       e("h3", null, group.name),
       e("div", { className: "palette__colors" }, group.colors.map((item) => e(Swatch, { key: item.c, color: item.c, name: item.name, isOn: item.c === color, onSelect })))

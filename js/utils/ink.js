@@ -342,5 +342,5 @@
     return { owners, touched, cover, imagesOf, openStroke, pastePatch, layGradient, clearCell, measureCover, around };
   }
 
-  window.Ink = { LEADED, openOwners, createInk, createTones, mixColors };
+  window.Ink = { LEADED, openOwners, createInk, createTones, mixColors, toLab, fromLab: (lab) => toHex(fromLab(lab)) };
 })();

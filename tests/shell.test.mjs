@@ -9,7 +9,7 @@ import { ITEMS } from "../scripts/lineart/items.mjs";
 import { SCENES } from "../scripts/lineart/scenes/index.mjs";
 import { slimPath } from "../scripts/lineart/slim.mjs";
 import { listShellFiles, stamp } from "../scripts/stamp.mjs";
-import { loadScripts, plain } from "./helpers.mjs";
+import { ENGINE, loadScripts, plain } from "./helpers.mjs";
 
 const exists = (path) => existsSync(new URL("../" + path.split("?")[0], import.meta.url));
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -102,6 +102,29 @@ test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합�
     assert.equal(new Set(set.colors.map((item) => item.c)).size, 8, set.name);
     assert.ok(set.colors.every((item) => /^#[0-9A-F]{6}$/.test(item.c) && item.name), set.name);
   });
+});
+
+test("벽에 거는 도안마다 그 그림의 색 여덟 개와, 아침·저녁·밤의 묶음이 있다", () => {
+  const app = loadScripts([...["palette", "lineart", "artworks", "art-colors"].map((name) => `js/data/${name}.js`), ...ENGINE, "js/utils/color-guide.js", "js/utils/moods.js"]);
+  const lightness = (colors) => colors.reduce((sum, { c }) => sum + app.Ink.toLab(c)[0], 0) / colors.length;
+  app.WALL_ARTWORKS.forEach((art) => {
+    assert.ok(app.ART_COLORS[art.id], `${art.id}: python3 scripts/art_colors.py`);
+    const sets = app.Moods.listMoods(art, app.COLOR_SETS[0]);
+    assert.deepEqual(plain(sets.map((set) => set.id)), ["art", "dawn", "sunset", "midnight"]);
+    sets.forEach((set) => {
+      assert.equal(new Set(set.colors.map(({ c }) => c)).size, 8, `${art.id} ${set.name}`);
+      assert.ok(set.colors.every(({ c, name }) => /^#[0-9A-F]{6}$/.test(c) && name), `${art.id} ${set.name}`);
+    });
+    const [, dawn, sunset, midnight] = sets.map((set) => lightness(set.colors));
+    assert.ok(dawn > sunset && sunset > midnight, `${art.id}: 아침이 가장 밝고 밤이 가장 어둡다`);
+  });
+});
+
+test("정해 둔 여덟 색이 없는 도안은 권하는 조합에서 아침·저녁·밤을 만든다", () => {
+  const app = loadScripts(["js/data/palette.js", ...ENGINE, "js/utils/color-guide.js", "js/utils/moods.js"]);
+  const [main, ...moods] = app.Moods.listMoods({ id: "own-1" }, app.COLOR_SETS[3]);
+  assert.equal(main, app.COLOR_SETS[3]);
+  assert.deepEqual(plain(moods.map((set) => set.colors.length)), [8, 8, 8]);
 });
 
 test("글자가 어느 바탕에서도 또렷하다 (명도 대비 4.5 이상)", () => {

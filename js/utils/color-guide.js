@@ -175,5 +175,5 @@
     return Array.from({ length: Math.ceil(fills.length / size) }, (_, index) => fills.slice(index * size, (index + 1) * size));
   }
 
-  window.ColorGuide = { canGuide, load, readGuide, guideFromPhoto, guideFromPlan, paintAll };
+  window.ColorGuide = { nameOf: (hex) => findName(channels(hex)), canGuide, load, readGuide, guideFromPhoto, guideFromPlan, paintAll };
 })();
