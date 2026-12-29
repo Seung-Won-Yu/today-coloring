@@ -15,6 +15,8 @@
   const { shadeOf, oilChannel, shine } = window.Materials;
   // 이 v 부터 문지르는 만큼 쌓인다.
   const SINCE = 6;
+  // 이 v 부터 색연필과 크레용도 같은 재료로 문지른 만큼만 짙어진다. 6 은 밑에 깔린 다른 재료의 두께까지 셌다.
+  const OWN_SINCE = 7;
   const LINES = 256;
   const LEADS = 8;
   // 왼쪽 위에서 비추는 빛
@@ -87,22 +89,26 @@
 
   const toneTile = (tile, size, x, y) => tile[(y & size - 1) * size + (x & size - 1)] / 255;
 
-  function openPencil({ fill, color: [r, g, b], pixels, paper, body, before, opacity }) {
+  const pileOf = ({ v }, before, rubbedOf) => v >= OWN_SINCE ? rubbedOf : (pos) => before.body[pos];
+
+  function openPencil({ fill, color: [r, g, b], pixels, paper, body, before, rubbedOf, opacity }) {
     const T = window.PaintTexture;
     const tooth = T.getSketchTile();
     const lead = openLeads()[Math.abs(fill.x * 31 + fill.y * 17) % LEADS];
+    const piled = pileOf(fill, before, rubbedOf);
     const FLOW = TIPS.pencil.step / 0.7;
     return {
       // 얼마나 쌓였는지 (0~1). 소리와 진동이 따라간다.
-      fullness: (pos, wet) => Math.min(1, (before.body[pos] / PASS + wet) / 6),
+      fullness: (pos, wet) => Math.min(1, (piled(pos) / PASS + wet) / 6),
       give({ heading }, dx, dy, radius) {
         const far = Math.sqrt(dx * dx + dy * dy) / radius;
         const line = heading.isKnown ? lead[Math.round(dy * heading.cos - dx * heading.sin) + 128 & LINES - 1] : 1;
         return FLOW * (1 - ease(0.6, 1, far)) * line;
       },
       lay(pos, x, y, below, wet) {
-        const laid = before.body[pos] / PASS;
-        const filled = Math.max(Math.min(1, laid * 0.4), before.cover[pos] / 255 * 0.8);
+        // 종이 골은 어떤 재료로든 메워지지만, 짙어지는 것은 같은 재료로 문지른 만큼이다.
+        const laid = piled(pos) / PASS;
+        const filled = Math.max(Math.min(1, before.body[pos] / PASS * 0.4), before.cover[pos] / 255 * 0.8);
         // 오목한 자리일수록 여러 번 지나가야 묻는다. 이미 메워진 종이에는 바로 묻는다.
         const need = toneTile(tooth, T.TOOTH_SIZE, x, y) * 1.7 * (1 - filled * 0.8);
         // 심이 스치기만 해도 옅은 막이 깔리고, 그 위에 결이 선다.
@@ -273,18 +279,19 @@
   const deepen = (value, deep) => value * (1 - deep) + value * value / 255 * deep;
 
   // 크레용. 밀랍이 도톰하게 쌓여 결을 따라 윤이 난다.
-  function openCrayon({ fill, color: [r, g, b], pixels, paper, body, before, opacity }) {
+  function openCrayon({ fill, color: [r, g, b], pixels, paper, body, before, rubbedOf, opacity }) {
     const T = window.PaintTexture;
     const wax = T.getCrayonTile();
     const lead = openLeads()[Math.abs(fill.x * 17 + fill.y * 31) % LEADS];
+    const piled = pileOf(fill, before, rubbedOf);
     const FLOW = TIPS.crayon.step / 0.78;
     const shade = shadeOf(r, g, b);
     return {
-      fullness: (pos, wet) => Math.min(1, (before.body[pos] / PASS + wet) / 6),
+      fullness: (pos, wet) => Math.min(1, (piled(pos) / PASS + wet) / 6),
       give: (print, dx, dy, radius) => FLOW * (1 - ease(0.74, 1, Math.sqrt(dx * dx + dy * dy) / radius)) * (0.55 + leadAt(lead, print, dx, dy) * 0.45),
       lay(pos, x, y, below, wet) {
-        const laid = before.body[pos] / PASS;
-        const filled = Math.max(Math.min(1, laid * 0.3), before.cover[pos] / 255 * 0.6);
+        const laid = piled(pos) / PASS;
+        const filled = Math.max(Math.min(1, before.body[pos] / PASS * 0.3), before.cover[pos] / 255 * 0.6);
         const need = toneTile(wax, T.TOOTH_SIZE, x, y) * 1.45 * (1 - filled * 0.75);
         const amount = ease(need - 0.45, need + 0.3, wet) * 0.97 * opacity;
         const total = Math.min(MOST, laid + wet);
@@ -489,5 +496,5 @@
   };
   const prepare = (name) => { if (TILES[name]) TILES[name](); };
 
-  window.Rub = { SINCE, TIPS, MOST, TAPS, canRub, prepare, turn, openRub: (name, tools) => OPENS[name](tools) };
+  window.Rub = { SINCE, LATEST: OWN_SINCE, TIPS, MOST, TAPS, canRub, prepare, turn, openRub: (name, tools) => OPENS[name](tools) };
 })();

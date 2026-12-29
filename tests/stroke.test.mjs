@@ -86,6 +86,19 @@ test('쌓이는 방식이 생기기 전에 적은 붓질은 그때 모습 그대
   assert.deepEqual([4, 5].map(print), ['96e095e2acdd8e4a', '53a0908f2bda4be6']);
 });
 
+test('v 6 으로 적은 붓질은 다른 재료 위에 겹친 것까지 그때 모습 그대로 열린다', () => {
+  const page = createPage();
+  const hash = createHash('sha256');
+  TOOLS.filter(Rub.canRub).forEach((m) => ['oil', 'pencil'].forEach((under) => {
+    const session = PaintEngine.createPaintSession(page);
+    draw(session, { m: under, v: 6, color: RED }, zigzag(14, 14, 50));
+    draw(session, { m, v: 6, color: BLUE, w: 20, o: 80 }, zigzag(20, 20, 40));
+    hash.update(session.pixels);
+  }));
+  // 2026-12-29 11시에 공개한 판(025ab01)이 그린 그림의 지문. 바꾸지 않는다.
+  assert.equal(hash.digest('hex').slice(0, 16), '51c01d2e4f982e34');
+});
+
 test('문질러 쌓이는 재료는 지나갈 때마다 달라지고, 손을 뗐다 다시 문질러도 이어서 쌓인다', () => {
   const page = createPage();
   // 손에서 오는 점처럼 촘촘하게 오간다.
@@ -338,7 +351,7 @@ test('톡 찍기만 해도 점이 남고, 다른 재료의 두께를 제가 문�
     for (let y = 36; y < 45; y++) for (let x = 36; x < 45; x++) dark += 765 - colorAt(tapped, x, y).reduce((all, value) => all + value);
     assert.ok(dark / 81 > 40, `${m} 점: ${dark / 81}`);
   });
-  ['marker', 'air', 'metal', 'glitter', 'glass'].forEach((m) => {
+  ['pencil', 'crayon', 'marker', 'air', 'metal', 'glitter', 'glass'].forEach((m) => {
     const look = { m, v: PaintEngine.LATEST, color: BLUE };
     const line = [[20, 40], [60, 40]];
     const bare = settled(PaintEngine.createPaintSession(page), look, line);
