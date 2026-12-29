@@ -43,3 +43,16 @@ test("뒤로 미룬 파일이 없는 화면에서는 기다리지 않는다", as
   await Late.arrived;
   assert.deepEqual(added, []);
 });
+
+test("첫 화면의 그림이 온 뒤에 받고, 캔버스에 그릴 그림도 기다린다", async () => {
+  const { Late, added } = openPage(["a.js"]);
+  let arrive;
+  Late.waitFor(new Promise((resolve) => { arrive = resolve; }));
+  Late.waitFor(Promise.reject(new Error("그림이 오지 않았다")));
+  Late.loadAfterImages();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(added, []);
+  arrive();
+  await Late.arrived;
+  assert.deepEqual(added, ["a.js"]);
+});

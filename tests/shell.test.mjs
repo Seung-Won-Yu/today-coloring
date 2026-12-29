@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { render, renderList } from "../scripts/lineart/build.mjs";
-import { listChars } from "../scripts/font-chars.mjs";
+import { listChars, listFirstChars } from "../scripts/font-chars.mjs";
 import { GLASS } from "../scripts/lineart/glass.mjs";
 import { ITEMS } from "../scripts/lineart/items.mjs";
 import { SCENES } from "../scripts/lineart/scenes/index.mjs";
@@ -167,8 +167,23 @@ test("선 도안의 난이도가 칸 수와 맞는다 (60칸까지 쉬움, 200�
 });
 
 test("화면에 나오는 글자가 글꼴에 모두 들어 있다 (빠졌으면 scripts/font.py)", () => {
-  const packed = new Set(read("assets/fonts/chars.txt"));
-  assert.deepEqual([...listChars()].filter((char) => !packed.has(char)), []);
+  const [first, rest] = read("assets/fonts/chars.txt").split("\n");
+  assert.deepEqual([...listChars()].filter((char) => !first.includes(char) && !rest.includes(char)), []);
+  assert.deepEqual([...listFirstChars()].filter((char) => !first.includes(char)), [], "첫 화면의 글자는 먼저 받는 글꼴에 있어야 한다");
+});
+
+test("글꼴 두 파일은 맡은 글자가 겹치지 않고, 첫 화면 뒤에 나머지 글꼴을 부른다", () => {
+  const faces = read("css/foundation/base.css").match(/^@font-face.*$/gm);
+  const [first, rest] = read("assets/fonts/chars.txt").split("\n");
+  const covers = (face, char) => face.match(/unicode-range:([^;]+)/)[1].split(",").some((range) => {
+    const [from, to = from] = range.slice(2).split("-").map((code) => parseInt(code, 16));
+    return char.codePointAt(0) >= from && char.codePointAt(0) <= to;
+  });
+  assert.deepEqual(faces.map((face) => exists(face.match(/assets\/fonts\/[\w-]+\.woff2/)[0])), [true, true]);
+  assert.ok([...first, ..."0123456789%., "].every((char) => covers(faces[0], char) && !covers(faces[1], char)));
+  assert.ok([...rest, ..."AZaz"].every((char) => covers(faces[1], char) && !covers(faces[0], char)));
+  const [, letter] = read("js/utils/late.js").match(/REST_LETTER = "(.)"/);
+  assert.ok(rest.includes(letter));
 });
 
 test("선 도안마다 목록에 거는 표지가 있다 (없으면 scripts/guides.html)", () => {
@@ -209,6 +224,22 @@ test("첫 화면에 크게 거는 그림마다 넓은 그림과 세로 그림과
   assert.deepEqual(plain(app.FRONT_IDS), Object.keys(WIDE));
   const files = app.FRONT_IDS.flatMap((id) => [`${id}.svg`, `${id}.webp`, `${id}-tall.webp`]);
   assert.deepEqual(plain(files).filter((file) => !exists(`assets/images/front/${file}`)), []);
+});
+
+test("HTML 이 먼저 받는 그림은 그날 첫 화면에 걸리는 바로 그 그림이다", () => {
+  const code = read("index.html").match(/<script>\s*(\(function\(\) \{\s*const FRONT_IDS[\s\S]*?)<\/script>/)[1];
+  for (const [innerWidth, innerHeight] of [[390, 844], [820, 1180], [1440, 900]]) {
+    const view = { innerWidth, innerHeight, React: {}, Replay: {} };
+    const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js", "js/utils/progress.js", "js/screens/front.js"], view);
+    const arts = app.FRONT_IDS.map(app.findArtwork);
+    for (let day = 0; day < arts.length; day++) {
+      const now = new Date(2026, 11, 29 + day, 9);
+      const asked = [];
+      const document = { createElement: () => ({}), head: { append: ({ href }) => asked.push(href) } };
+      new Function("window", "document", "Date", code)(view, document, Object.assign(function() { return now; }, { UTC: Date.UTC }));
+      assert.deepEqual(asked, [app.Front.pathOf(app.ProgressRules.pickTodayArtwork(arts, now), app.Front.shapeOf()).lines]);
+    }
+  }
 });
 
 test("벽에서 내린 도안도 칠하던 사람에게는 열린다", () => {

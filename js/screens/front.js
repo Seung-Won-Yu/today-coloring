@@ -250,7 +250,9 @@
     const paths = pathOf(art, shape);
     React.useEffect(() => {
       let isGone = false;
-      loadImage(paths.painted).then((painted) => {
+      const loading = loadImage(paths.painted);
+      window.Late.waitFor(loading);
+      loading.then((painted) => {
         if (isGone) return;
         setIsBare(false);
         const paint = createFrontPaint({ node: nodeRef.current, view: viewRef.current, shape, painted, mask: keepMask(art.id, shape) });
@@ -272,5 +274,5 @@
     );
   }
 
-  window.Front = { FrontPicture };
+  window.Front = { FrontPicture, pathOf, shapeOf };
 })();

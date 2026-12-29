@@ -1,4 +1,4 @@
-// 앱 파일이 바뀌면 HTML 과 sw.js 의 버전, 오프라인용 파일 목록을 함께 맞춘다.
+// 앱 파일이 바뀌면 HTML 과 sw.js 의 버전, 오프라인용 파일 목록, 먼저 받을 첫 화면 그림의 번호를 함께 맞춘다.
 // 쓰는 법: node scripts/stamp.mjs   (tests/shell.test.mjs 가 맞춰져 있는지 확인한다)
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -13,7 +13,8 @@ const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 const normalize = (text) => text
   .replace(/\?v=[\w-]+/g, "?v=")
   .replace(/const VERSION = '[^']*'/, "const VERSION = ''")
-  .replace(/const SHELL_FILES = \[[^\]]*\]/, "const SHELL_FILES = []");
+  .replace(/const SHELL_FILES = \[[^\]]*\]/, "const SHELL_FILES = []")
+  .replace(/const FRONT_IDS = \[[^\]]*\]/, "const FRONT_IDS = []");
 
 export function listShellFiles() {
   const files = Array.from(read(PAGE).matchAll(/(?:href|src)="((?!https?:)[^"?]+)\?v=[\w-]+"/g), (match) => match[1]);
@@ -25,6 +26,7 @@ export function stamp() {
   for (const path of STAMPED) hash.update(normalize(read(path)));
   for (const file of listShellFiles()) hash.update(file).update(readFileSync(new URL(file, ROOT)));
   const version = hash.digest("hex").slice(0, 8);
+  const [, frontIds] = read("js/data/lineart.js").match(/window\.FRONT_IDS = (\[[^\]]*\])/);
   const shellList = listShellFiles().map((file) => `  '${file}'`).join(",\n");
 
   return STAMPED.map((path) => ({
@@ -34,6 +36,7 @@ export function stamp() {
       .replace(/\?v=[\w-]+/g, `?v=${version}`)
       .replace(/const VERSION = '[^']*'/, `const VERSION = '${version}'`)
       .replace(/const SHELL_FILES = \[[^\]]*\]/, `const SHELL_FILES = [\n${shellList}\n]`)
+      .replace(/const FRONT_IDS = \[[^\]]*\]/, `const FRONT_IDS = ${frontIds}`)
   }));
 }
 

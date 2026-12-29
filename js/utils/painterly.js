@@ -344,5 +344,5 @@
     return comb;
   }
 
-  window.Painterly = { BRUSHES, openBrushes, createComb, DEPTHS, DEEPEST, openOil, openWash, openFilm, openGlass };
+  window.Painterly = { createComb, DEPTHS, DEEPEST, openOil, openWash, openFilm, openGlass };
 })();

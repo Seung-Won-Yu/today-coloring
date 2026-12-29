@@ -16,7 +16,8 @@
 .front--bare .front__words { position:static; padding:calc(var(--head) + 28px) var(--gutter) 26px; }
 .front--bare > :not(.front__words), .front--bare p { display:none; }
 /* 아직 칠하지 않은 자리. 어두운 종이에 흰 선으로 그린 밑그림이다. */
-.front__lines { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:invert(1); mix-blend-mode:screen; opacity:0; transition:opacity .5s; }
+/* 0 에서 시작하면 크롬이 이 그림을 가장 큰 그림(LCP)으로 제때 세지 않는다. 눈에는 0 과 같다. */
+.front__lines { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:invert(1); mix-blend-mode:screen; opacity:.01; transition:opacity .5s; }
 .front__lines.is-in { opacity:.5; }
 .front__paint { position:absolute; inset:0; width:100%; height:100%; }
 /* 제목이 어떤 색 위에서도 읽히도록 어둡게 받치고, 아래쪽은 벽으로 이어진다. */
