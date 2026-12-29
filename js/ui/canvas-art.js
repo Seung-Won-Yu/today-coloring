@@ -326,5 +326,5 @@
     );
   }
 
-  window.ArtworkView = { toneOf, ArtworkImage, ArtworkThumb, PaintedThumb, CoverImage, PaintedPrint, CanvasArt };
+  window.ArtworkView = { toneOf, ArtworkThumb, PaintedThumb, CoverImage, PaintedPrint, CanvasArt };
 })();

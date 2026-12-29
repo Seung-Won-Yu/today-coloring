@@ -10,9 +10,6 @@ function eye(page, x, y, r) {
   page.shape(ellipse(x, y, r * 0.42), r * 0.5);
 }
 
-function scales(page, x0, y0, x1, y1, r) {
-  for (let row = 0; y0 + row * r < y1 + r; row++) for (let i = 0; x0 + i * r * 2 < x1 + r * 2; i++) page.shape(ellipse(x0 + i * r * 2 + (row % 2 ? r : 0), y0 + row * r, r, r * 1.15), 6);
-}
 // 아래에서 위로 겹치는 깃털
 function feathers(page, x0, x1, top, bottom, r) {
   for (let y = bottom, row = 0; y > top - r; y -= r * 1.1, row++) for (let x = x0 - r; x < x1 + r * 2; x += r * 2) {

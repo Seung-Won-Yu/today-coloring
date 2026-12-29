@@ -11,6 +11,8 @@
   const PROGRESS_KEY = "sori_progress_" + STORAGE_VERSION;
   const SETTINGS_KEY = "sori_settings_v1";
   const THUMB_PREFIX = "sori_thumb_v1_";
+  // 예전 버전이 남긴 것 가운데 이제 아무도 읽지 않는 항목. 칠한 기록은 들어 있지 않다.
+  const LEFTOVER_PREFIXES = ["sori_app_ver", "sori_artwork_refresh_", "sori_single_recent_"];
   const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "oil", "glass", "air", "metal", "glitter"];
   const FINISH_LOOKS = ["water", "oil", "glass"];
   const FINISH_LIGHTS = ["dusk", "night"];
@@ -52,6 +54,10 @@
       } catch (_) {
       }
     });
+  }
+
+  function clearLeftovers() {
+    LEFTOVER_PREFIXES.forEach((prefix) => removeKeys(listKeys(prefix)));
   }
 
   function isRecord(value) {
@@ -459,6 +465,7 @@
     exportRecords,
     mergeRecords,
     keepSafe,
+    clearLeftovers,
     SIZE_RANGE,
     createSettings,
     loadSettings,

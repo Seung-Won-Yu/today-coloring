@@ -74,7 +74,7 @@
 
   // page 한 장에 색을 얹는 도구. 결은 처음 쓸 때 한 번만 준비한다.
   function createMaterials(page, pixels) {
-    const { width, base, lineAlpha, labels } = page;
+    const { base, lineAlpha, labels } = page;
     const T = window.PaintTexture;
     // 선이 물드는 그림이면 여기서는 검은 선만 남긴다. 선의 색은 line-color.js 가 나중에 더한다.
     let isStained = false;

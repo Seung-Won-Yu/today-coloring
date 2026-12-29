@@ -2,7 +2,6 @@
 // 칠하는 엔진을 부르지 않는다. 다 칠한 그림을 덮어 두고 붓이 지나간 자리만 걷어 내므로, 앱이 켜지자마자 움직인다.
 (function() {
   const e = React.createElement;
-  const { toneOf } = window.ArtworkView;
   const { prefersCalm } = window.Replay;
   // 그림을 다시 구우면 올린다 (scripts/guides.html).
   const FRONT_VERSION = "1";
@@ -273,5 +272,5 @@
     );
   }
 
-  window.Front = { FrontPicture, findOnRoute, ROUTES };
+  window.Front = { FrontPicture };
 })();

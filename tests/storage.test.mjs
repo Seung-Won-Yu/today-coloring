@@ -24,6 +24,15 @@ test('옛 형식의 기록이 그림과 되돌리기 횟수를 그대로 유지�
   assert.ok(storage.getItem(PROGRESS).length < before / 20);
 });
 
+test('예전 버전이 남긴 쓰지 않는 항목만 지우고 칠한 기록과 설정은 그대로 둔다', () => {
+  const kept = { [PROGRESS]: JSON.stringify({ 'vertical-02': legacyEntry(5) }), [GALLERY]: '[]', sori_settings_v1: '{}', 'sori_thumb_v1_city-01': 'a|b', other_app: '1' };
+  const storage = createStorage({ ...kept, sori_app_ver: 'v9.1', sori_artwork_refresh_v19_14_60: '1', sori_single_recent_v1: '[]' });
+  open(storage).clearLeftovers();
+  const left = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+  assert.deepEqual(left.sort(), Object.keys(kept).sort());
+  assert.equal(storage.getItem(PROGRESS), kept[PROGRESS]);
+});
+
 test('더 오래된 배열 형식과 되돌리기 기록이 없는 형식도 열린다', () => {
   const storage = createStorage({ [PROGRESS]: JSON.stringify({ 'vertical-01': makeFills(3), 'vertical-03': { fills: makeFills(2) } }) });
   const progress = open(storage).loadProgress();

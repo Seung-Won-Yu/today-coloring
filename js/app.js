@@ -402,6 +402,7 @@
   // 내 도안을 먼저 읽어야 그 도안에 칠한 기록도 함께 열린다.
   OwnArt.load().then(() => {
     ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+    AppStorage.clearLeftovers();
     requestAnimationFrame(() => window.setTimeout(Late.loadAfterImages, 0));
   });
 })();
