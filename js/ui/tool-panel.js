@@ -26,7 +26,7 @@
     const size = width * height;
     const page = window.PaintPage.createPaintPage({ width, height, base: new Uint8ClampedArray(size * 4).fill(255), lineAlpha: new Uint8Array(size), labels: new Uint16Array(size).fill(1) });
     const session = window.PaintEngine.createPaintSession(page);
-    const stroke = session.openStroke({ x: 20, y: 30, color, v: 4, w: medium === "air" ? brush * 1.5 : brush, ...(medium === "marker" ? {} : { m: medium }) });
+    const stroke = session.openStroke({ x: 20, y: 30, color, v: window.PaintEngine.LATEST, w: medium === "air" ? brush * 1.5 : brush, ...(medium === "marker" ? {} : { m: medium }) });
     const recorder = window.Stroke.createRecorder(2, stroke.add);
     for (let step = 0; step <= 40; step++) {
       const t = step / 40;

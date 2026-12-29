@@ -8,6 +8,7 @@
   // 엔진이 다시 그려야 하는지 가르는 이름. 빛은 엔진과 상관없다.
   const keyOf = (finish) => finish ? `${finish.look || ""}${finish.bare ? "-bare" : ""}` : "";
 
+  // 선이 물들지 않던 때의 그림은 화풍을 입혀도 검은 선 그대로다 (paint.js 의 v).
   // 기록마다 바꾼 것을 기억해 둔다. 같은 기록은 늘 같은 객체라야 엔진이 달라진 칸만 다시 그린다.
   const changed = { water: new WeakMap(), oil: new WeakMap(), glass: new WeakMap() };
   function dress(fills, finish) {
@@ -16,7 +17,7 @@
     const known = changed[look];
     return fills.map((fill) => {
       if (KEPT.includes(fill.m)) return fill;
-      if (!known.has(fill)) known.set(fill, { ...fill, m: look, v: window.PaintEngine.LATEST });
+      if (!known.has(fill)) known.set(fill, { ...fill, m: look, v: Math.max(window.PaintEngine.WASHED, fill.v || 0) });
       return known.get(fill);
     });
   }

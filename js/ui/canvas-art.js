@@ -6,8 +6,6 @@
   const WARM_UP_GAP = 20;
   // 첫 화면에 거는 그림을 다시 만들면 올린다. 그래야 예전에 받아 둔 그림 대신 새 그림이 나온다.
   const COVERS_VERSION = "6";
-  // 확대한 선을 다시 그릴 때 쓰는 가장 많은 픽셀 수. 큰 화면에서 메모리를 너무 쓰지 않게 한다.
-  const LINES_LIMIT = 4000000;
 
   // 화면에 rootMargin 만큼 가까워졌는지. 화면마다 안에서 스크롤하므로 그 화면을 기준으로 잰다.
   // 앱을 막 켰을 때는 보이는 것만 친다. 화면 밖 그림을 함께 받으면 첫 화면이 늦어진다.
@@ -68,23 +66,6 @@
     );
   }
 
-  // 확대하면 캔버스의 선이 흐려진다. 화면에 보이는 자리만 원본 선(SVG)으로 또렷하게 다시 그려 그림 위에 겹친다.
-  // 그림과 함께 움직이도록 자리와 크기는 그림에서의 비율로 준다.
-  function drawSharpLines(canvas, { lines, width, height }, view) {
-    if (!view) {
-      canvas.width = canvas.height = 0;
-      return;
-    }
-    const { offsetWidth, offsetHeight } = canvas.parentElement;
-    const shownWidth = offsetWidth * view.scale * view.width;
-    const shownHeight = offsetHeight * view.scale * view.height;
-    const density = Math.min(window.devicePixelRatio, Math.sqrt(LINES_LIMIT / (shownWidth * shownHeight)));
-    canvas.width = Math.round(shownWidth * density);
-    canvas.height = Math.round(shownHeight * density);
-    Object.assign(canvas.style, { left: view.x * 100 + "%", top: view.y * 100 + "%", width: view.width * 100 + "%", height: view.height * 100 + "%" });
-    canvas.getContext("2d").drawImage(lines, view.x * width, view.y * height, view.width * width, view.height * height, 0, 0, canvas.width, canvas.height);
-  }
-
   // 색칠 엔진은 첫 화면보다 늦게 올 수 있다.
   const loadPage = (art) => window.Late.arrived.then(() => window.ArtworkAssets.loadPaintPage(art));
   const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
@@ -137,7 +118,9 @@
   function CanvasArt({ art, fills, finish, apiRef, brush, willPaint = Boolean(brush), onDraw }) {
     const canvasRef = React.useRef(null);
     const maskRef = React.useRef(null);
-    const linesRef = React.useRef(null);
+    const inkRef = React.useRef(null);
+    const stainRef = React.useRef(null);
+    const sharpRef = React.useRef(null);
     const brushRef = React.useRef(null);
     const brushOptionsRef = React.useRef(brush);
     brushOptionsRef.current = brush;
@@ -192,18 +175,21 @@
 
     React.useEffect(() => {
       if (!session || !brushOptionsRef.current) return;
+      if (inkRef.current) sharpRef.current = window.SharpLines.createSharpLines(inkRef.current, stainRef.current, session);
       brushRef.current = window.Hand.createHand({
         canvas: canvasRef.current,
         session,
         onFill: (fill) => brushOptionsRef.current.onFill(fill),
         onRub: (distance, name) => brushOptionsRef.current.onRub(distance, name),
         onPick: (color) => brushOptionsRef.current.onPick(color),
+        onPut: (area) => { if (sharpRef.current) sharpRef.current.refresh(area); },
         onTrace: setTrace,
         isCalm: () => brushOptionsRef.current.isCalm
       });
       return () => {
         brushRef.current.dispose();
         brushRef.current = null;
+        sharpRef.current = null;
       };
     }, [session]);
 
@@ -224,7 +210,7 @@
         getProgress: session.getProgress,
         getRemainingCells: session.getRemainingCells,
         getSymmetry: session.getSymmetry,
-        sharpenLines: (view) => { if (linesRef.current) drawSharpLines(linesRef.current, session.page, view); },
+        sharpenLines: (view) => { if (sharpRef.current) sharpRef.current.show(view); },
         createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
         flashRemaining(color) {
           const mask = maskRef.current;
@@ -244,7 +230,9 @@
       !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false", onLoad: (event) => event.target.classList.add("is-loaded") }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
       art.hasLights && !brush && e("div", { ref: lightRef, className: "canvas-art-light", "aria-hidden": "true" }),
-      apiRef && session && session.page.lines && e("canvas", { ref: linesRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
+      apiRef && session && session.page.lines && e(React.Fragment, null,
+        e("canvas", { ref: inkRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
+        e("canvas", { ref: stainRef, className: "canvas-art-lines canvas-art-lines--stain", width: 0, height: 0, "aria-hidden": "true" })),
       apiRef && e("canvas", { ref: maskRef, className: "canvas-art-remaining", "aria-hidden": "true" }),
       session && trace && e(TraceLayer, { width: session.width, height: session.height, ...trace }),
       !session && !failed && e("div", { className: "canvas-art-status", role: "status" }, "도안을 펼치는 중"),

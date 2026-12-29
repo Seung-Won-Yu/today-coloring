@@ -28,6 +28,7 @@
   mix-blend-mode:multiply;
   pointer-events:none;
 }
+.canvas-art-lines--stain { mix-blend-mode:screen; }
 
 .canvas-art-shell.is-loading .canvas-art {
   opacity:0;

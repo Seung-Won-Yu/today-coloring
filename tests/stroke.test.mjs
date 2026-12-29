@@ -194,7 +194,12 @@ test('붓질한 칸을 톡 지워도 그 뒤에 칠한 옆 칸은 그대로다',
   assert.deepEqual(session.pixels, again(page, fills).pixels);
 });
 
-test('긋고 채우고 지우고 되돌리기를 아무렇게나 섞어도 다시 연 그림과 같다', () => {
+const MIXED = [
+  ['검은 선', 4, ['pencil', 'water', 'oil', 'erase', 'blend', 'blend'], ['pencil', 'oil']],
+  ['물드는 선', PaintEngine.LATEST, ['pencil', 'water', 'oil', 'erase', 'blend', 'blend'], ['pencil', 'oil']],
+  ['유리와 섞어서', PaintEngine.LATEST, ['glass', 'crayon', 'erase', 'glass'], ['glass', 'water']]
+];
+for (const [name, v, tips, fillings] of MIXED) test(`긋고 채우고 지우고 되돌리기를 아무렇게나 섞어도 다시 연 그림과 같다 (${name})`, () => {
   const page = createPage();
   let seed = 20261228;
   const random = (size) => (seed = seed * 48271 % 2147483647) % size;
@@ -207,9 +212,9 @@ test('긋고 채우고 지우고 되돌리기를 아무렇게나 섞어도 다�
     const kind = random(10);
     if (kind < 5) {
       const points = [[inside.x, inside.y, 0.5], ...Array.from({ length: 1 + random(4) }, spot)];
-      fills = [...fills, draw(session, { m: pick(['pencil', 'water', 'oil', 'erase', 'blend', 'blend']), w: 8 + random(40), color: pick([RED, BLUE]), ...(random(2) ? { f: 1 } : {}) }, points)];
-    } else if (kind < 7) fills = [...fills, { ...inside, color: pick([RED, BLUE, '#F6C84C']), m: pick(['pencil', 'oil']), v: 4 }];
-    else if (kind < 8) fills = [...fills, { ...inside, color: '#FFFFFF', m: 'erase', v: 4 }];
+      fills = [...fills, draw(session, { v, m: pick(tips), w: 8 + random(40), color: pick([RED, BLUE]), ...(random(2) ? { f: 1 } : {}) }, points)];
+    } else if (kind < 7) fills = [...fills, { ...inside, color: pick([RED, BLUE, '#F6C84C']), m: pick(fillings), v }];
+    else if (kind < 8) fills = [...fills, { ...inside, color: '#FFFFFF', m: 'erase', v }];
     else fills = fills.slice(0, Math.max(0, fills.length - 1 - random(2)));
     session.applyFills(fills);
     assert.deepEqual(session.pixels, again(page, fills).pixels, `${step}번째`);

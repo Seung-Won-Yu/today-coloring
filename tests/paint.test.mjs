@@ -336,6 +336,73 @@ test('예전에 칠한 그림은 처음 공개했을 때와 픽셀까지 같은 
   }), known.map(([, hash]) => hash));
 });
 
+// 네 칸을 가르는 세로선의 한가운데
+const LINE_X = 79;
+const brightest = (color) => Math.max(...color);
+
+test('새로 칠하는 그림은 칠한 칸 옆의 선만 그 색으로 짙게 물든다', () => {
+  for (const m of [undefined, 'pencil', 'crayon', 'water', 'oil', 'air', 'metal']) {
+    const session = PaintEngine.createPaintSession(createQuarters());
+    session.applyFills([{ x: 20, y: 20, color: RED, m, v: PaintEngine.LATEST }]);
+    const [r, g, b] = colorAt(session, LINE_X, 30);
+    assert.ok(r > 40 && r > g * 1.8 && r > b * 1.8, `${m}: ${[r, g, b]}`);
+    assert.deepEqual(colorAt(session, LINE_X, 90), [0, 0, 0], '칠하지 않은 칸 사이의 선은 검다');
+    session.applyFills([]);
+    assert.deepEqual([...session.pixels], [...createQuarters().base], `${m}: 지우면 흰 종이`);
+  }
+});
+
+test('유리의 선은 납선으로 남는다', () => {
+  const session = PaintEngine.createPaintSession(createQuarters());
+  session.applyFills(quarterFills({ m: 'glass', v: PaintEngine.LATEST }));
+  const lead = PaintEngine.createPaintSession(createQuarters());
+  lead.applyFills(quarterFills({ m: 'glass', v: PaintEngine.WASHED }));
+  assert.deepEqual(session.pixels, lead.pixels);
+});
+
+test('예전에 칠하던 그림은 이어 칠해도 검은 선 그대로이고, 처음부터 다시 칠하면 물든다', () => {
+  const session = PaintEngine.createPaintSession(createQuarters());
+  const old = { x: 20, y: 20, color: RED, v: 2 };
+  const fresh = { x: 120, y: 20, color: BLUE, v: PaintEngine.LATEST };
+  session.applyFills([old, fresh]);
+  assert.deepEqual(colorAt(session, LINE_X, 30), [0, 0, 0]);
+  session.applyFills([]);
+  session.applyFills([fresh]);
+  assert.ok(brightest(colorAt(session, LINE_X, 30)) > 30);
+  // '처음부터'를 되돌리면 예전 모습이 그대로 돌아온다.
+  session.applyFills([old, fresh]);
+  const again = PaintEngine.createPaintSession(createQuarters());
+  again.applyFills([old, fresh]);
+  assert.deepEqual(session.pixels, again.pixels);
+});
+
+test('문지르는 동안 보여 주는 겹에는 물든 선까지 들어 있고, 그림은 바뀌지 않는다', () => {
+  const session = PaintEngine.createPaintSession(createQuarters());
+  const before = [...session.pixels];
+  const next = { x: 20, y: 20, color: RED, m: 'water', v: PaintEngine.LATEST };
+  const { x, y, width, height, data } = session.previewFill(next);
+  assert.deepEqual([...session.pixels], before);
+  const shown = Uint8ClampedArray.from(before);
+  for (let row = 0; row < height; row++) for (let at = 0; at < width; at++) {
+    const from = (row * width + at) * 4;
+    if (data[from + 3]) shown.set(data.subarray(from, from + 4), ((y + row) * 160 + x + at) * 4);
+  }
+  session.applyFills([next]);
+  assert.deepEqual([...session.pixels], [...shown]);
+});
+
+test('다 칠한 옛 그림에 화풍을 입혀도 선은 물들지 않는다', () => {
+  const { Finish } = loadScripts([...ENGINE, 'js/utils/finish.js']);
+  const show = (finish, extra) => {
+    const session = Finish.createSession(createQuarters(), finish);
+    session.applyFills(quarterFills(extra));
+    return session.pixels;
+  };
+  assert.deepEqual(show({ look: 'water' }, { v: 2 }), show(null, { m: 'water', v: PaintEngine.WASHED }));
+  assert.deepEqual(show({ look: 'water' }, { v: PaintEngine.LATEST }), show(null, { m: 'water', v: PaintEngine.LATEST }));
+  assert.notDeepEqual(show(null, { m: 'water', v: PaintEngine.WASHED }), show(null, { m: 'water', v: PaintEngine.LATEST }));
+});
+
 test('유화와 번지는 수채, 유리는 조금씩 칠해도 한 번에 칠한 것과 같고, 지우면 흰 종이로 돌아온다', () => {
   for (const m of ['oil', 'water', 'glass']) {
     const page = createQuarters();
@@ -379,7 +446,7 @@ test('완성작의 화풍은 기록을 고치지 않고, 반짝이와 금속은 
   const fills = [fill(10, 10, RED), { ...fill(40, 30, BLUE), m: 'glitter' }, { ...fill(51, 6, RED), m: 'pencil' }];
   const before = plain(fills);
   const dressed = Finish.dress(fills, { look: 'oil' });
-  assert.deepEqual(plain(dressed).map(({ m, v }) => [m, v]), [['oil', engine.LATEST], ['glitter', 2], ['oil', engine.LATEST]]);
+  assert.deepEqual(plain(dressed).map(({ m, v }) => [m, v]), [['oil', engine.WASHED], ['glitter', 2], ['oil', engine.WASHED]]);
   assert.equal(dressed[0], Finish.dress(fills, { look: 'oil' })[0]);
   assert.deepEqual(plain(fills), before);
   assert.equal(Finish.dress(fills, null), fills);

@@ -55,7 +55,7 @@
     return channel + (GLINT[index] - channel) * (0.45 + (value - 0.78) * 2.3);
   }
 
-  // 물감 밑에 깔린 선. 검은 잉크가 아니라 둘레의 색이 짙게 물든 선으로 보인다.
+  // 선이 물들지 않던 때의 그림에서 물감 밑에 깔린 선. 그때도 유화와 번지는 수채의 선에는 색이 조금 비쳤다.
   const LINE_DEPTH = { [OIL]: 0.34, [WASH]: 0.3 };
   const SUNLIT = [255, 236, 190];
   // 기름에 갠 물감은 색연필보다 색이 깊다.
@@ -65,6 +65,9 @@
   function createMaterials(page, pixels) {
     const { width, base, lineAlpha, labels } = page;
     const T = window.PaintTexture;
+    // 선이 물드는 그림이면 여기서는 검은 선만 남긴다. 선의 색은 line-color.js 가 나중에 더한다.
+    let isStained = false;
+    const keepLine = (paper, medium) => isStained ? paper : paper + (1 - paper) * LINE_DEPTH[medium];
     let tiles = null;
     const openTiles = () => {
       if (!page.edge) page.edge = measureEdge(page);
@@ -119,7 +122,7 @@
       const tone = soften(oil.tone[pos], shade);
       const warmth = (oil.warmth[pos] - 128) / 127;
       const relief = soften(oil.relief[pos], shade);
-      const keep = paper + (1 - paper) * LINE_DEPTH[OIL];
+      const keep = keepLine(paper, OIL);
       const idx = pos * 4;
       const grey = (r * 0.3 + g * 0.59 + b * 0.11) * (1 - OIL_VIVID);
       [r, g, b] = [r * OIL_VIVID + grey, g * OIL_VIVID + grey, b * OIL_VIVID + grey];
@@ -134,7 +137,7 @@
       const level = (wash.depth(pos, x, y) / DEEPEST * (DEPTHS - 1) + 0.5 | 0) * 256;
       // 물이 번진 쪽으로 빛깔이 조금 흐른다.
       const drift = wash.drift(pos, x, y) * 13;
-      const keep = paper + (1 - paper) * LINE_DEPTH[WASH];
+      const keep = keepLine(paper, WASH);
       const idx = pos * 4;
       const channel = (value) => film[level + (value < 0 ? 0 : value > 255 ? 255 : value | 0)] * keep;
       pixels[idx] = channel(r + drift);
@@ -241,7 +244,7 @@
         cr = oilChannel(r, 0, tone, tone, relief);
         cg = oilChannel(g, 1, tone, tone, relief);
         cb = oilChannel(b, 2, tone, tone, relief);
-        light = paper + (1 - paper) * LINE_DEPTH[OIL];
+        light = keepLine(paper, OIL);
       } else if (code === GLASS) {
         [cr, cg, cb] = glassAt(pos, x, y, r, g, b);
         light = 1;
@@ -267,7 +270,7 @@
 
     // 처음 문지르는 순간 멈칫하지 않도록 미리 준비해 두는 것들
     const preparations = [T.getPencilTiles, T.getWaterTile, T.getPaperTile, openTiles, () => window.PaintPage.openDepth(page), openShade];
-    return { tint, lay, preparations };
+    return { tint, lay, preparations, setStained: (next) => { isStained = next; } };
   }
 
   window.Materials = { CODES, WASH, TIPS, createMaterials };

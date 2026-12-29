@@ -9,6 +9,8 @@
   const BLEND_REACH = 0.55;
   const MAX_BLEND = 14;
   const MIN_RADIUS = 0.8;
+  // touched 에 적는 값. 유리 붓이 지나간 자리의 선은 납선이라 물들지 않는다.
+  const [LAID, LEADED] = [1, 2];
   // 종이를 이만큼(0~255) 가렸으면 칠한 자리로 센다.
   const COVERED = 90;
 
@@ -166,6 +168,8 @@
       const code = CODES[name];
       const [r, g, b] = channels(fill.color);
       const ink = { code, r, g, b, opacity: (fill.o || 100) / 100 };
+      const mark = code === CODES.glass ? LEADED : LAID;
+      const isMark = code === CODES.erase || code === CODES.blend;
       const isFree = Boolean(fill.f);
       const prints = imagesOf(fill).filter(({ label }) => isFree || label && allows(label)).map(({ turn, label }) => ({ turn, label, fresh: null, area: null }));
       const seen = new Set();
@@ -236,7 +240,7 @@
             const laid = materials.lay(pos, x, y, before.colors[pos], amount, ink, mix ? mix(pos, isFree ? 0 : print.label) : mixed[pos]);
             if (code === CODES.blend) cover[pos] = before.cover[pos];
             else cover[pos] = code === CODES.erase ? before.cover[pos] * (1 - laid) : before.cover[pos] + (255 - before.cover[pos]) * laid;
-            touched[pos] = 1;
+            touched[pos] = isMark ? before.touched[pos] || LAID : mark;
           }
         }
         return area;
@@ -310,7 +314,7 @@
           const t = fill.k ? Math.sqrt((px * px + py * py) / length) : (px * dx + py * dy) / length;
           const color = ramp[t <= 0 ? 0 : t >= 1 ? RAMP : t * RAMP | 0];
           materials.tint(pos, x, y, color[0], color[1], color[2], code, true);
-          touched[pos] = 1;
+          touched[pos] = code === CODES.glass ? LEADED : LAID;
           cover[pos] = 255;
         }
       }
@@ -335,8 +339,8 @@
       return count / Math.max(1, size);
     }
 
-    return { owners, touched, imagesOf, openStroke, pastePatch, layGradient, clearCell, measureCover, around };
+    return { owners, touched, cover, imagesOf, openStroke, pastePatch, layGradient, clearCell, measureCover, around };
   }
 
-  window.Ink = { openOwners, createInk, createTones, mixColors };
+  window.Ink = { LEADED, openOwners, createInk, createTones, mixColors };
 })();

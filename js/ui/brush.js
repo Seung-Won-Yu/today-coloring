@@ -25,7 +25,7 @@
     marker: { radius: 16, bristles: 0 }
   };
 
-  function createFiller({ canvas, session, onFill, onRub = () => {}, isCalm = () => false }) {
+  function createFiller({ canvas, session, onFill, onRub = () => {}, onPut = () => {}, isCalm = () => false }) {
     const context = canvas.getContext("2d");
     const mask = document.createElement("canvas");
     const maskContext = mask.getContext("2d");
@@ -40,8 +40,10 @@
       const reach = session.width / rect.width;
       return { x: (clientX - rect.left) * reach, y: (clientY - rect.top) * reach, reach };
     };
-    const putPixels = ({ minX, minY, maxX, maxY }) => {
+    const putPixels = (area) => {
+      const { minX, minY, maxX, maxY } = area;
       context.putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+      onPut(area);
     };
     const boundsOf = (layer) => ({ minX: layer.x, minY: layer.y, maxX: layer.x + layer.width - 1, maxY: layer.y + layer.height - 1 });
     const join = (a, b) => !a ? b : { minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) };

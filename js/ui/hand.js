@@ -13,13 +13,14 @@
   const FOLLOW = { pen: 0.82, mouse: 0.6, touch: 0.6 };
   // 펜을 이보다 눕히면(라디안) 넓고 옅게 칠한다.
   const TILTED = 0.75;
+  const { LATEST } = window.PaintEngine;
   // 칠할 칸이 없는 자리에서 시작한 움직임
   const IDLE = { end() {} };
 
-  // canvas 그림, session 색 엔진, marks 는 그림 위에 겹친 안내 그림판(그러데이션의 방향과 집은 색)
-  function createHand({ canvas, session, onFill, onRub, onPick, onTrace, isCalm }) {
+  // canvas 그림, session 색 엔진. onTrace 는 그림 위에 겹칠 안내(그러데이션의 방향과 집은 색), onPut 은 다시 그린 범위를 받는다.
+  function createHand({ canvas, session, onFill, onRub, onPick, onTrace, onPut = () => {}, isCalm }) {
     const context = canvas.getContext("2d");
-    const filler = window.Brush.createFiller({ canvas, session, onFill, onRub, isCalm });
+    const filler = window.Brush.createFiller({ canvas, session, onFill, onRub, onPut, isCalm });
     let doing = null;
     let frame = 0;
     let holdTimer = 0;
@@ -29,8 +30,10 @@
       const reach = session.width / rect.width;
       return { x: (clientX - rect.left) * reach, y: (clientY - rect.top) * reach, reach };
     };
-    const put = (areas) => areas.forEach(({ minX, minY, maxX, maxY }) => {
+    const put = (areas) => areas.forEach((area) => {
+      const { minX, minY, maxX, maxY } = area;
       context.putImageData(new ImageData(session.pixels, session.width, session.height), 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+      onPut(area);
     });
     const later = (work) => {
       if (frame) return;
@@ -70,7 +73,7 @@
       const { tool, medium, color, size, opacity, spin, isFree } = paint;
       const name = tool === "brush" ? medium : tool;
       const isTilted = event.pointerType === "pen" && Number.isFinite(event.altitudeAngle) && event.altitudeAngle < TILTED;
-      const fill = { ...start, color, v: 4, w: isTilted ? Math.round(size * 2.4) : size };
+      const fill = { ...start, color, v: LATEST, w: isTilted ? Math.round(size * 2.4) : size };
       if (name !== "marker") fill.m = name;
       const strength = Math.round(opacity * (isTilted ? 0.55 : 1));
       if (strength < 100 && tool === "brush") fill.o = strength;
@@ -108,7 +111,7 @@
           // 지우개로 톡 누르면 칸을 통째로 비운다.
           if (tool === "erase" && path < TAP_REACH) {
             put(stroke.cancel());
-            const wipe = { ...start, color: "#FFFFFF", m: "erase", v: 4 };
+            const wipe = { ...start, color: "#FFFFFF", m: "erase", v: LATEST };
             onFill(spin ? { ...wipe, r: spin } : wipe);
             return;
           }
@@ -129,7 +132,7 @@
       const { color, second, medium, spin, isRound } = paint;
       let to = null;
       const createFill = (g) => ({
-        ...start, color, to: second, g: g.map(Math.round), v: 4,
+        ...start, color, to: second, g: g.map(Math.round), v: LATEST,
         ...(medium === "marker" ? {} : { m: medium }), ...(isRound ? { k: 1 } : {}), ...(spin ? { r: spin } : {})
       });
       const show = () => {

@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = 'f46979f0';
+const VERSION = '0667e653';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -36,6 +36,7 @@ const SHELL_FILES = [
   'js/ui/hand.js',
   'js/ui/pan-zoom.js',
   'js/ui/replay.js',
+  'js/ui/sharp-lines.js',
   'js/ui/shine.js',
   'js/ui/tool-panel.js',
   'js/utils/assets.js',
@@ -49,6 +50,7 @@ const SHELL_FILES = [
   'js/utils/finish.js',
   'js/utils/ink.js',
   'js/utils/late.js',
+  'js/utils/line-color.js',
   'js/utils/materials.js',
   'js/utils/navigation.js',
   'js/utils/own-art.js',

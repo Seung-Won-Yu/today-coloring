@@ -7,16 +7,20 @@
 //   붓질        { x, y, color, m, v, s, w, o, f } s 는 점들(stroke.js), w 는 굵기, o 는 진하기(%), f 1 은 선을 넘어 칠하기
 //   함께 쓰는 것  r [돌리는 수, 뒤집는지]  짝이 되는 자리에도 똑같이 칠한다 (symmetry.js)
 //   m  재료 (materials.js). 없으면 고르게 칠하는 마카다. erase 는 지우개, blend 는 블렌딩.
-//   v  칠하는 방식. 3 부터 결이 있는 재료에 명암이 들어가고, 4 부터 수채가 물처럼 번진다. 그보다 앞의 번호로 저장된 그림은 예전 모습 그대로 칠한다.
+//   v  칠하는 방식. 3 부터 결이 있는 재료에 명암이 들어가고, 4 부터 수채가 물처럼 번진다. 5 로 칠하기 시작한 그림은 윤곽선이 옆 색으로 물든다.
+//      그보다 앞의 번호로 저장된 그림은 예전 모습 그대로 칠한다.
 (function() {
   const { MIN_CELL_PIXELS, WHITE_LINE_ALPHA, UNDER_LINE_OFFSETS, findInner, findInside } = window.PaintPage;
   const { CODES, WASH } = window.Materials;
+  const { SPREAD, tone, openSeams, stain, sheetOf } = window.LineColor;
   const UNDER_LINE_ALPHA = 18;
   const SIMILAR_COLOR_DISTANCE = 42;
   const HOLE_NEIGHBORS = 5;
   const HOLE_NEIGHBORS_IN_CELL = 8;
   const THIN_GAP_RADIUS = 2;
   const REDRAW_PADDING = 4;
+  // 붓이 종이를 이만큼(0~255) 덮었으면 옆의 선이 다 물든다.
+  const SOAKED = 140;
   // 색(24칸) 위로 칠했는지, 재료(3칸), 명암, 그러데이션인지를 한 숫자에 담는다.
   const PAINTED = 1 << 24;
   const MEDIUM_SHIFT = 25;
@@ -27,10 +31,11 @@
   const WASHED = 1 << 30;
   const SHADED_SINCE = 3;
   const WASHED_SINCE = 4;
+  const STAINED_SINCE = 5;
   // 명암이 없던 때의 v
   const FLAT = 2;
-  // 새로 칠하는 칸에 적는 v
-  const LATEST = WASHED_SINCE;
+  // 새로 칠할 때 적는 v
+  const LATEST = STAINED_SINCE;
   // 붓으로 이만큼 채운 칸은 칠한 칸으로 센다.
   const ENOUGH_COVER = 0.5;
   // 붓질을 바로 되돌릴 수 있게 들고 있는 긋기 전 모습의 크기 (픽셀)
@@ -51,6 +56,9 @@
     const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
     return match ? PAINTED | parseInt(match[1], 16) : 0;
   }
+
+  // 유리 붓이 지나가 납선이 된 자리 (ink.js 의 touched)
+  const { LEADED } = window.Ink;
 
   const isErasing = (fill) => fill.m === "erase";
   // 이 그림을 이어 칠할 때 쓸 v. 예전에 칠하던 그림의 느낌이 중간에 바뀌지 않게, 채운 칸들이 쓰던 방식을 따른다.
@@ -109,11 +117,13 @@
 
   function createPaintSession(page) {
     const { width, height, base, lineAlpha, labels, regions, cells, anchors = labels } = page;
+    // paint 는 검은 선 밑에 색만 얹은 그림, pixels 는 거기에 선까지 물들인 보여 줄 그림
+    const paint = new Uint8ClampedArray(base);
     const pixels = new Uint8ClampedArray(base);
     const colors = new Uint32Array(regions.length || 1);
     const inner = page.inner || (page.inner = findInner(page));
-    const materials = window.Materials.createMaterials(page, pixels);
-    const preparations = materials.preparations.slice();
+    const materials = window.Materials.createMaterials(page, paint);
+    const preparations = [...materials.preparations, () => { if (!page.isPicture) openSeams(page); }];
     // 칸마다 지금 얹혀 있는 기록들. 칸을 새로 채우면 그 앞의 것은 모두 덮인다.
     let layers = new Map();
     // 칠한 칸으로 세는지
@@ -123,6 +133,8 @@
     let ink = null;
     // 마지막으로 받은 기록
     let applied = NONE;
+    // 윤곽선이 물드는 그림인지. 맨 처음 칠한 기록이 정한다. 예전에 칠하던 그림을 이어 칠해도 선이 갑자기 바뀌지 않는다.
+    let isStained = false;
     // previewFill 로 계산해 둔 겹 (칸 번호 → { color, layer }). 그 칸이 정말 칠해지면 다시 계산하지 않고 옮겨 쓴다.
     const previews = new Map();
 
@@ -216,7 +228,7 @@
     // 붓질 겹은 처음 붓을 쓸 때 만든다. 칸만 채우는 그림에서는 메모리를 쓰지 않는다.
     function openInk() {
       if (ink) return ink;
-      ink = window.Ink.createInk(page, pixels, materials);
+      ink = window.Ink.createInk(page, paint, materials);
       // 이미 채운 칸은 종이가 다 가려진 것으로 적어 둔다. 그래야 지우개로 조금 지워도 칠한 칸으로 남는다.
       layers.forEach((stack, label) => { if (isBase(stack[0])) ink.clearCell(label, true); });
       return ink;
@@ -238,14 +250,59 @@
           const color = visibleColor(x, y, pos);
           if (!color) {
             const idx = pos * 4;
-            pixels[idx] = base[idx];
-            pixels[idx + 1] = base[idx + 1];
-            pixels[idx + 2] = base[idx + 2];
+            paint[idx] = base[idx];
+            paint[idx + 1] = base[idx + 1];
+            paint[idx + 2] = base[idx + 2];
             continue;
           }
           materials.tint(pos, x, y, color >> 16 & 255, color >> 8 & 255, color & 255, codeOf(color), (color & SHADED) !== 0);
         }
       }
+    }
+
+    // 물드는 그림인지 정한다. 정해진 것이 바뀌면 흰 종이에서 다시 칠해야 하므로 그때 true 를 돌려준다.
+    function chooseLines(fills) {
+      const next = fills.length > 0 ? fills[0].v >= STAINED_SINCE && !page.isPicture : isStained;
+      if (next === isStained) return false;
+      isStained = next;
+      materials.setStained(next);
+      return layers.size > 0;
+    }
+
+    function clearPaper() {
+      paint.set(base);
+      colors.fill(0);
+      filled.fill(0);
+      layers = new Map();
+      patches.length = 0;
+      previews.clear();
+      ink = null;
+    }
+
+    // 선에 밸 색. fresh 는 방금 새로 채워 본 칸이라 그 위의 붓질을 보지 않는다. 유리는 납선이라 물들지 않는다.
+    const readStain = (fresh) => (pos) => {
+      const label = labels[pos];
+      const laid = ink && label !== fresh ? ink.touched[pos] : 0;
+      const packed = colors[label];
+      if (laid === LEADED || !laid && (!packed || codeOf(packed) === CODES.glass)) return 0;
+      tone[0] = laid ? paint[pos * 4] : packed >> 16 & 255;
+      tone[1] = laid ? paint[pos * 4 + 1] : packed >> 8 & 255;
+      tone[2] = laid ? paint[pos * 4 + 2] : packed & 255;
+      // 물을 많이 탄 붓질처럼 옅게 덮은 자리도 선에는 또렷하게 밴다.
+      return laid ? Math.min(1, ink.cover[pos] / SOAKED) : 1;
+    };
+
+    // 칠한 것을 보여 줄 그림으로 옮긴다. 물든 선은 칠한 자리보다 조금 더 나가므로 그만큼 넓힌 범위들을 돌려준다.
+    function publish(areas, fresh = 0) {
+      return areas.map((area) => {
+        const wide = isStained ? widen(area, SPREAD) : area;
+        for (let y = wide.minY; y <= wide.maxY; y++) {
+          const [from, to] = [(y * width + wide.minX) * 4, (y * width + wide.maxX + 1) * 4];
+          pixels.set(paint.subarray(from, to), from);
+        }
+        if (isStained) stain(page, pixels, wide, readStain(fresh));
+        return wide;
+      });
     }
 
     function labelAt(x, y) {
@@ -343,6 +400,8 @@
     }
 
     function show(fills) {
+      const isRestarted = chooseLines(fills);
+      if (isRestarted) clearPaper();
       const next = stackLayers(fills);
       const changed = [...new Set([...layers.keys(), ...next.keys()])].filter((label) => !isSame(layers.get(label) || NONE, next.get(label) || NONE));
       // 같은 색으로 다시 채운 칸처럼, 기록은 달라도 모습이 같은 칸은 그리지 않는다.
@@ -357,7 +416,8 @@
       if (!undone && areas.length > 0) dropPatches(areas);
       layers = next;
       drawn.forEach(countCell);
-      return areas.length > 0 ? areas.reduce(joinBounds) : null;
+      const shown = publish(isRestarted ? [{ minX: 0, minY: 0, maxX: width - 1, maxY: height - 1 }] : areas);
+      return shown.length > 0 ? shown.reduce(joinBounds) : null;
     }
 
     function redraw(labels, next, fills) {
@@ -402,11 +462,11 @@
     }
 
     function recompose(labels, isChanged, areas) {
-      const ready = labels.map((label) => previews.get(label)).filter((item) => item && item.color === colors[item.layer.label]);
+      const ready = labels.map((label) => previews.get(label)).filter((item) => item && item.color === colors[item.label]);
       // 옆 칸의 색에 따라 달라지는 픽셀이 있으므로, 그림이 바뀌면 계산해 둔 겹은 모두 버린다.
       previews.clear();
       if (ready.length === 1 && labels.length === 1) {
-        pasteLayer(ready[0].layer);
+        pasteLayer(ready[0].under);
         return;
       }
       // 흩어진 칸 몇 개만 바뀌었으면 그 사이의 넓은 자리는 훑지 않는다.
@@ -420,13 +480,14 @@
 
     // 붓질 하나를 손에 맞춰 긋는다. 점을 더할 때마다 다시 그린 범위들을 돌려준다.
     function openStroke(fill) {
+      if (applied.length === 0) chooseLines([fill]);
       const stroke = openInk().openStroke(fill);
       return {
         add(point) {
           stroke.add(point);
         },
-        flush: stroke.flush,
-        cancel: stroke.cancel,
+        flush: () => publish(stroke.flush()),
+        cancel: () => publish(stroke.cancel()),
         // text 는 다듬은 점들. 기록으로 남길 것을 돌려준다. 이미 그려져 있으므로 applyFills 가 다시 그리지 않는다.
         end(text) {
           const done = { ...fill, s: text };
@@ -441,7 +502,7 @@
           patches.push({ fill: done, labels: cells, patch });
           const weigh = () => patches.reduce((sum, item) => sum + item.patch.reduce((size, { colors: cut }) => size + cut.length, 0), 0);
           while (patches.length > 1 && weigh() > PATCH_LIMIT) patches.shift();
-          return { fill: done, areas };
+          return { fill: done, areas: publish(areas) };
         }
       };
     }
@@ -449,21 +510,35 @@
     const sizeOf = ({ minX, minY, maxX, maxY }) => (maxX - minX + 1) * (maxY - minY + 1);
     const joinBounds = (a, b) => ({ minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) });
 
-    function withPadding({ minX, minY, maxX, maxY }) {
-      return {
-        minX: Math.max(0, minX - REDRAW_PADDING),
-        minY: Math.max(0, minY - REDRAW_PADDING),
-        maxX: Math.min(width - 1, maxX + REDRAW_PADDING),
-        maxY: Math.min(height - 1, maxY + REDRAW_PADDING)
-      };
-    }
+    const widen = ({ minX, minY, maxX, maxY }, by) => ({ minX: Math.max(0, minX - by), minY: Math.max(0, minY - by), maxX: Math.min(width - 1, maxX + by), maxY: Math.min(height - 1, maxY + by) });
+    const withPadding = (region) => widen(region, REDRAW_PADDING);
 
     function pasteLayer({ x, y, width: layerWidth, height: layerHeight, data }) {
       const from = new Uint32Array(data.buffer);
-      const to = new Uint32Array(pixels.buffer);
+      const to = new Uint32Array(paint.buffer);
       for (let row = 0, pos = 0; row < layerHeight; row++) {
         for (let at = (y + row) * width + x, end = at + layerWidth; at < end; at++, pos++) if (from[pos]) to[at] = from[pos];
       }
+    }
+
+    const copyOut = (from, { minX, minY, maxX, maxY }) => {
+      const size = maxX - minX + 1;
+      const copy = new Uint32Array(size * (maxY - minY + 1));
+      const all = new Uint32Array(from.buffer);
+      for (let y = minY, to = 0; y <= maxY; y++, to += size) copy.set(all.subarray(y * width + minX, y * width + maxX + 1), to);
+      return copy;
+    };
+    // area 에서 kept 와 달라진 픽셀만 오려 내고, 그림은 kept 로 되돌린다.
+    function cutChanged(from, { minX, minY, maxX, maxY }, kept) {
+      const size = maxX - minX + 1;
+      const cut = new Uint32Array(kept.length);
+      const all = new Uint32Array(from.buffer);
+      for (let y = minY, row = 0; y <= maxY; y++, row += size) {
+        const start = y * width + minX;
+        for (let x = 0; x < size; x++) if (all[start + x] !== kept[row + x]) cut[row + x] = all[start + x];
+        all.set(kept.subarray(row, row + size), start);
+      }
+      return { x: minX, y: minY, width: size, height: maxY - minY + 1, data: new Uint8ClampedArray(cut.buffer) };
     }
 
     // 칠했을 때 달라질 픽셀만 담은 투명한 한 겹. 붓이 지나간 자리부터 조금씩 보여 줄 때 쓴다. 지금 그림은 바꾸지 않는다.
@@ -473,32 +548,19 @@
       const region = regions[label];
       const color = packFill(fill);
       if (!region || !color) return null;
-      const { minX, minY, maxX, maxY } = withPadding(region);
-      const layerWidth = maxX - minX + 1;
-      const layerHeight = maxY - minY + 1;
-      const rows = Array.from({ length: layerHeight }, (_, row) => {
-        const from = ((minY + row) * width + minX) * 4;
-        return pixels.slice(from, from + layerWidth * 4);
-      });
+      if (applied.length === 0) chooseLines([fill]);
+      const drawn = withPadding(region);
+      const [area] = isStained ? [widen(drawn, SPREAD)] : [drawn];
+      const kept = [copyOut(paint, drawn), copyOut(pixels, area)];
       const previous = colors[label];
       colors[label] = color;
       const isChanged = new Uint8Array(colors.length);
       isChanged[label] = 1;
-      compose({ minX, minY, maxX, maxY }, isChanged);
+      compose(drawn, isChanged);
+      publish([drawn], label);
       colors[label] = previous;
-      const data = new Uint8ClampedArray(layerWidth * layerHeight * 4);
-      rows.forEach((row, index) => {
-        const from = ((minY + index) * width + minX) * 4;
-        const to = index * layerWidth * 4;
-        for (let i = 0; i < row.length; i += 4) {
-          if (pixels[from + i] === row[i] && pixels[from + i + 1] === row[i + 1] && pixels[from + i + 2] === row[i + 2]) continue;
-          data[to + i] = pixels[from + i];
-          data[to + i + 1] = pixels[from + i + 1];
-          data[to + i + 2] = pixels[from + i + 2];
-          data[to + i + 3] = 255;
-        }
-        pixels.set(row, from);
-      });
+      const under = cutChanged(paint, drawn, kept[0]);
+      const shown = cutChanged(pixels, area, kept[1]);
       const step = Math.max(2, Math.round(Math.sqrt(region.size / 220)));
       const points = [];
       for (let y = region.minY; y <= region.maxY; y += step) {
@@ -506,8 +568,8 @@
           if (labels[y * width + x] === label) points.push({ x, y });
         }
       }
-      const layer = { label, size: region.size, x: minX, y: minY, width: layerWidth, height: layerHeight, data, points };
-      previews.set(label, { color, layer });
+      const layer = { label, size: region.size, ...shown, points };
+      previews.set(label, { label, color, under });
       return layer;
     }
 
@@ -607,12 +669,17 @@
       return "#" + sum.slice(0, 3).map((value) => Math.round(value / sum[3]).toString(16).padStart(2, "0")).join("").toUpperCase();
     }
 
+    // area 안의 선에 밴 색만 담은 불투명한 그림. 확대했을 때 또렷한 선에 입힌다 (sharp-lines.js).
+    function readStains(area) {
+      return sheetOf(page, area, readStain(0));
+    }
+
     const getSymmetry = () => window.Symmetry.findSymmetry(page);
     // 채웠을 때 함께 칠해지는 칸들 [{ x, y, label }]
     const imagesOf = (fill) => fill.r ? openInk().imagesOf(fill).filter(({ label }, index, all) => isCell(label) && all.findIndex((other) => other.label === label) === index) : [{ x: fill.x, y: fill.y, label: labelAt(fill.x, fill.y) }];
 
-    return { page, width, height, pixels, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear: findNearestCell, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
+    return { page, width, height, pixels, isStained: () => isStained, readStains, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear: findNearestCell, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
-  window.PaintEngine = { LATEST, FLAT, createPaintSession, suggestFills, countPaint, pickLook };
+  window.PaintEngine = { LATEST, WASHED: WASHED_SINCE, FLAT, createPaintSession, suggestFills, countPaint, pickLook };
 })();
