@@ -21,6 +21,8 @@
   ];
   const SIZE_STEP = 1.16;
   const RECENT_LIMIT = 8;
+  // 가장 좁은 휴대폰에서도 줄을 밀지 않고 보이는 색의 수
+  const SEEN_COLORS = 5;
 
   // 도안에서 고를 수 있는 조합. 그 그림의 색과 거기에 아침·저녁·밤의 빛을 비춘 묶음이 앞에 오고(moods.js), 어디에나 쓰는 조합이 이어진다.
   function listSets(art) {
@@ -38,7 +40,7 @@
   // 이어 칠하면 마지막에 쓰던 색에서, 처음이면 그 그림의 색에서 시작한다.
   function chooseFirstColor(art, fills) {
     const last = [...fills].reverse().find((fill) => fill.m !== "erase" && fill.m !== "blend");
-    return last ? last.color : pickVivid(listSets(art)[0].colors);
+    return last ? last.color : pickVivid(listSets(art)[0].colors.slice(0, SEEN_COLORS));
   }
 
   // 스테인드글라스 도안은 다른 재료로 칠한 칸이 생기기 전까지 유리로 연다. 다른 도안에서 쓰던 재료는 그대로 남는다.

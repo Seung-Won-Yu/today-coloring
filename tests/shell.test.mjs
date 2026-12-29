@@ -110,13 +110,13 @@ test("벽에 거는 도안마다 그 그림의 색 여덟 개와, 아침·저녁
   app.WALL_ARTWORKS.forEach((art) => {
     assert.ok(app.ART_COLORS[art.id], `${art.id}: python3 scripts/art_colors.py`);
     const sets = app.Moods.listMoods(art, app.COLOR_SETS[0]);
-    assert.deepEqual(plain(sets.map((set) => set.id)), ["art", "dawn", "sunset", "midnight"]);
+    assert.deepEqual(plain(sets.map((set) => set.id)), ["art", "dawn", "dusk", "midnight"]);
     sets.forEach((set) => {
       assert.equal(new Set(set.colors.map(({ c }) => c)).size, 8, `${art.id} ${set.name}`);
       assert.ok(set.colors.every(({ c, name }) => /^#[0-9A-F]{6}$/.test(c) && name), `${art.id} ${set.name}`);
     });
-    const [, dawn, sunset, midnight] = sets.map((set) => lightness(set.colors));
-    assert.ok(dawn > sunset && sunset > midnight, `${art.id}: 아침이 가장 밝고 밤이 가장 어둡다`);
+    const [, dawn, dusk, midnight] = sets.map((set) => lightness(set.colors));
+    assert.ok(dawn > dusk && dusk > midnight, `${art.id}: 아침이 가장 밝고 밤이 가장 어둡다`);
   });
 });
 
@@ -125,6 +125,9 @@ test("정해 둔 여덟 색이 없는 도안은 권하는 조합에서 아침·�
   const [main, ...moods] = app.Moods.listMoods({ id: "own-1" }, app.COLOR_SETS[3]);
   assert.equal(main, app.COLOR_SETS[3]);
   assert.deepEqual(plain(moods.map((set) => set.colors.length)), [8, 8, 8]);
+  // 화면에 나란히 놓이는 묶음이라 이름이 겹치면 안 된다.
+  const all = [...app.COLOR_SETS, ...moods];
+  assert.deepEqual([new Set(all.map((set) => set.id)).size, new Set(all.map((set) => set.name)).size], [all.length, all.length]);
 });
 
 test("글자가 어느 바탕에서도 또렷하다 (명도 대비 4.5 이상)", () => {

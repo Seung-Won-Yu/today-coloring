@@ -214,10 +214,10 @@ input[type="range"]::-moz-range-thumb { width:17px; height:17px; border:2.5px so
 .dock .palettes::-webkit-scrollbar { display:none; }
 /* 줄의 맨 앞에 오면 첫 견본이 끝선에 서고, 밀면 화면 끝까지 지나간다. */
 .dock .media:first-child { margin-left:-12px; padding-left:12px; }
-.dock .palette { display:flex; align-items:center; }
+.dock .palette { flex:none; display:flex; align-items:center; }
 .dock .palette + .palette { padding-left:10px; margin-left:4px; border-left:1px solid var(--line); }
 /* 이름은 색 앞에 두 줄로 선다. 맨 앞 조합은 이름 없이도 이 그림의 색인 줄 알 수 있어 색부터 보인다. */
-.dock .palette h3 { max-width:3.4em; margin-right:9px; color:var(--ink-2); font-size:11px; font-weight:600; line-height:1.25; word-break:keep-all; }
+.dock .palette h3 { flex:none; max-width:3.6em; margin-right:9px; color:var(--ink-2); font-size:11px; font-weight:600; line-height:1.25; word-break:keep-all; }
 .dock .palette:first-child h3 { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); }
 .dock .palette__colors { display:flex; gap:7px; }
 .dock .toolbar { border-top:1px solid var(--line); }

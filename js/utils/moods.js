@@ -9,7 +9,7 @@
   //   lamp        불이 켜진 색 하나의 밝기와 빛깔. 밤에만 있다.
   const MOODS = [
     { id: "dawn", name: "이른 아침", low: 0.5, high: 0.97, vivid: 0.8, shadow: [0.01, -0.04], sun: [0.016, 0.026] },
-    { id: "sunset", name: "해 질 녘", low: 0.3, high: 0.9, vivid: 0.55, shadow: [0.055, -0.05], sun: [0.045, 0.085] },
+    { id: "dusk", name: "해 질 녘", low: 0.3, high: 0.9, vivid: 0.55, shadow: [0.055, -0.05], sun: [0.045, 0.085] },
     { id: "midnight", name: "깊은 밤", low: 0.29, high: 0.76, vivid: 0.58, shadow: [0.004, -0.07], sun: [-0.012, -0.05], lamp: [0.89, 0.012, 0.115] }
   ];
 
