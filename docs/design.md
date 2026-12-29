@@ -19,4 +19,4 @@
 
 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard) 하나입니다. 모든 값은 [css/foundation/base.css](../css/foundation/base.css)에 있습니다.
 
-글꼴 파일은 화면에 나오는 글자만 남겨 75KB로 줄인 것입니다. 글꼴 라이선스(SIL OFL 1.1)에 따라 이름은 `Today Sans`로 바꿨습니다. 화면에 새 글자가 들어가면 시험이 알려 주고, `scripts/font.py`로 다시 만듭니다.
+글꼴 파일은 화면에 나오는 글자만 남긴 것입니다. 첫 화면에 보이는 글자(29KB)와 나머지(49KB)로 나눠, 처음에는 앞의 것만 받습니다. 글꼴 라이선스(SIL OFL 1.1)에 따라 이름은 `Today Sans`로 바꿨습니다. 화면에 새 글자가 들어가면 시험이 알려 주고, `scripts/font.py`로 다시 만듭니다.

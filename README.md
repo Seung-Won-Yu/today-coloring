@@ -31,14 +31,24 @@
 
 ## 실행
 
-빌드 과정과 설치할 패키지가 없습니다. 아래를 돌리고 `http://localhost:8002`를 엽니다.
+빌드 과정과 설치할 패키지가 없습니다. 저장소를 받아 정적 서버를 켜고 `http://localhost:8002`를 엽니다. Python 3 대신 다른 정적 서버를 써도 됩니다.
+
+```bash
+git clone --depth 1 https://github.com/Seung-Won-Yu/today-coloring.git
+```
+
+```bash
+cd today-coloring
+```
 
 ```bash
 python3 -m http.server 8002
 ```
 
+`--depth 1`은 지금 파일만 받습니다(약 60MB). 지난 기록까지 모두 받으면 280MB쯤 됩니다. 시험은 Node 20 이상에서 `node --test`로 돌립니다.
+
 | 문서 | 내용 |
 | --- | --- |
-| [개발 안내](docs/develop.md) | 시험과 배포, 코드 구조, 도안 더하기, 저장 형식 |
+| [개발 안내](docs/develop.md) | 준비물, 시험과 배포, 코드 구조, 속도, 도안 더하기, 저장 형식 |
 | [디자인 기준](docs/design.md) | 화면 배치, 끝선, 색, 글꼴 |
 | [기획](docs/plan.md) | 누구를 위한 앱인지, 방향, 하지 않는 것, 다음 후보 |
