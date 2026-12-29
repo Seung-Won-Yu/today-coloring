@@ -6,7 +6,6 @@
   const { FrontPicture } = window.Front;
   const ALL = window.CATEGORIES[0];
   const OWN = window.OwnArt.CATEGORY;
-  const TILE_SIZES = "(min-width: 900px) 270px, 48vw";
   const LEVELS = [{ id: "easy", name: "쉬움" }, { id: "normal", name: "보통" }, { id: "hard", name: "촘촘함" }];
   const LEVEL_NAMES = Object.fromEntries(LEVELS.map(({ id, name }) => [id, name]));
   // 크게 거는 그림의 간격. 좁은 화면(두 줄)과 넓은 화면 모두 빈칸 없이 맞물린다.
@@ -26,7 +25,7 @@
 
   function mixArtworks(startArt) {
     const hueOf = (art) => ((window.COVER_HUES[art.id] || 0) - (window.COVER_HUES[startArt.id] || 0) + 360) % 360;
-    const rest = window.WALL_ARTWORKS.filter((art) => art !== startArt).sort((a, b) => hueOf(a) - hueOf(b));
+    const rest = window.ARTWORKS.filter((art) => art !== startArt).sort((a, b) => hueOf(a) - hueOf(b));
     const wall = [];
     const isBig = (index) => index % BIG_EVERY === BIG_AT;
     const isNearTwin = (art, index) => wall.slice(Math.max(0, index - TWINS_APART), index + TWINS_APART).some((other) => isTwin(art, other));
@@ -63,7 +62,7 @@
     const percent = entry && Number.isFinite(entry.percent) ? entry.percent : null;
     const state = given || (entry ? percent === null ? "칠하는 중" : percent === 100 ? "다 칠했어요" : `${percent}% 칠했어요` : LEVEL_NAMES[art.difficulty]);
     return e("button", { type: "button", className: "tile" + (size && ` tile--${size}`), onClick: () => onPick(art.id), "aria-label": `${art.title}, ${state}` },
-      e("span", { className: "tile__print", "data-picture": art.id }, children || e(ArtworkThumb, { art, entry, sizes: TILE_SIZES, isLarge: size === "big" })),
+      e("span", { className: "tile__print", "data-picture": art.id }, children || e(ArtworkThumb, { art, entry, isLarge: size === "big" })),
       e("span", { className: "tile__name", "aria-hidden": "true" }, art.title, e("small", null, state)),
       percent !== null && e("span", { className: "tile__progress", "aria-hidden": "true" }, e("span", { style: { width: percent + "%" } }))
     );
@@ -132,7 +131,7 @@
     const wall = hangWall(todayArt);
     const inTab = shown === ALL ? wall
       : shown === OWN ? ownArts
-      : byRank(window.WALL_ARTWORKS.filter((art) => art.category === shown));
+      : byRank(window.ARTWORKS.filter((art) => art.category === shown));
     const list = level === "all" ? inTab : inTab.filter((art) => art.difficulty === level);
     const isWhole = shown === ALL && level === "all";
     const filter = (name, isOn, onClick) => e("button", { key: name, type: "button", className: "filter" + (isOn ? " filter--on" : ""), "aria-pressed": isOn, onClick }, name);
@@ -166,5 +165,5 @@
   }
 
   window.HomeScreen = HomeScreen;
-  window.Wall = { Tile, TILE_SIZES, BIG_EVERY, mixArtworks };
+  window.Wall = { Tile, BIG_EVERY, mixArtworks };
 })();

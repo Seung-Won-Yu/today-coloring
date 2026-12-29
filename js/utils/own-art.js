@@ -78,13 +78,10 @@
       set: hasColors ? OWN_SET : set || "blossom",
       ownSet: hasColors ? { id: OWN_SET, name: "사진 색", colors: colors.map((c, index) => ({ c, name: `사진 색 ${index + 1}` })) } : null,
       version: "1",
-      requiresVersionedSave: false,
-      isLineArt: true,
       isOwn: true,
       isVector,
       isEndless,
       src: lineSrc,
-      thumbSrc: lineSrc,
       planSrc,
       photoSrc
     };

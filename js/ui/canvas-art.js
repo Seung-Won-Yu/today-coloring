@@ -36,14 +36,10 @@
     return [ref, visible];
   }
 
-  // sizes: 화면에서 차지하는 폭. 브라우저가 이 값과 화면 밀도를 보고 두 크기 중 하나를 고른다.
-  // 선 도안은 SVG 한 장이라 고를 것이 없다.
-  function ArtworkImage({ art, sizes = "200px", priority = false }) {
+  function ArtworkImage({ art, priority = false }) {
     return e("img", {
       className: "artwork-image artwork-image--paper",
-      src: art.thumbSrc,
-      srcSet: art.isLineArt ? undefined : `${art.thumbSrc} 269w, ${art.thumbLargeSrc} 538w`,
-      sizes: art.isLineArt ? undefined : sizes,
+      src: art.src,
       alt: "",
       loading: priority ? "eager" : "lazy",
       decoding: "async",
@@ -231,7 +227,7 @@
     }
 
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
-      !session && !(failed && art.isLineArt) && e("img", { className: "canvas-art-placeholder", src: art.thumbSrc, alt: "", draggable: "false", onLoad: (event) => event.target.classList.add("is-loaded") }),
+      !session && !failed && e("img", { className: "canvas-art-placeholder", src: art.src, alt: "", draggable: "false", onLoad: (event) => event.target.classList.add("is-loaded") }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
       art.hasLights && !brush && e("div", { ref: lightRef, className: "canvas-art-light", "aria-hidden": "true" }),
       apiRef && session && session.page.lines && e(React.Fragment, null,
@@ -256,7 +252,7 @@
   }
 
   // 색칠한 그림의 작은 모습. 만들어 둔 미리보기가 없을 때만 새로 만들고, 그 결과를 onCreate 로 넘긴다.
-  function PaintedThumb({ art, fills, finish, src, sizes, onCreate }) {
+  function PaintedThumb({ art, fills, finish, src, onCreate }) {
     const [created, setCreated] = React.useState(null);
     const [ref, visible] = useInViewport("200px");
     const missing = visible && !src;
@@ -270,7 +266,7 @@
       return () => { cancelled = true; };
     }, [art, fills, missing]);
     const image = src || created;
-    return e("div", { ref, className: "painted-thumb" }, image ? e(PreviewImage, { src: image }) : e(ArtworkImage, { art, sizes }));
+    return e("div", { ref, className: "painted-thumb" }, image ? e(PreviewImage, { src: image }) : e(ArtworkImage, { art }));
   }
 
   // 칠하다 만 모습의 표지. 그 자리에서 칠하면 화면이 멈칫해서 미리 만들어 둔다 (scripts/guides.html).
@@ -305,14 +301,13 @@
     );
   }
 
-  // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로, 없으면 표지로 보여 준다. 옛 그림과 내 도안은 표지가 없다.
-  function ArtworkThumb({ art, entry, sizes, priority, isLarge = false }) {
-    if (!entry && art.isLineArt && !art.isOwn && !art.isRetired) return e(CoverImage, { name: art.id, lines: isLarge ? art.src : null, priority });
-    if (!entry) return e(ArtworkImage, { art, sizes, priority });
+  // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로, 없으면 표지로 보여 준다. 다시 그리기 전의 도안과 내 도안은 표지가 없다.
+  function ArtworkThumb({ art, entry, priority, isLarge = false }) {
+    if (!entry && !art.isOwn && !art.isRetired) return e(CoverImage, { name: art.id, lines: isLarge ? art.src : null, priority });
+    if (!entry) return e(ArtworkImage, { art, priority });
     return e(PaintedThumb, {
       art,
       fills: entry.fills,
-      sizes,
       src: window.AppStorage.loadThumb(art.id, entry.fills),
       onCreate: (dataUrl) => window.AppStorage.saveThumb(art.id, entry.fills, dataUrl)
     });

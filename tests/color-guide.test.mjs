@@ -47,6 +47,6 @@ test('정해 둔 색으로 모두 칠하면 빈칸이 없고, 칸마다 제 번�
   fills.forEach((fill) => assert.equal(fill.color, guide.colors[guide.numberOf[session.labelAt(fill.x, fill.y)] - 1].c));
 });
 
-test('정해 둔 색은 선 도안과, 색을 함께 들고 있는 내 도안에만 있다', () => {
-  assert.deepEqual([{ isLineArt: true }, { isLineArt: true, isOwn: true, photoSrc: 'x' }, { isLineArt: true, isOwn: true, photoSrc: null }, {}].map(ColorGuide.canGuide), [true, true, false, false]);
+test('정해 둔 색은 앱에 든 도안과, 색을 함께 들고 있는 내 도안에만 있다', () => {
+  assert.deepEqual([{}, { isOwn: true, photoSrc: 'x' }, { isOwn: true, photoSrc: null }, { isRetired: true }].map(ColorGuide.canGuide), [true, true, false, false]);
 });

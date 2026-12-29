@@ -30,7 +30,7 @@ test('내 도안의 아주 작은 칸은 까맣게 메우지 않고 가까운 �
 
 // ── 저장 ──
 
-const OWN = { id: 'own-1', title: '내 도안 1', category: '내 도안', difficulty: 'easy', set: 'blossom', version: '1', isLineArt: true, isOwn: true };
+const OWN = { id: 'own-1', title: '내 도안 1', category: '내 도안', difficulty: 'easy', set: 'blossom', version: '1', isOwn: true };
 const fill = { x: 10, y: 20, color: '#E0584F', v: 2 };
 function openWith(storage, ownArts) {
   const app = loadScripts(['js/data/lineart.js', 'js/data/artworks.js', 'js/utils/storage.js'], { localStorage: storage });
@@ -50,18 +50,18 @@ test('내 도안을 읽지 못한 날에도 칠한 기록은 저장소에 남는
   openWith(storage, [OWN]).saveProgressEntry(OWN.id, { fills: [fill], undoDepth: 1 });
   const lost = openWith(storage, []);
   assert.equal(plain(lost.loadProgress())[OWN.id], undefined);
-  lost.saveProgressEntry('vertical-05', { fills: [fill], undoDepth: 1 });
+  lost.saveProgressEntry('city-05', { fills: [fill], undoDepth: 1 });
   assert.deepEqual(plain(openWith(storage, [OWN]).loadProgress()[OWN.id].fills), [fill]);
 });
 
 test('내 도안을 지우면 그 도안의 기록과 작품만 사라진다', () => {
-  const keep = { id: 'g2', artId: 'vertical-02', fills: [fill], date: 2, artworkVersion: '1' };
+  const keep = { id: 'g2', artId: 'city-02', fills: [fill], date: 2, artworkVersion: '1' };
   const storage = createStorage({ sori_gallery_v1: JSON.stringify([keep, { ...keep, id: 'g1', artId: OWN.id, date: 1 }]) });
   const app = openWith(storage, [OWN]);
   app.saveProgressEntry(OWN.id, { fills: [fill], undoDepth: 1 });
-  app.saveProgressEntry('vertical-05', { fills: [fill], undoDepth: 1 });
-  assert.deepEqual(plain(app.forgetArtwork(OWN.id)).map((item) => item.artId), ['vertical-02']);
-  assert.deepEqual(Object.keys(storage.json('sori_progress_v1')), ['vertical-05']);
+  app.saveProgressEntry('city-05', { fills: [fill], undoDepth: 1 });
+  assert.deepEqual(plain(app.forgetArtwork(OWN.id)).map((item) => item.artId), ['city-02']);
+  assert.deepEqual(Object.keys(storage.json('sori_progress_v1')), ['city-05']);
 });
 
 test('도안이 먼저 지워진 뒤에도 그 도안의 작품을 함께 비운다', () => {
@@ -75,7 +75,7 @@ test('내 도안의 이름은 앱에 든 도안의 이름을 가리지 않는다
   const app = loadScripts(['js/data/lineart.js', 'js/data/artworks.js']);
   app.OWN_ARTWORKS = [OWN];
   assert.equal(app.findArtwork(OWN.id), OWN);
-  assert.equal(app.findArtwork('vertical-02').title, ARTWORKS.find((art) => art.id === 'vertical-02').title);
+  assert.equal(app.findArtwork('city-02').title, ARTWORKS.find((art) => art.id === 'city-02').title);
   assert.equal(app.findArtwork('없는 도안'), null);
 });
 

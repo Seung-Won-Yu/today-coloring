@@ -31,12 +31,12 @@ test("예전 주소(single.html)로 들어온 사람은 첫 화면으로 간다"
   assert.ok(page.includes('<a href="./">') && !page.includes("<script"));
 });
 
-test("도안마다 그림·작은 그림·칸 지도·선 파일이 모두 있다", () => {
+test("도안마다 그림 파일이 있다", () => {
   const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
   const [ARTWORKS, RETIRED_ARTWORKS] = [plain(app.ARTWORKS), plain(app.RETIRED_ARTWORKS)];
   assert.ok(ARTWORKS.length >= 112);
   assert.equal(new Set(ARTWORKS.map((art) => art.id)).size, ARTWORKS.length);
-  const paths = [...ARTWORKS, ...RETIRED_ARTWORKS].flatMap((art) => art.isLineArt ? [art.src] : [art.src, art.thumbSrc, art.thumbLargeSrc, art.regionMapSrc, art.lineLayerSrc]);
+  const paths = [...ARTWORKS, ...RETIRED_ARTWORKS].map((art) => art.src);
   assert.deepEqual(paths.filter((path) => !exists(path)), []);
 });
 
@@ -95,9 +95,9 @@ test("선 도안의 그림과 목록이 그리는 코드와 같다 (다르면 no
 
 test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합은 여덟 색이다", () => {
   const app = loadScripts(["js/data/palette.js", "js/data/lineart.js", "js/data/artworks.js"]);
-  const { ARTWORKS, WALL_ARTWORKS, CATEGORIES, COLOR_SETS } = plain({ ARTWORKS: app.ARTWORKS, WALL_ARTWORKS: app.WALL_ARTWORKS, CATEGORIES: app.CATEGORIES, COLOR_SETS: app.COLOR_SETS });
+  const { ARTWORKS, CATEGORIES, COLOR_SETS } = plain({ ARTWORKS: app.ARTWORKS, CATEGORIES: app.CATEGORIES, COLOR_SETS: app.COLOR_SETS });
   const sets = COLOR_SETS.map((set) => set.id);
-  assert.deepEqual(CATEGORIES.slice(1).sort(), [...new Set(WALL_ARTWORKS.map((art) => art.category))].sort());
+  assert.deepEqual(CATEGORIES.slice(1).sort(), [...new Set(ARTWORKS.map((art) => art.category))].sort());
   assert.deepEqual(ARTWORKS.filter((art) => !art.category || !["easy", "normal", "hard"].includes(art.difficulty) || !sets.includes(art.set)).map((art) => art.id), []);
   COLOR_SETS.forEach((set) => {
     assert.equal(new Set(set.colors.map((item) => item.c)).size, 8, set.name);
@@ -108,7 +108,7 @@ test("도안마다 분류·난이도·어울리는 색 조합이 있고, 조합�
 test("벽에 거는 도안마다 그 그림의 색 여덟 개와, 아침·저녁·밤의 묶음이 있다", () => {
   const app = loadScripts([...["palette", "lineart", "artworks", "art-colors"].map((name) => `js/data/${name}.js`), ...ENGINE, "js/utils/color-guide.js", "js/utils/moods.js"]);
   const lightness = (colors) => colors.reduce((sum, { c }) => sum + app.Ink.toLab(c)[0], 0) / colors.length;
-  app.WALL_ARTWORKS.forEach((art) => {
+  app.ARTWORKS.forEach((art) => {
     assert.ok(app.ART_COLORS[art.id], `${art.id}: python3 scripts/art_colors.py`);
     const sets = app.Moods.listMoods(art, app.COLOR_SETS[0]);
     assert.deepEqual(plain(sets.map((set) => set.id)), ["art", "dawn", "dusk", "midnight"]);
@@ -185,7 +185,7 @@ test("첫 화면 앞쪽에 거는 도안이 모두 있다", () => {
   const books = plain(app.ART_BOOKS);
   assert.ok(books.length > 0);
   assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !app.findArtwork(id)), []);
-  const wall = plain(app.WALL_ARTWORKS).map((art) => art.id);
+  const wall = plain(app.ARTWORKS).map((art) => art.id);
   assert.deepEqual(books.flatMap((book) => book.arts).filter((id) => !wall.includes(id)), []);
   assert.ok(SCENES.every(({ id }) => wall.includes(id)));
 });
@@ -193,12 +193,12 @@ test("첫 화면 앞쪽에 거는 도안이 모두 있다", () => {
 test("첫 화면에 모든 도안이 한 번씩 걸리고, 구도가 같은 짝은 떨어져 걸린다", () => {
   const view = { React: {}, UIComponents: {}, ArtworkView: {}, Replay: {}, Front: {}, OwnArt: { CATEGORY: "내 도안" } };
   const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js", "js/data/cover-tones.js", "js/screens/home.js"], view);
-  const twins = app.WALL_ARTWORKS.filter((art) => app.WALL_ARTWORKS.some(({ id }) => id === art.twin));
+  const twins = app.ARTWORKS.filter((art) => app.ARTWORKS.some(({ id }) => id === art.twin));
   assert.ok(twins.length > 5);
   for (const front of app.FRONT_IDS) {
     const wall = plain(app.Wall.mixArtworks(app.findArtwork(front)).map(({ id }) => id));
     assert.equal(wall.at(-1), front, "맨 위에 크게 걸린 그림은 벽의 맨 끝에 둔다");
-    assert.equal(wall.length, app.WALL_ARTWORKS.length);
+    assert.equal(wall.length, app.ARTWORKS.length);
     assert.equal(new Set(wall).size, wall.length);
     twins.forEach(({ id, twin }) => assert.ok(Math.abs(wall.indexOf(id) - wall.indexOf(twin)) > 12, `${front} 날 ${id} ${twin}`));
   }
@@ -215,7 +215,7 @@ test("벽에서 내린 도안도 칠하던 사람에게는 열린다", () => {
   const app = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
   const shelved = plain(app.SHELVED_ARTWORKS);
   assert.ok(shelved.length > 0);
-  assert.deepEqual(shelved.filter((art) => app.WALL_ARTWORKS.some(({ id }) => id === art.id) || app.findArtwork(art.id)?.src !== art.src || !exists(art.src)), []);
+  assert.deepEqual(shelved.filter((art) => app.ARTWORKS.some(({ id }) => id === art.id) || app.findArtwork(art.id)?.src !== art.src || !exists(art.src)), []);
 });
 
 test("점을 줄여 다시 적은 선이 원래 자리에서 벗어나지 않고, 모서리와 닫힌 끝이 남는다", () => {

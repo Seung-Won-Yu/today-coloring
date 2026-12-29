@@ -499,8 +499,6 @@ test('까맣게 메운 자리는 윤곽선을 지워도 통째로 남고, 다 �
     assert.equal(bare.lineAlpha[at(20)], 255, `원 안 ${turn}`);
     assert.equal(bare.lineAlpha[at(30)], 0, `원 밖 ${turn}`);
   }
-  page.isPicture = true;
-  assert.equal(Finish.createSession(page, { look: 'oil', bare: true }).page, page);
 });
 
 test('예전 그림은 붓이나 지우개를 써도 채우는 방식이 바뀌지 않는다', () => {

@@ -33,18 +33,6 @@
     }
   }
 
-  function decodeLabels(rgba) {
-    const labels = new Uint16Array(rgba.length / 4);
-    for (let pos = 0, idx = 0; pos < labels.length; pos++, idx += 4) labels[pos] = rgba[idx] | rgba[idx + 1] << 8;
-    return labels;
-  }
-
-  function decodeLineAlpha(rgba) {
-    const lineAlpha = new Uint8Array(rgba.length / 4);
-    for (let pos = 0, idx = 0; pos < lineAlpha.length; pos++, idx += 4) lineAlpha[pos] = rgba[idx];
-    return lineAlpha;
-  }
-
   // 벽(검은 선)에서 얼마나 떨어졌는지. 가로·세로 1, 대각선 1.4 로 어림한다.
   function measureOpenness(open, width, height) {
     const depth = new Float32Array(open.length);
@@ -544,7 +532,7 @@
 
   root.PaintPage = {
     MIN_CELL_PIXELS, WHITE_LINE_ALPHA, WATER_EDGE, SHADE_UNIT, UNDER_LINE_OFFSETS,
-    decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage, removeLines,
+    readLineArt, readOwnArt, createPaintPage, removeLines,
     measureOpenness, measureEdge, measureShade, openDepth, findInner, findInside
   };
 })(typeof window === "undefined" ? self : window);

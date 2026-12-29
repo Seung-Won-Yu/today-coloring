@@ -23,7 +23,7 @@
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 441;
 
   function canGuide(art) {
-    return Boolean(art.isLineArt && !art.isRetired && (!art.isOwn || art.planSrc || art.photoSrc));
+    return Boolean(!art.isRetired && (!art.isOwn || art.planSrc || art.photoSrc));
   }
 
   async function fetchColors(art) {

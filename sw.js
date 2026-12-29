@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = 'b2320252';
+const VERSION = '621a33c3';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -84,7 +84,7 @@ const SHELL_CACHE = 'today-coloring-shell-v' + VERSION;
 // 도안은 파일 주소에 버전이 붙어 있어 앱이 바뀌어도 다시 받지 않고 계속 쓴다.
 // 이름 끝의 번호를 올리면 쓰던 기기에 쌓인 옛 그림 파일이 모두 지워진다. 칠한 기록과 작품은 여기에 없다.
 const ART_CACHE = 'today-coloring-art-v3';
-const ART_PATHS = ['/assets/images/artworks/', '/assets/images/thumbs/', '/assets/images/thumbs-2x/', '/assets/images/lineart/', '/assets/images/covers/', '/assets/images/front/', '/assets/lights/', '/assets/guides/', '/assets/fonts/', '/assets/regionmaps/', '/assets/linelayers/'];
+const ART_PATHS = ['/assets/images/lineart/', '/assets/images/covers/', '/assets/images/front/', '/assets/lights/', '/assets/guides/', '/assets/fonts/'];
 
 self.addEventListener('install', function(event) {
   self.skipWaiting();

@@ -155,7 +155,7 @@
   // 선(svg)과 칸마다의 색(plan)이 함께 나온 도안을 앱이 읽는 모양으로 바꾼다.
   async function readPlanned(item, { svg, plan }) {
     const src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    const page = await ArtworkAssets.loadPaintPage({ id: item.id, src, isLineArt: true, version: "1" });
+    const page = await ArtworkAssets.loadPaintPage({ id: item.id, src, version: "1" });
     const small = createCanvas(plan.width, plan.height, (context) => context.putImageData(new ImageData(plan.rgba, plan.width, plan.height), 0, 0));
     const { colors, numberOf } = ColorGuide.guideFromPlan(page, createCanvas(page.width, page.height, (context) => {
       context.imageSmoothingEnabled = false;
@@ -219,7 +219,7 @@
   }
 
   // 벽에 거는 도안의 표지. 위에서 저장한 그림과 색을 읽어 칠하므로 맨 나중에 만든다.
-  async function makeCovers(write, arts = WALL_ARTWORKS) {
+  async function makeCovers(write, arts = ARTWORKS) {
     for (const art of arts) {
       const cover = await makeCover(art);
       await write("images/covers/" + art.id + ".webp", await toWebp(cover, COVER_QUALITY));

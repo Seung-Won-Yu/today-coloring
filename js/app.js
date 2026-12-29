@@ -178,7 +178,7 @@
     };
     // 아직 손대지 않은 도안에서 하나를 뽑는다.
     const pickAnyArt = () => {
-      const pool = window.WALL_ARTWORKS;
+      const pool = window.ARTWORKS;
       const fresh = pool.filter((item) => !usedIds.includes(item.id));
       const list = fresh.length > 0 ? fresh : pool;
       pickArt(list[Math.floor(Math.random() * list.length)].id);

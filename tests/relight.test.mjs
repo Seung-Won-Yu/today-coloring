@@ -47,8 +47,8 @@ test("빛은 장면 도안에서만, 아는 이름만 입힌다", () => {
 });
 
 test("빛을 고를 수 있는 도안마다 노을과 밤의 지도가 있다", () => {
-  const { WALL_ARTWORKS } = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
-  const lit = plain(WALL_ARTWORKS.filter((art) => art.hasLights).map((art) => art.id)).sort();
+  const { ARTWORKS } = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
+  const lit = plain(ARTWORKS.filter((art) => art.hasLights).map((art) => art.id)).sort();
   assert.deepEqual(lit, Object.keys(LIGHTS).sort());
   const folder = path.join(ROOT, "assets/lights");
   assert.deepEqual(readdirSync(folder).sort(), lit.flatMap((id) => Relight.LIGHTS.map((name) => `${id}-${name}.webp`)).sort());

@@ -59,11 +59,9 @@
   }
 
   // finish { look, bare, light } 또는 null. children 은 윤곽선 스위치 옆에 놓는 단추들
-  // 다 그려진 그림 위에 칠하는 도안은 윤곽선을 지울 수 없다 (finish.js).
   function FinishPicker({ art, fills, finish, onChange, children }) {
     const { look = null, bare = false } = finish || {};
     const light = window.Relight.lightOf(art, finish);
-    const canBare = Boolean(art.isLineArt);
     const change = (changed) => {
       const next = { look, bare, light, ...changed };
       onChange(next.look || next.bare || next.light ? next : null);
@@ -74,10 +72,10 @@
         type: "button",
         className: "finish__look" + (item.look === look ? " is-on" : ""),
         "aria-pressed": item.look === look,
-        onClick: () => { if (item.look !== look) change({ look: item.look, bare: canBare && Boolean(item.hidesLines) }); }
-      }, e(Swatch, { look: item.look, fills, bare: canBare && (item.look === look ? bare : Boolean(item.hidesLines)) }), e("span", null, item.name)))),
+        onClick: () => { if (item.look !== look) change({ look: item.look, bare: Boolean(item.hidesLines) }); }
+      }, e(Swatch, { look: item.look, fills, bare: item.look === look ? bare : Boolean(item.hidesLines) }), e("span", null, item.name)))),
       window.Relight.canLight(art) && e(TimePicker, { art, light, onChange: (next) => change({ light: next }) }),
-      e("div", { className: "finish__tools" }, canBare && e(Toggle, { label: "윤곽선", checked: !bare, onChange: (isShown) => change({ bare: !isShown }) }), children)
+      e("div", { className: "finish__tools" }, e(Toggle, { label: "윤곽선", checked: !bare, onChange: (isShown) => change({ bare: !isShown }) }), children)
     );
   }
 

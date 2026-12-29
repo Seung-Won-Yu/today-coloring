@@ -22,9 +22,8 @@
     });
   }
 
-  // 다 그려진 그림 위에 칠하는 도안(isPicture)은 윤곽선도 그림의 일부라 지우지 않는다.
   function openPage(page, finish) {
-    if (!finish || !finish.bare || page.isPicture) return page;
+    if (!finish || !finish.bare) return page;
     if (!page.bare) page.bare = window.PaintPage.removeLines(page);
     return page.bare;
   }

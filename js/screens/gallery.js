@@ -5,7 +5,7 @@
   const { CoverImage, PaintedThumb, PaintedPrint } = window.ArtworkView;
   const { ReplayPrint } = window.Replay;
   const { Shine } = window.Shine;
-  const { Tile, TILE_SIZES } = window.Wall;
+  const { Tile } = window.Wall;
   const { Stage, ReplayTools } = window.Finished;
   const { findArtwork } = window;
   // 빈 화면에 부채처럼 펼쳐 놓는 표지
@@ -34,7 +34,7 @@
           const isBig = index === 0;
           return e(Tile, { key: item.id, art, size: isBig ? "big" : "", state: formatDate(item.date, { month: "long", day: "numeric" }), onPick: () => onView(item) }, isBig
             ? e(PaintedPrint, { art, fills: item.fills, finish: item.finish, preview: item.snapshotDataUrl })
-            : e(PaintedThumb, { art, fills: item.fills, finish: item.finish, src: item.snapshotDataUrl, sizes: TILE_SIZES }));
+            : e(PaintedThumb, { art, fills: item.fills, finish: item.finish, src: item.snapshotDataUrl }));
         }))
       )
     );

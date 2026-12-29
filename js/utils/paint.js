@@ -129,7 +129,7 @@
     const colors = new Uint32Array(regions.length || 1);
     const inner = page.inner || (page.inner = findInner(page));
     const materials = window.Materials.createMaterials(page, paint);
-    const preparations = [...materials.preparations, () => { if (!page.isPicture) openSeams(page); }];
+    const preparations = [...materials.preparations, () => openSeams(page)];
     // 칸마다 지금 얹혀 있는 기록들. 칸을 새로 채우면 그 앞의 것은 모두 덮인다.
     let layers = new Map();
     // 칠한 칸으로 세는지
@@ -300,7 +300,7 @@
 
     // 물드는 그림인지 정한다. 정해진 것이 바뀌면 흰 종이에서 다시 칠해야 하므로 그때 true 를 돌려준다.
     function chooseLines(fills) {
-      const next = fills.length > 0 ? fills[0].v >= STAINED_SINCE && !page.isPicture : isStained;
+      const next = fills.length > 0 ? fills[0].v >= STAINED_SINCE : isStained;
       if (next === isStained) return false;
       isStained = next;
       materials.setStained(next);

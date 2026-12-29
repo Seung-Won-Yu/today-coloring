@@ -76,7 +76,7 @@
   function matchesArtworkVersion(saved, art) {
     const savedVersion = isRecord(saved) && saved.artworkVersion ? String(saved.artworkVersion) : "";
     if (savedVersion) return savedVersion === String(art.version);
-    return !art.requiresVersionedSave && String(art.version) === String(window.ARTWORK_SAVE_VERSION || art.version);
+    return String(art.version) === String(window.ARTWORK_SAVE_VERSION || art.version);
   }
 
   // ── 색칠 기록 ──
