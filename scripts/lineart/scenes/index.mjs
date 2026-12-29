@@ -18,8 +18,10 @@ const GROUPS = { rooms: ROOMS, city: [...SHAPES, ...CITIES], tale: TALES, wild: 
 const EASY = ["quiet-01", "quiet-02", "quiet-03", "quiet-04", "quiet-07", "quiet-08", "food-05", "lands-10"];
 const NORMAL = ["rooms-01", "rooms-03", "city-07", "tale-04", "quiet-05", "quiet-06",
   "food-01", "food-02", "food-03", "food-07", "pets-01", "pets-02", "pets-03", "pets-05", "pets-06", "lands-08", "beyond-03", "beyond-04", "towns-03"];
+// 온통 스스로 빛나는 면이라 그림자가 없는 장면. 밑그림 명암(scripts/shades.py)을 굽지 않는다.
+const SHADELESS = ["quiet-02"];
 
 export const SCENES = Object.entries(GROUPS).flatMap(([group, scenes]) => scenes.map((scene, index) => {
   const id = `${group}-${String(index + 1).padStart(2, "0")}`;
-  return { id, version: "1", difficulty: EASY.includes(id) ? "easy" : NORMAL.includes(id) ? "normal" : "hard", ...scene, ...(LIGHTS[id] ? { lights: true } : {}) };
+  return { id, version: "1", difficulty: EASY.includes(id) ? "easy" : NORMAL.includes(id) ? "normal" : "hard", ...scene, ...(LIGHTS[id] ? { lights: true } : {}), ...(SHADELESS.includes(id) ? {} : { shades: true }) };
 }));

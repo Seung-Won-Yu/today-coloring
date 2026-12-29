@@ -12,14 +12,15 @@
       setVideoState("idle");
     }, [scene]);
 
-    const saveImage = async (art, fills, finish) => {
+    const saveWith = async (save) => {
       try {
-        const result = await window.SaveImage.saveArtworkImage(art, fills, finish);
-        if (result === "saved") flash("이미지를 저장했어요");
+        if (await save() === "saved") flash("이미지를 저장했어요");
       } catch (_) {
         flash("저장에 실패했어요");
       }
     };
+    const saveImage = (art, fills, finish) => saveWith(() => window.SaveImage.saveArtworkImage(art, fills, finish));
+    const saveSunlit = (art, draw) => saveWith(() => window.SaveImage.saveSunlitImage(draw(), art));
 
     // 영상은 만드는 데 몇 초가 걸린다. 아이폰의 공유 창은 누른 직후에만 열리므로, 다 만든 뒤 한 번 더 누르게 한다.
     const saveVideo = async (art, fills, finish) => {
@@ -48,7 +49,7 @@
       if (isCurrent()) setVideoState("idle");
     };
 
-    return { videoState, saveImage, saveVideo };
+    return { videoState, saveImage, saveSunlit, saveVideo };
   }
 
   window.Exporting = { useExport };

@@ -17,6 +17,8 @@
   const TOUR_LIMIT = 12;
   const REMAINING_COLOR = "#F2A33A";
   const ZOOM_STEP = 1.5;
+  // 밑그림 명암만 깐 모습 (finish.js)
+  const SHADED = { shade: true };
 
   // 남은 칸 찾기. 많이 남았으면 전체를 반짝이고, 적게 남았으면 한 칸씩 찾아가 확대한다.
   function useRemainingTour({ apiRef, boxRef, focus, measure }) {
@@ -106,7 +108,7 @@
     );
   }
 
-  // paint     { fills, undoDepth }. 칠한 순서대로 쌓이고, 되돌리기는 마지막 하나를 뺀다.
+  // paint     { fills, undoDepth, shade }. 칠한 순서대로 쌓이고, 되돌리기는 마지막 하나를 뺀다. shade 는 밑그림 명암을 깔았는지
   // settings  도구와 색, 소리 (storage.js 의 createSettings)
   // apiRef    그림판이 화면에 내어 주는 일들 (canvas-art.js). 앱이 작은 그림을 만들 때도 쓴다.
   function ColoringScreen({ art, paint, onPaintChange, onExit, onFinish, apiRef, settings, onSettings }) {
@@ -127,7 +129,8 @@
     const [opened, setOpened] = React.useState(null);
     // 종이 위에 덮어 보는 것: null | "photo" 원래 사진 | "example" 다 칠한 예시
     const [covered, setCovered] = React.useState(null);
-    const { fills, undoDepth } = paint;
+    const { fills, undoDepth, shade } = paint;
+    const finish = shade ? SHADED : undefined;
     const { sound } = settings;
     const box = useToolbox({ art, fills, settings, onSettings });
     const sets = React.useMemo(() => listSets(art), [art]);
@@ -143,8 +146,13 @@
     const isMending = tool === "erase" || tool === "blend";
 
     const change = (next) => {
-      paintRef.current = next;
-      onPaintChange(next);
+      paintRef.current = { ...paintRef.current, ...next };
+      onPaintChange(paintRef.current);
+    };
+    // 고른 대로 다음 장면에도 깔아 둔다.
+    const toggleShade = () => {
+      change({ shade: !shade });
+      onSettings({ shade: !shade });
     };
     // 색마다 다른 음. 묶음 하나의 여덟 색이 한 음계를 이룬다.
     const ringFor = (used) => Math.max(0, ...sets.map(({ colors }) => colors.findIndex((item) => item.c === used)));
@@ -268,13 +276,14 @@
             e(CanvasArt, {
               art,
               fills,
+              finish,
               apiRef,
               onDraw: handleDraw,
               brush: { tip: isMending ? tool : tool === "brush" ? box.medium : null, onReady: () => { if (sound) Feel.prepare(box.medium); }, onFill: addFill, onPick: selectColor, onRub: (distance, name = box.medium, ...felt) => { if (sound) Feel.rub(name, distance, ...felt); }, isCalm: !settings.paintFeedback }
             }),
             // 덮어 두는 동안은 칠해지지 않는다. 누르면 칠하던 종이로 돌아온다.
             showsPhoto && e("img", { className: "canvas-cover", src: art.photoSrc, alt: "원래 사진", draggable: "false", onClick: () => setCovered(null) }),
-            showsExample && e("div", { className: "canvas-cover", role: "img", "aria-label": "다 칠한 예시", onClick: () => setCovered(null) }, e(window.Replay.ExamplePrint, { art, medium: box.medium, width: window.LINE_ART_SIZE.width }))
+            showsExample && e("div", { className: "canvas-cover", role: "img", "aria-label": "다 칠한 예시", onClick: () => setCovered(null) }, e(window.Replay.ExamplePrint, { art, finish, medium: box.medium, width: window.LINE_ART_SIZE.width }))
           ),
           e(BrushRing, { areaRef, boxRef, size: box.size, paperWidth, isShown: box.hasSize && !isMoving && !isSpaceHeld })
         ),
@@ -285,8 +294,9 @@
           )
         ),
         e("div", { className: "stage__right" },
-          hasExample && (isWide || showsExample || !isZoomed) && e("button", { type: "button", className: "chip" + (showsExample ? " chip--on" : ""), "aria-pressed": showsExample, "aria-label": "다 칠한 예시 보기", onClick: () => toggleCover("example") }, e(Icon, { name: "photo", size: 18 }), "예시"),
           isZoomed && isWide && e("button", { type: "button", className: "chip" + (isMoving ? " chip--on" : ""), "aria-pressed": isMoving, onClick: () => setIsMoving(!isMoving) }, "옮기기"),
+          art.hasShade && (isWide || !isZoomed) && e("button", { type: "button", className: "chip" + (shade ? " chip--on" : ""), "aria-pressed": Boolean(shade), onClick: toggleShade }, e(Icon, { name: "shade", size: 18 }), "그림자"),
+          hasExample && (isWide || showsExample || !isZoomed) && e("button", { type: "button", className: "chip" + (showsExample ? " chip--on" : ""), "aria-pressed": showsExample, "aria-label": "다 칠한 예시 보기", onClick: () => toggleCover("example") }, e(Icon, { name: "photo", size: 18 }), "예시"),
           isWide && e("div", { className: "chip chip--zoom", role: "group", "aria-label": "확대" },
             e("button", { type: "button", onClick: () => zoomBy(1 / ZOOM_STEP), disabled: !isZoomed, "aria-label": "작게" }, e(Icon, { name: "minus", size: 18 })),
             e("button", { type: "button", onClick: () => focus(), disabled: !isZoomed, "aria-label": "전체 보기" }, e(Icon, { name: "fit", size: 18 })),

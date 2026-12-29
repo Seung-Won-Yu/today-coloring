@@ -68,6 +68,8 @@
     // 완성 화면에서 고른 화풍. 아직 내 작품에 담지 않은 그림의 것이고, 담은 뒤에는 작품과 함께 저장된다.
     const [draftLook, setDraftLook] = React.useState(null);
     const [measured, setMeasured] = React.useState(null);
+    // 빛에 비추는 그림 { art, fills, finish }. from 은 돌아갈 화면
+    const [sunlit, setSunlit] = React.useState(null);
     const reloadRecords = () => {
       painting.reload();
       gallery.reload();
@@ -84,9 +86,9 @@
     const { art, paint, progress } = painting;
     const { viewed } = gallery;
     // 완성 화면의 그림을 이미 담아 두었으면 그 작품
-    const kept = screen === "done" && art ? gallery.findKept(art.id, paint.fills) : null;
+    const kept = screen === "done" && art ? gallery.findKept(art.id, paint.fills, paint.shade) : null;
     const shownFinish = screen === "view" ? viewed && viewed.finish : kept ? kept.finish : draftLook && draftLook.finish;
-    const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, [screen, window.Finish.keyOf(shownFinish), shownFinish && shownFinish.light].join());
+    const { videoState, saveImage, saveSunlit, saveVideo } = window.Exporting.useExport(flash, [screen, window.Finish.keyOf(shownFinish), shownFinish && shownFinish.light, shownFinish && shownFinish.shade].join());
     const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
     // 앱을 켜 둔 동안에는 바꾸지 않는다. 자정이 지나도 보던 그림이 그 자리에 있다.
@@ -97,7 +99,7 @@
 
     // 화면 이동 처리기는 처음 한 번만 만들므로, 최신 상태는 여기서 읽는다.
     const latestRef = React.useRef({});
-    latestRef.current = { painting, gallery, own, screen, settings };
+    latestRef.current = { painting, gallery, own, screen, settings, sunlit };
     // 끝없는 도안에서 방금 뽑아, 아직 한 번도 칠하지 않은 도안
     const untouchedRef = React.useRef(null);
     if (art && art.id === untouchedRef.current && paint.fills.length > 0) untouchedRef.current = null;
@@ -118,7 +120,8 @@
       const canShow = {
         view: () => latestRef.current.gallery.hasViewed(),
         color: () => latestRef.current.painting.hasArt(),
-        done: () => latestRef.current.painting.hasArt()
+        done: () => latestRef.current.painting.hasArt(),
+        sunlight: () => Boolean(latestRef.current.sunlit)
       };
       const carry = window.Carry.createCarry(() => appRef.current);
       // 색칠, 완성, 작품 보기에는 그림이 한 장 걸려 있다. 그리로 가거나 거기서 떠날 때 그 그림을 이어 준다.
@@ -173,7 +176,7 @@
 
     const pickArt = (id) => {
       enterAppDisplay();
-      painting.open(id);
+      painting.open(id, { shade: settings.shade && findArtwork(id).hasShade });
       go("color");
     };
     // 아직 손대지 않은 도안에서 하나를 뽑는다.
@@ -189,11 +192,17 @@
         const origin = gallery.findOrigin(art.id, paint.fills);
         const originId = origin && origin.id;
         // 더 칠하고 돌아와도 고른 화풍을 지킨다. 담아 둔 작품을 이어 칠했으면 그 작품의 화풍에서 시작한다.
-        if (!draftLook || draftLook.artId !== art.id || draftLook.originId !== originId) setDraftLook({ artId: art.id, originId, finish: origin ? origin.finish : null });
+        const isSameDraft = draftLook && draftLook.artId === art.id && draftLook.originId === originId;
+        setDraftLook({ artId: art.id, originId, finish: window.Finish.withShade(isSameDraft ? draftLook.finish : origin && origin.finish, paint.shade) });
         // 저장된 값은 한 칸 더 칠하기 전까지 비어 있을 수 있어, 지금 종이에서 잰다.
         setMeasured(painting.artApiRef.current && { fills: paint.fills, percent: painting.artApiRef.current.getProgress().percent });
         go("done");
       }
+    };
+
+    const openSunlight = (picture) => {
+      setSunlit({ ...picture, from: screen });
+      go("sunlight");
     };
 
     // ── 내 도안 ──
@@ -228,9 +237,10 @@
     // ── 갤러리 ──
 
     const recolor = () => {
-      const { artId, fills } = viewed;
-      painting.replaceRecord(artId, fills);
-      painting.open(artId, { fills, undoDepth: 0 });
+      const { artId, fills, finish: look } = viewed;
+      const next = { fills, undoDepth: 0, shade: Boolean(look && look.shade) };
+      painting.replaceRecord(artId, next);
+      painting.open(artId, { next });
       go("color");
     };
     const requestRecolor = () => {
@@ -343,6 +353,7 @@
         saved: Boolean(kept),
         calm: !settings.paintFeedback,
         videoState,
+        onSunlight: () => openSunlight({ art, fills: paint.fills, finish: shownFinish }),
         onSave: () => saveImage(art, paint.fills, shownFinish),
         onSaveVideo: () => saveVideo(art, paint.fills, shownFinish),
         onKeep: () => gallery.keep(art, paint.fills, shownFinish),
@@ -366,11 +377,21 @@
         item: viewed,
         videoState,
         onFinishChange: (next) => gallery.changeFinish(viewed, next),
+        onSunlight: () => openSunlight({ art: findArtwork(viewed.artId), fills: viewed.fills, finish: viewed.finish }),
         onBack: () => go("gallery"),
         onSave: () => saveImage(findArtwork(viewed.artId), viewed.fills, viewed.finish),
         onSaveVideo: () => saveVideo(findArtwork(viewed.artId), viewed.fills, viewed.finish),
         onRecolor: requestRecolor,
         onDelete: () => ask("delete")
+      }),
+      sunlight: () => e(window.SunlightScreen, {
+        ...sunlit,
+        onBack: () => go(sunlit.from),
+        onSave: (draw) => saveSunlit(sunlit.art, draw),
+        onFail: () => {
+          flash("이 기기에서는 빛에 비추지 못해요");
+          go(sunlit.from);
+        }
       })
     };
 

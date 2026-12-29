@@ -16,14 +16,34 @@
   const STEP = 6;
   // 이만큼 움직이기 전에는 문지르지 않는다. 확대하려고 댄 첫 손가락의 떨림으로 작은 칸이 칠해지지 않게 한다.
   const START_AT = 7;
+  // 손이 이만큼(px) 되돌아오면 방향을 바꾼 것으로 본다.
+  const TURN_BACK = 3;
   // 화면에서 보이는 붓 굵기(반지름 px)와 자국의 모양
   const TIPS = {
     pencil: { radius: 13, bristles: 16 },
     crayon: { radius: 15, bristles: 12 },
     water: { radius: 21, bristles: 0 },
     air: { radius: 24, bristles: 0 },
-    marker: { radius: 16, bristles: 0 }
+    marker: { radius: 16, bristles: 0 },
+    oil: { radius: 19, bristles: 9 },
+    glass: { radius: 17, bristles: 0 },
+    metal: { radius: 13, bristles: 14 },
+    glitter: { radius: 17, bristles: 18 }
   };
+
+  // 오가는 길을 가린다. 손이 온 길로 되돌아갈 때마다 0 과 1 이 바뀐다.
+  function createSwing() {
+    let [way, x, y, dx, dy] = [0, 0, 0, 0, 0];
+    return (moveX, moveY) => {
+      x += moveX;
+      y += moveY;
+      const far = Math.hypot(x, y);
+      if (far < TURN_BACK) return way;
+      if (x * dx + y * dy < 0) way = 1 - way;
+      [dx, dy, x, y] = [x / far, y / far, 0, 0];
+      return way;
+    };
+  }
 
   function createFiller({ canvas, session, onFill, onRub = () => {}, onPut = () => {}, isCalm = () => false }) {
     const context = canvas.getContext("2d");
@@ -196,7 +216,7 @@
 
     const begin = (point, paint) => {
       const tip = TIPS[paint.medium] || TIPS.marker;
-      stroke = { paint, tip, radius: tip.radius * point.reach, last: point, cell: null, filled: new Set(), isMoving: false };
+      stroke = { paint, tip, radius: tip.radius * point.reach, last: point, cell: null, filled: new Set(), isMoving: false, swing: createSwing(), fullness: 0 };
       stroke.bristles = Array.from({ length: tip.bristles }, (_, index) => {
         const angle = index * 2.4;
         const distance = Math.sqrt((index + 0.4) / tip.bristles) * 0.86;
@@ -217,12 +237,15 @@
         const distance = Math.hypot(point.x - from.x, point.y - from.y);
         if (distance < (stroke.isMoving ? 1 : START_AT * point.reach)) return;
         stroke.isMoving = true;
-        onRub(distance / point.reach);
+        const way = stroke.swing((point.x - from.x) / point.reach, (point.y - from.y) / point.reach);
         const steps = Math.ceil(distance / point.reach / STEP);
         for (let step = 1; step <= steps; step++) {
           const share = step / steps;
           brushTo({ x: from.x + (point.x - from.x) * share, y: from.y + (point.y - from.y) * share }, distance / point.reach / steps);
         }
+        // 칸이 메워질수록 소리와 진동이 매끄러워진다. 다 찬 칸 위를 지날 때는 마지막 느낌을 잇는다.
+        if (stroke.cell) stroke.fullness = Math.min(1, coverage() / FLOW_AT);
+        onRub(distance / point.reach, stroke.paint.medium, stroke.fullness, way);
       },
       end() {
         if (stroke && stroke.cell) {
@@ -254,5 +277,5 @@
     };
   }
 
-  window.Brush = { createFiller };
+  window.Brush = { createFiller, createSwing };
 })();

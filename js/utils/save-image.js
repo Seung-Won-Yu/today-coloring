@@ -16,16 +16,21 @@
     const light = finish && window.Relight.lightOf(art, finish);
     return light ? window.Relight.load(art, light) : null;
   }
+  // 밑그림 명암. 깔지 않은 그림이면 null
+  const loadShade = async (art, finish) => window.Relight.isShaded(art, finish) ? window.Relight.loadShade(art) : null;
 
   async function renderArtwork(art, fills, finish) {
-    const [page, sheet] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), loadLight(art, finish)]);
+    const [page, sheet, shade] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), loadLight(art, finish), loadShade(art, finish)]);
     const session = createSession(page, finish);
     session.applyFills(fills);
-    return toCanvas(sheet ? window.Relight.cast(sheet, session.pixels, page.width, page.height) : session.pixels, page);
+    const canvas = toCanvas(sheet ? window.Relight.cast(sheet, session.pixels, page.width, page.height) : session.pixels, page);
+    if (shade) window.Relight.shadeOver(canvas.getContext("2d"), shade, page.width, page.height);
+    return canvas;
   }
 
   // 갤러리·목록에 쓰는 작은 그림. Safari는 WebP로 내보내지 못해 큰 PNG를 주므로 JPEG로 바꾼다.
-  function toPreviewDataUrl(source, width, quality) {
+  // shade 는 그 위에 곱할 밑그림 명암의 그림. 아직 오지 않았으면 빼고 만든다.
+  function toPreviewDataUrl(source, width, quality, shade) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.min(width, source.width);
     canvas.height = Math.round(canvas.width * source.height / source.width);
@@ -33,6 +38,7 @@
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = "high";
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    if (shade && shade.complete && shade.naturalWidth > 0) window.Relight.shadeOver(context, shade, canvas.width, canvas.height);
     const webp = canvas.toDataURL("image/webp", quality);
     return webp.indexOf("data:image/webp") === 0 ? webp : canvas.toDataURL("image/jpeg", quality);
   }
@@ -47,7 +53,7 @@
   }
 
   // 앱 안의 WebView에서는 저장을 앱에 맡긴다. 메시지 모양은 바깥 앱과의 약속이다.
-  function postImageToNativeBridge(canvas, art) {
+  function postImageToNativeBridge(canvas, art, fileName) {
     const bridge = window.ReactNativeWebView;
     if (!bridge || typeof bridge.postMessage !== "function") return false;
     try {
@@ -56,7 +62,7 @@
         payload: {
           artId: art.id,
           title: art.title,
-          fileName: getArtworkFileName(art),
+          fileName,
           mimeType: "image/png",
           base64: canvas.toDataURL("image/png").split(",")[1] || ""
         }
@@ -100,12 +106,14 @@
   }
 
   // 결과: "saved" 저장함 · "shared" 공유 창으로 내보냄 · "cancelled" 사용자가 닫음
-  async function saveArtworkImage(art, fills, finish) {
-    const canvas = await renderArtwork(art, fills, finish);
-    if (postImageToNativeBridge(canvas, art)) return "saved";
+  const saveArtworkImage = async (art, fills, finish) => saveCanvas(await renderArtwork(art, fills, finish), art, getArtworkFileName(art));
+  // 창에 걸어 빛에 비춘 그림 (sunlight.js)
+  const saveSunlitImage = (canvas, art) => saveCanvas(canvas, art, `${getFileTitle(art)}_빛.png`);
+  async function saveCanvas(canvas, art, fileName) {
+    if (postImageToNativeBridge(canvas, art, fileName)) return "saved";
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("이미지를 만들지 못했습니다");
-    const file = new File([blob], getArtworkFileName(art), { type: "image/png" });
+    const file = new File([blob], fileName, { type: "image/png" });
     return await shareFile(file) || downloadFile(file);
   }
 
@@ -124,7 +132,7 @@
 
   async function makeReplayVideo(art, fills, finish) {
     const type = findVideoType();
-    const [page, sheet] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), loadLight(art, finish)]);
+    const [page, sheet, shade] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), loadLight(art, finish), loadShade(art, finish)]);
     const session = createSession(page, finish);
     const paper = toCanvas(session.pixels, page);
     const paperContext = paper.getContext("2d");
@@ -135,6 +143,7 @@
     const draw = (count) => {
       session.applyFills(fills.slice(0, count));
       paperContext.putImageData(new ImageData(session.pixels, page.width, page.height), 0, 0);
+      if (shade) window.Relight.shadeOver(paperContext, shade, page.width, page.height);
       context.drawImage(paper, 0, 0, canvas.width, canvas.height);
     };
     draw(0);
@@ -172,5 +181,5 @@
     return new File(chunks, `${getFileTitle(art)}_과정.${plainType === "video/mp4" ? "mp4" : "webm"}`, { type: plainType });
   }
 
-  window.SaveImage = { renderArtwork, toPreviewDataUrl, saveArtworkImage, canSaveVideo: () => Boolean(findVideoType()), makeReplayVideo, canShareFile, shareFile, downloadFile };
+  window.SaveImage = { renderArtwork, toPreviewDataUrl, saveArtworkImage, saveSunlitImage, canSaveVideo: () => Boolean(findVideoType()), makeReplayVideo, canShareFile, shareFile, downloadFile };
 })();

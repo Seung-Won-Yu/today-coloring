@@ -21,7 +21,8 @@
         if (snapshot.snapshotsTrimmed) flash("저장 공간 보호를 위해 오래된 미리보기를 줄였어요");
       }).catch(() => {});
     };
-    const findKept = (artId, fills) => items.find((item) => item.artId === artId && ProgressRules.sameFills(item.fills, fills));
+    const isShaded = (finish) => Boolean(finish && finish.shade);
+    const findKept = (artId, fills, shade) => items.find((item) => item.artId === artId && isShaded(item.finish) === Boolean(shade) && ProgressRules.sameFills(item.fills, fills));
     // 이 기록이 이어 칠한 것이면, 그 바탕이 된 작품
     const findOrigin = (artId, fills) => items.find((item) => item.artId === artId && ProgressRules.isContinuation(item.fills, fills));
 

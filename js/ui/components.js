@@ -15,6 +15,7 @@ function Icon({ name, size = 26, color = "currentColor", stroke = 2 }) {
     sun: e("g", { ...p }, e("circle", { cx: "12", cy: "12", r: "4" }), e("path", { d: "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" })),
     sunset: e("g", { ...p }, e("path", { d: "M3 17.5h18M7.5 14a4.5 4.5 0 019 0M12 5v2M4 13.5h1.5M18.5 13.5H20M6.3 8.3l1.2 1.2M17.7 8.3l-1.2 1.2M8 21h8" })),
     moon: e("path", { ...p, d: "M19.5 14.2A8 8 0 119.8 4.5a6.4 6.4 0 009.7 9.7z" }),
+    shade: e("g", { ...p }, e("circle", { cx: "12", cy: "12", r: "8" }), e("path", { d: "M15.6 4.9a8 8 0 11-10.7 10.8c6.6 1.6 11.6-4 10.7-10.8z", fill: color, stroke: "none" })),
     film: e("g", { ...p }, e("rect", { x: "3.5", y: "6", width: "12", height: "12", rx: "2" }), e("path", { d: "M15.5 11l5-3v8l-5-3" })),
     sound: e("g", { ...p }, e("path", { d: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" }), e("path", { d: "M15.5 9a4.2 4.2 0 010 6M18 6.5a7.8 7.8 0 010 11" })),
     soundOff: e("g", { ...p }, e("path", { d: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" }), e("path", { d: "M16 9.5l5 5M21 9.5l-5 5" })),

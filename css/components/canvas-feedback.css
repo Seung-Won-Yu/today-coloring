@@ -34,6 +34,21 @@
   opacity:0;
 }
 
+/* 색 밑에 까는 회색 그림자. 칠한 색에 곱해진다 (js/utils/relight.js) */
+.canvas-art-shade {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  mix-blend-mode:multiply;
+  opacity:0;
+  transition:opacity .45s cubic-bezier(.4, 0, .3, 1);
+  pointer-events:none;
+}
+.canvas-art-shade.is-on { opacity:1; }
+
 /* 다 칠한 그림에 드는 노을과 밤의 빛 (js/utils/relight.js) */
 .canvas-art-light,
 .canvas-art-light canvas {

@@ -1,4 +1,5 @@
 // 완성한 그림에 노을과 밤의 빛을 입힌다. 입체로 놓고 그린 장면 도안에만 있다 (artworks.js 의 hasLights).
+// 칠하는 동안 색 밑에 까는 밑그림 명암도 여기서 다룬다 (hasShade). 그림자가 진 회색 그림 한 장(assets/shades, scripts/shades.py)을 칠한 색에 곱한다.
 // 빛 지도(assets/lights)는 scripts/lights.py 가 굽는다. 칸과 부호화를 바꾸면 둘을 함께 고친다.
 // 지도 한 장(448×2100)은 위에서부터: 칠한 색에 곱할 빛 / 스스로 내는 빛 / 색을 빼는 정도 / 번지는 빛(224×300, 왼쪽)
 (function() {
@@ -25,10 +26,16 @@
   // 이 도안에 입힐 빛. 고르지 않았거나 이 도안에 없으면 null
   const lightOf = (art, finish) => canLight(art) && finish && LIGHTS.includes(finish.light) ? finish.light : null;
 
+  const canShade = (art) => Boolean(art && art.hasShade);
+  // 밑그림 명암을 깐 그림인지. 노을과 밤의 빛에는 그 시간의 그림자가 이미 들어 있어 겹치지 않는다.
+  const isShaded = (art, finish) => canShade(art) && Boolean(finish && finish.shade) && !lightOf(art, finish);
+  const shadeSrcOf = (art) => `assets/shades/${art.id}.webp?v=${VERSION}`;
+
   const sheets = new Map();
   const srcOf = (art, light) => `assets/lights/${art.id}-${light}.webp?v=${VERSION}`;
-  function load(art, light) {
-    const src = srcOf(art, light);
+  const load = (art, light) => loadSheet(srcOf(art, light));
+  const loadShade = (art) => loadSheet(shadeSrcOf(art));
+  function loadSheet(src) {
     if (!sheets.has(src)) {
       const loading = new Promise((resolve, reject) => {
         const image = new Image();
@@ -77,5 +84,14 @@
     return out;
   }
 
-  window.Relight = { LIGHTS, canLight, lightOf, load, peek, cast, castStrip };
+  // 그려 둔 그림 위에 밑그림 명암을 곱한다.
+  function shadeOver(context, sheet, width, height) {
+    context.save();
+    context.globalCompositeOperation = "multiply";
+    context.imageSmoothingQuality = "high";
+    context.drawImage(sheet, 0, 0, width, height);
+    context.restore();
+  }
+
+  window.Relight = { LIGHTS, canLight, lightOf, load, peek, cast, castStrip, canShade, isShaded, shadeSrcOf, loadShade, shadeOver };
 })();

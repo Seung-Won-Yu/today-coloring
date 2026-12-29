@@ -6,7 +6,7 @@
   const { ReplayPrint } = window.Replay;
   const { Shine } = window.Shine;
   const { Tile } = window.Wall;
-  const { Stage, ReplayTools } = window.Finished;
+  const { Stage, ReplayTools, SunlightButton } = window.Finished;
   const { findArtwork } = window;
   // 빈 화면에 부채처럼 펼쳐 놓는 표지
   const EMPTY_COVERS = [1, 2, 0].map((index) => window.ART_BOOKS[index].arts[0]);
@@ -40,12 +40,12 @@
     );
   }
 
-  function ViewScreen({ item, videoState, onFinishChange, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
+  function ViewScreen({ item, videoState, onFinishChange, onSunlight, onBack, onSave, onSaveVideo, onRecolor, onDelete }) {
     const [playKey, setPlayKey] = React.useState(0);
     const art = findArtwork(item.artId);
     return e(Stage, { fills: item.fills },
       e("div", { className: "completion__art" },
-        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills: item.fills, finish: item.finish, preview: item.snapshotDataUrl, playKey }), e(Shine, { art, fills: item.fills }))
+        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills: item.fills, finish: item.finish, preview: item.snapshotDataUrl, playKey }), e(Shine, { art, fills: item.fills }), e(SunlightButton, { fills: item.fills, finish: item.finish, onOpen: onSunlight }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),

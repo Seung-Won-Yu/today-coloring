@@ -17,14 +17,15 @@ function openApp(initial = {}, arts = []) {
 }
 
 test("내보낸 파일을 빈 기기에서 불러오면 그대로 돌아온다", async () => {
-  const progress = { "city-02": entry(3, 10), "wild-01": { ...entry(1, 20), fills: [{ x: 1, y: 2, color: "#112233", m: "water", v: 4, to: "#FFFFFF", g: [0, 0, 9, 9], k: 1, r: [4, 1] }] } };
-  const gallery = [item("g1700000000000", "wild-02", 4)];
+  const progress = { "city-02": { ...entry(3, 10), shade: true }, "wild-01": { ...entry(1, 20), fills: [{ x: 1, y: 2, color: "#112233", m: "water", v: 4, to: "#FFFFFF", g: [0, 0, 9, 9], k: 1, r: [4, 1] }] } };
+  const gallery = [{ ...item("g1700000000000", "wild-02", 4), finish: { look: "water", shade: true } }];
   const from = openApp({ [PROGRESS]: progress, [GALLERY]: gallery }, [{ id: "own-1", title: "바다", line: new Uint8Array([0, 200, 255]).buffer, photo: null }]);
   const { file, isWhole } = await from.Backup.createFile(new Date(2026, 0, 5));
   assert.deepEqual([file.name, isWhole], ["오늘의 색칠 2026-01-05.json", true]);
   const to = openApp();
   assert.deepEqual(plain(await to.Backup.restore(file)), { added: 4, parted: 0, saved: true });
   assert.deepEqual(plain(to.AppStorage.loadProgress()), plain(from.AppStorage.loadProgress()));
+  assert.equal(to.AppStorage.loadProgress()["city-02"].shade, true);
   assert.deepEqual(plain(to.AppStorage.loadGallery()), plain(from.AppStorage.loadGallery()));
   assert.deepEqual([to.arts[0].title, [...new Uint8Array(to.arts[0].line)]], ["바다", [0, 200, 255]]);
   // 한 번 더 불러와도 늘어나지 않는다.

@@ -58,13 +58,13 @@
     }, e(Icon, { name: item.icon, size: 20 }), item.name)));
   }
 
-  // finish { look, bare, light } 또는 null. children 은 윤곽선 스위치 옆에 놓는 단추들
+  // finish { look, bare, light, shade } 또는 null. children 은 윤곽선 스위치 옆에 놓는 단추들
   function FinishPicker({ art, fills, finish, onChange, children }) {
-    const { look = null, bare = false } = finish || {};
+    const { look = null, bare = false, shade = false } = finish || {};
     const light = window.Relight.lightOf(art, finish);
     const change = (changed) => {
       const next = { look, bare, light, ...changed };
-      onChange(next.look || next.bare || next.light ? next : null);
+      onChange(window.Finish.withShade(next.look || next.bare || next.light ? next : null, shade));
     };
     return e("div", { className: "finish" },
       e("div", { className: "finish__looks", role: "group", "aria-label": "화풍" }, LOOKS.map((item) => e("button", {

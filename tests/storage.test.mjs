@@ -172,6 +172,22 @@ test('미리보기는 칠한 내용이 같을 때만 쓴다', () => {
   assert.equal(app.loadThumb('city-02', makeFills(4)), null);
 });
 
+test('밑그림 명암은 그림마다 남고, 명암이 없던 때의 기록과 작은 그림은 깔지 않은 채 그대로 열린다', () => {
+  const storage = createStorage({ [PROGRESS]: JSON.stringify({ 'city-02': legacyEntry(3), 'city-03': { fills: makeFills(2), undoDepth: 2, artworkVersion: '1', shade: 'yes' } }), 'sori_thumb_v1_city-02': '' });
+  const app = open(storage);
+  const shades = () => { const progress = open(storage).loadProgress(); return ['city-02', 'city-03'].map((id) => progress[id].shade); };
+  assert.deepEqual(shades(), [undefined, undefined]);
+  app.saveThumb('city-02', makeFills(3), SNAPSHOT);
+  assert.equal(app.loadThumb('city-02', makeFills(3), true), null);
+  app.saveProgressEntry('city-02', { fills: makeFills(3), undoDepth: 3, shade: true });
+  assert.deepEqual(shades(), [true, undefined]);
+  app.saveThumb('city-02', makeFills(3), SNAPSHOT, true);
+  assert.deepEqual([app.loadThumb('city-02', makeFills(3), true), app.loadThumb('city-02', makeFills(3))], [SNAPSHOT, null]);
+  app.saveProgressEntry('city-02', { fills: makeFills(3), undoDepth: 3, shade: false });
+  assert.deepEqual(shades(), [undefined, undefined]);
+  assert.deepEqual([open(createStorage()).loadSettings().shade, open(createStorage({ sori_settings_v1: '{"shade":true}' })).loadSettings().shade], [false, true]);
+});
+
 test('예전 버전이 저장한 설정도 오류 없이 열리고, 없어진 값은 버린다', () => {
   const app = open(createStorage({ sori_settings_v1: JSON.stringify({ fontScale: 1.24, theme: '고대비', simple: true, paintFeedback: false, medium: 'water', guided: true }) }));
   const settings = plain(app.loadSettings());
@@ -228,13 +244,14 @@ test('완성작의 화풍이 작품과 함께 남고, 화풍이 없던 옛 작�
     { id: 'c', artId: 'city-02', fills: makeFills(3), date: 3, artworkVersion: '1', finish: { look: 'laser', bare: 'yes' } },
     { id: 'd', artId: 'city-02', fills: makeFills(4), date: 2, artworkVersion: '1', finish: 'water' },
     { id: 'e', artId: 'city-02', fills: makeFills(5), date: 1, artworkVersion: '1', finish: { look: 'oil', light: 'night' } },
-    { id: 'f', artId: 'city-02', fills: makeFills(6), date: 0.5, artworkVersion: '1', finish: { light: 'noon' } }
+    { id: 'f', artId: 'city-02', fills: makeFills(6), date: 0.5, artworkVersion: '1', finish: { light: 'noon' } },
+    { id: 'g', artId: 'city-02', fills: makeFills(7), date: 0.4, artworkVersion: '1', finish: { shade: true } }
   ]));
   const finishes = () => plain(open(storage).loadGallery()).map(({ id, finish }) => [id, finish || null]);
-  assert.deepEqual(finishes(), [['a', null], ['b', { look: 'oil', bare: true }], ['c', null], ['d', null], ['e', { look: 'oil', light: 'night' }], ['f', null]]);
+  assert.deepEqual(finishes(), [['a', null], ['b', { look: 'oil', bare: true }], ['c', null], ['d', null], ['e', { look: 'oil', light: 'night' }], ['f', null], ['g', { shade: true }]]);
   app.updateGalleryItem('a', { finish: { look: 'water' } });
   app.updateGalleryItem('b', { finish: null });
   app.updateGalleryItem('e', { finish: { light: 'dusk' } });
-  assert.deepEqual(finishes(), [['a', { look: 'water' }], ['b', null], ['c', null], ['d', null], ['e', { light: 'dusk' }], ['f', null]]);
+  assert.deepEqual(finishes(), [['a', { look: 'water' }], ['b', null], ['c', null], ['d', null], ['e', { light: 'dusk' }], ['f', null], ['g', { shade: true }]]);
   assert.equal(plain(open(storage).loadGallery())[0].fills.length, 1);
 });

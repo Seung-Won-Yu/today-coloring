@@ -128,6 +128,7 @@
     const entry = { fills, undoDepth: readUndoDepth(saved, fills), artworkVersion: String(art.version) };
     if (isRecord(saved) && Number.isFinite(saved.updatedAt)) entry.updatedAt = saved.updatedAt;
     if (isRecord(saved) && Number.isFinite(saved.percent)) entry.percent = saved.percent;
+    if (isRecord(saved) && saved.shade === true) entry.shade = true;
     return entry;
   }
 
@@ -169,7 +170,8 @@
     return writeText(PROGRESS_KEY, text);
   }
 
-  function saveProgressEntry(artId, { fills, undoDepth, percent }) {
+  // shade 는 밑그림 명암을 깔고 칠하는 그림인지 (relight.js). 예전 기록에는 없는 값이고, 없으면 깔지 않는다.
+  function saveProgressEntry(artId, { fills, undoDepth, percent, shade }) {
     const art = getArtworkById(artId);
     if (!art) return { saved: false, value: loadProgress() };
     const raw = { ...readProgress() };
@@ -177,7 +179,7 @@
       delete raw[artId];
       removeKeys([THUMB_PREFIX + artId]);
     } else {
-      raw[artId] = createProgressEntry(art, { fills, undoDepth, percent, updatedAt: Date.now() });
+      raw[artId] = createProgressEntry(art, { fills, undoDepth, percent, shade, updatedAt: Date.now() });
     }
     return { saved: writeProgress(raw), value: toProgress(raw) };
   }
@@ -196,17 +198,20 @@
     return fills.length + "-" + (hash >>> 0).toString(36);
   }
 
-  function loadThumb(artId, fills) {
+  // 밑그림 명암을 켜고 끄면 같은 기록이라도 모습이 다르다.
+  const getThumbSignature = (fills, shade) => getFillsSignature(fills) + (shade ? "-shade" : "");
+
+  function loadThumb(artId, fills, shade) {
     try {
       const [signature, dataUrl] = (localStorage.getItem(THUMB_PREFIX + artId) || "").split("|");
-      return signature === getFillsSignature(fills) ? dataUrl : null;
+      return signature === getThumbSignature(fills, shade) ? dataUrl : null;
     } catch (_) {
       return null;
     }
   }
 
-  function saveThumb(artId, fills, dataUrl) {
-    return writeText(THUMB_PREFIX + artId, getFillsSignature(fills) + "|" + dataUrl);
+  function saveThumb(artId, fills, dataUrl, shade) {
+    return writeText(THUMB_PREFIX + artId, getThumbSignature(fills, shade) + "|" + dataUrl);
   }
 
   function clearThumbs() {
@@ -226,12 +231,13 @@
     return rest;
   }
 
-  // 완성작의 화풍과 빛 { look, bare, light } (finish.js). 예전 작품에는 없는 값이고, 없으면 칠한 그대로 보여 준다.
+  // 완성작의 화풍과 빛 { look, bare, light, shade } (finish.js). 예전 작품에는 없는 값이고, 없으면 칠한 그대로 보여 준다.
   function normalizeFinish(value) {
     const look = isRecord(value) && FINISH_LOOKS.includes(value.look) ? value.look : null;
     const bare = isRecord(value) && value.bare === true;
     const light = isRecord(value) && FINISH_LIGHTS.includes(value.light) ? value.light : null;
-    return look || bare || light ? { ...(look ? { look } : {}), ...(bare ? { bare } : {}), ...(light ? { light } : {}) } : null;
+    const shade = isRecord(value) && value.shade === true;
+    return look || bare || light || shade ? { ...(look ? { look } : {}), ...(bare ? { bare } : {}), ...(light ? { light } : {}), ...(shade ? { shade } : {}) } : null;
   }
 
   function createGalleryItem(item) {
@@ -347,6 +353,7 @@
     const fills = carryFills(Array.isArray(saved) ? saved : saved && saved.fills);
     const entry = { fills, undoDepth: readUndoDepth(saved, fills), ...carryVersion(saved) };
     ["updatedAt", "percent"].forEach((name) => { if (isRecord(saved) && Number.isFinite(saved[name])) entry[name] = saved[name]; });
+    if (isRecord(saved) && saved.shade === true) entry.shade = true;
     return entry;
   }
 
@@ -364,8 +371,8 @@
   }
 
   // 같은 도안을 따로 칠한 그림은 완성작 자리에 담는다. 같은 파일을 다시 불러와도 늘지 않게, 이름을 내용에서 짓는다.
-  function toKeptItem(artId, { fills, updatedAt, artworkVersion }) {
-    return { id: `p-${artId}-${getFillsSignature(fills)}`, artId, fills, date: updatedAt || Date.now(), artworkVersion };
+  function toKeptItem(artId, { fills, updatedAt, artworkVersion, shade }) {
+    return { id: `p-${artId}-${getFillsSignature(fills)}`, artId, fills, date: updatedAt || Date.now(), artworkVersion, ...(shade ? { finish: { shade } } : {}) };
   }
 
   // 지금 기록에 더한다. 지금 열 수 있는 그림은 지우지 않는다.
@@ -437,7 +444,9 @@
       recent: (Array.isArray(source.recent) ? source.recent : []).map(normalizeColor).filter(Boolean).slice(0, RECENT_COLORS),
       symmetric: source.symmetric === true,
       free: source.free === true,
-      round: source.round === true
+      round: source.round === true,
+      // 새로 펴는 장면에 밑그림 명암을 깔지. 마지막에 고른 대로 따라간다.
+      shade: source.shade === true
     };
   }
 

@@ -106,7 +106,7 @@
 .color--wide .stage__left,
 .color--wide .stage__right { bottom:16px; }
 .color--wide .stage__left { left:16px; }
-.color--wide .stage__right { right:16px; }
+.color--wide .stage__right { right:16px; flex-direction:column; align-items:flex-end; }
 .chip { display:inline-flex; align-items:center; gap:7px; min-height:36px; padding:0 13px 0 10px; border-radius:18px; background:var(--panel); box-shadow:0 0 0 1px var(--line); font-size:var(--t-small); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; pointer-events:auto; }
 .chip:disabled { color:var(--ink-2); }
 .chip--on { background:var(--key-on); color:var(--key-on-ink); }

@@ -1,4 +1,4 @@
-// 완성작에 입히는 노을과 밤: 빛 계산, 지도 파일, 도안의 모양을 바꾸지 않는지
+// 완성작에 입히는 노을과 밤, 칠하는 동안 까는 밑그림 명암: 빛 계산, 지도 파일, 도안의 모양을 바꾸지 않는지
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -62,4 +62,23 @@ test("빛을 재어도 도안의 칸은 그대로다", () => {
   assert.equal(plainShot.rays, undefined);
   assert.deepEqual([...probed.keys], [...plainShot.keys]);
   assert.equal(probed.rays.light.length, 112 * 150 * 3);
+});
+
+test("밑그림 명암은 장면 도안에서만 깔고, 노을과 밤의 빛에는 겹치지 않는다", () => {
+  const scene = { hasLights: true, hasShade: true };
+  assert.equal(Relight.isShaded(scene, { shade: true }), true);
+  assert.equal(Relight.isShaded(scene, { look: "oil", shade: true }), true);
+  assert.equal(Relight.isShaded(scene, { shade: true, light: "night" }), false);
+  assert.equal(Relight.isShaded(scene, { look: "oil" }), false);
+  assert.equal(Relight.isShaded(scene, null), false);
+  assert.equal(Relight.isShaded({ hasShade: false }, { shade: true }), false);
+});
+
+test("명암을 깔 수 있는 도안마다 그 그림이 한 장씩 있다", () => {
+  const { ARTWORKS } = loadScripts(["js/data/lineart.js", "js/data/artworks.js"]);
+  const shaded = plain(ARTWORKS.filter((art) => art.hasShade).map((art) => art.id)).sort();
+  assert.ok(shaded.length > 60, String(shaded.length));
+  const folder = path.join(ROOT, "assets/shades");
+  assert.deepEqual(readdirSync(folder).sort(), shaded.map((id) => `${id}.webp`).sort());
+  readdirSync(folder).forEach((file) => assert.ok(statSync(path.join(folder, file)).size < 40000, file));
 });

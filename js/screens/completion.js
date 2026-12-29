@@ -31,12 +31,17 @@
     );
   }
 
+  // 유리로 칠한 그림에만 붙는 단추. 그림 위에 얹어, 화풍을 바꿔도 화면이 밀리지 않는다.
+  function SunlightButton({ fills, finish, onOpen }) {
+    return window.Sunlight.canShine(fills, finish) && e("button", { type: "button", className: "chip print__sunlight", onClick: onOpen }, e(Icon, { name: "sun", size: 18 }), "빛에 비추기");
+  }
+
   // percent 는 완성을 누른 순간 칠한 정도
-  function CompletionScreen({ art, fills, percent, finish, onFinishChange, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack, onGallery }) {
+  function CompletionScreen({ art, fills, percent, finish, onFinishChange, onSunlight, saved, calm, videoState, onSave, onSaveVideo, onKeep, onNew, onBack, onGallery }) {
     const [playKey, setPlayKey] = React.useState(() => calm || prefersCalm() ? 0 : 1);
     return e(Stage, { fills },
       e("div", { className: "completion__art" },
-        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills, finish, playKey }), e(Shine, { art, fills, delay: playKey === 1 ? getReplayTime(fills.length) + SHINE_REST : 0 }))
+        e("div", { className: "print", "data-picture": art.id }, e(ReplayPrint, { art, fills, finish, playKey }), e(Shine, { art, fills, delay: playKey === 1 ? getReplayTime(fills.length) + SHINE_REST : 0 }), e(SunlightButton, { fills, finish, onOpen: onSunlight }))
       ),
       e("div", { className: "completion__copy" },
         e("h1", { className: "completion__title" }, art.title),
@@ -56,5 +61,5 @@
   }
 
   window.CompletionScreen = CompletionScreen;
-  window.Finished = { Stage, ReplayTools };
+  window.Finished = { Stage, ReplayTools, SunlightButton };
 })();

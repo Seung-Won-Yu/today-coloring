@@ -10,7 +10,7 @@
 | --- | --- |
 | 앱 열기 | 정적 서버(Python 3이면 충분)와 요즘 브라우저 |
 | 시험, 버전 맞추기, 선 도안 만들기 | Node 20 이상 |
-| 노을과 밤의 빛, 도안의 여덟 색 뽑기 | Python 3.9 이상, `pillow`, `numpy` |
+| 노을과 밤의 빛, 밑그림의 그림자, 도안의 여덟 색 뽑기 | Python 3.9 이상, `pillow`, `numpy` |
 | 글꼴 다시 만들기 | Python 3.9 이상, `fonttools`, `brotli`, [Pretendard 1.3.9 가변 글꼴](https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/woff2/PretendardVariable.woff2) |
 | 배포 | 저장소 주인 계정으로 로그인한 git |
 
@@ -45,11 +45,11 @@ index.html · js/app.js   화면 이동과 창
 single.html              예전 주소로 들어온 사람을 첫 화면으로 보내는 쪽지
 js/
   state/      칠하던 그림, 고른 도구와 재료, 내 작품, 내 도안, 이미지·영상 저장
-  screens/    그림 벽, 끝없는 도안, 색칠, 완성, 내 작품
-  ui/         손짓과 붓, 도구 막대, 색 고르기, 도안 그리기, 끝없는 도안 벽, 화풍과 시간 고르기, 과정 다시 보기와 예시, 빛,
+  screens/    그림 벽, 끝없는 도안, 색칠, 완성, 빛에 비추기, 내 작품
+  ui/         손짓과 붓, 도구 막대, 색 고르기, 도안 그리기, 끝없는 도안 벽, 화풍과 시간 고르기, 과정 다시 보기와 예시, 빛, 빛에 비추기(sunlight),
               확대·이동, 확대했을 때의 또렷한 선(sharp-lines), 창
   utils/      도안 읽기(paint-page), 칠하기(paint), 붓질(stroke), 문질러 쌓기(rub), 재료(materials, ink, texture), 물드는 선(line-color),
-              유화 붓자국과 수채 번짐, 유리의 빛(painterly), 화풍 바꾸기(finish), 노을과 밤(relight), 대칭(symmetry),
+              유화 붓자국과 수채 번짐, 유리의 빛(painterly), 화풍 바꾸기(finish), 노을과 밤과 밑그림의 그림자(relight), 대칭(symmetry),
               정해 둔 색(color-guide), 아침·저녁·밤의 색 묶음(moods), 끝없는 도안(endless), 소리, 저장, 파일로 옮기기(backup),
               첫 화면 뒤에 받을 파일 불러오기(late), 내 도안(own-art. 예전에 사진으로 만든 도안도 엶),
               그림이 이어지는 화면 전환(carry)
@@ -58,10 +58,10 @@ css/
   foundation/ 색·글자·그림자 기준과 공통 부품
   components/ 도안 캔버스, 창
   screens/    화면별 배치
-assets/       도안, 표지, 첫 화면 그림, 도안별로 정해 둔 색(guides), 노을과 밤의 빛(lights), 글꼴(fonts), 아이콘
+assets/       도안, 표지, 첫 화면 그림, 도안별로 정해 둔 색(guides), 노을과 밤의 빛(lights), 밑그림에 까는 그림자(shades), 글꼴(fonts), 아이콘
 scripts/      버전 맞추기, 도안·표지·글꼴 만들기
   lineart/    선 도안을 그리는 코드와 유리 도안 목록. 장면은 scenes/, 윤곽을 유리 조각으로 가르는 코드는 cut/ 에 있음
-tests/        칠하기, 붓질, 정해 둔 색, 끝없는 도안, 내 도안, 유리 조각으로 가르기, 저장, 옮기기, 빛, 확대, 화면 이동과 전환, 파일 점검
+tests/        칠하기, 붓질, 정해 둔 색, 끝없는 도안, 내 도안, 유리 조각으로 가르기, 저장, 옮기기, 빛과 그림자, 빛에 비추기, 확대, 화면 이동과 전환, 파일 점검
 sw.js         오프라인 저장
 ```
 
@@ -103,6 +103,12 @@ sw.js         오프라인 저장
 python3 scripts/lights.py quiet-08
 ```
 
+밑그림에 까는 회색 그림자는 장면의 입체에서 저절로 만들어집니다. 장면을 더한 뒤 `node scripts/lineart/build.mjs`와 아래를 돌립니다. 번호를 빼면 모두 다시 만들고, 그때는 `js/utils/relight.js`의 `VERSION`을 올립니다. 온통 빛나는 면이라 그림자가 없는 장면은 `scripts/lineart/scenes/index.mjs`의 `SHADELESS`에 적습니다.
+
+```bash
+python3 scripts/shades.py quiet-08
+```
+
 **첫 화면에 크게 거는 그림**: 장면을 옆으로 넓게 다시 찍은 것입니다. `scripts/lineart/scenes/wide.mjs`에 도안 번호와 칠할 재료를 더하고 `scripts/guides.html`을 열면 `assets/images/front/`에 선과 다 칠한 그림이 만들어집니다. 이미 있는 그림을 다시 만들면 `js/screens/front.js`의 `FRONT_VERSION`을 올립니다.
 
 **무늬, 포스터, 표본, 창문 같은 선 도안** (벽에 79장): `scripts/lineart/`의 그리는 코드에 한 장을 더하고 아래를 돌리면 SVG와 목록이 함께 만들어집니다. 그다음 정적 서버에서 `scripts/guides.html`을 열어 정해 둔 색과 표지를 만듭니다. 공개한 도안의 모양을 바꿀 때는 옛 그림을 `assets/images/lineart/old/`에 옮기고 `redrawn: true`를 줍니다. 그래야 그 도안을 칠하던 사람의 그림이 그대로 열립니다.
@@ -135,9 +141,9 @@ python3 scripts/art_colors.py
 
 | 키 | 내용 |
 | --- | --- |
-| `sori_progress_v1` | 도안마다 칠한 칸과 붓질, 색·재료, 되돌리기 횟수, 진행률 |
-| `sori_gallery_v1` | 보관한 작품과 고른 화풍, 시간. 개수 제한이 없고, 자리가 모자라면 오래된 작품의 미리보기부터 줄임 |
-| `sori_settings_v1` | 고른 도구·재료·굵기·색, 소리, 번지는 움직임 |
+| `sori_progress_v1` | 도안마다 칠한 칸과 붓질, 색·재료, 되돌리기 횟수, 진행률, 그림자를 깔았는지(`shade`. 없으면 깔지 않은 그림) |
+| `sori_gallery_v1` | 보관한 작품과 고른 화풍, 시간, 그림자. 개수 제한이 없고, 자리가 모자라면 오래된 작품의 미리보기부터 줄임 |
+| `sori_settings_v1` | 고른 도구·재료·굵기·색, 새 그림에 그림자를 깔지, 소리, 번지는 움직임 |
 | `sori_thumb_v1_<도안>` | 목록에 보이는 칠하던 그림. 지워져도 다시 만들어짐 |
 | `sori_own_art_v1` (IndexedDB) | 골라 칠한 끝없는 도안의 선, 이름, 정해 둔 색. 예전에 사진으로 만든 도안과 작게 줄인 사진도 그대로 둠 |
 

@@ -20,7 +20,7 @@
   function listResumeIds(progress, gallery) {
     const time = (artId) => progress[artId].updatedAt || 0;
     return Object.keys(progress || {})
-      .filter((artId) => !gallery.some((item) => item.artId === artId && sameFills(item.fills, progress[artId].fills)))
+      .filter((artId) => !gallery.some((item) => item.artId === artId && Boolean(item.finish && item.finish.shade) === Boolean(progress[artId].shade) && sameFills(item.fills, progress[artId].fills)))
       .sort((a, b) => time(b) - time(a));
   }
 

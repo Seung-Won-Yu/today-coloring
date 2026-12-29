@@ -64,7 +64,7 @@
 
   // 색칠 엔진은 첫 화면보다 늦게 올 수 있다.
   const loadPage = (art) => window.Late.arrived.then(() => window.ArtworkAssets.loadPaintPage(art));
-  const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
+  const createSession = (page, finish) => window.Finish.keyOf(finish) ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
 
   // 다 칠한 그림 위에 빛을 입힌 그림을 겹친다 (relight.js). 시간을 바꾸면 앞의 그림 위로 서서히 떠오른다.
   // 처음부터 빛을 입힌 작품을 열 때는 곧바로 그 모습으로 보인다.
@@ -117,6 +117,7 @@
     const inkRef = React.useRef(null);
     const stainRef = React.useRef(null);
     const sharpRef = React.useRef(null);
+    const shadeRef = React.useRef(null);
     const brushRef = React.useRef(null);
     const brushOptionsRef = React.useRef(brush);
     brushOptionsRef.current = brush;
@@ -128,6 +129,12 @@
     const finishKey = finish ? window.Finish.keyOf(finish) : "";
     const light = finish ? window.Relight.lightOf(art, finish) : null;
     const lightRef = React.useRef(null);
+    // 색칠 화면에서는 finish 로 밑그림 명암만 온다.
+    const isShaded = Boolean(finish && finish.shade) && window.Relight.isShaded(art, finish);
+    // 한 번 깔았으면 꺼도 지우지 않고 투명하게만 한다. 다시 켤 때 바로 나온다.
+    const [hasShade, setHasShade] = React.useState(isShaded);
+    const [isShadeReady, setIsShadeReady] = React.useState(false);
+    React.useEffect(() => { if (isShaded) setHasShade(true); }, [isShaded]);
     const tip = brush && brush.tip;
 
     React.useEffect(() => {
@@ -211,7 +218,7 @@
         getRemainingCells: session.getRemainingCells,
         getSymmetry: session.getSymmetry,
         sharpenLines: (view) => { if (sharpRef.current) sharpRef.current.show(view); },
-        createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74),
+        createThumb: () => window.SaveImage.toPreviewDataUrl(canvasRef.current, THUMB_WIDTH, 0.74, isShaded ? shadeRef.current : null),
         flashRemaining(color) {
           const mask = maskRef.current;
           mask.width = session.width;
@@ -229,6 +236,7 @@
     return e("div", { className: "canvas-art-shell" + (session ? " is-ready" : " is-loading") },
       !session && !failed && e("img", { className: "canvas-art-placeholder", src: art.src, alt: "", draggable: "false", onLoad: (event) => event.target.classList.add("is-loaded") }),
       e("canvas", { ref: canvasRef, className: "canvas-art", role: "img", "aria-label": art.title }),
+      hasShade && e("img", { ref: shadeRef, className: "canvas-art-shade" + (isShaded && isShadeReady ? " is-on" : ""), src: window.Relight.shadeSrcOf(art), onLoad: () => setIsShadeReady(true), alt: "", draggable: "false", decoding: "async" }),
       art.hasLights && !brush && e("div", { ref: lightRef, className: "canvas-art-light", "aria-hidden": "true" }),
       apiRef && session && session.page.lines && e(React.Fragment, null,
         e("canvas", { ref: inkRef, className: "canvas-art-lines", width: 0, height: 0, "aria-hidden": "true" }),
@@ -301,6 +309,9 @@
     );
   }
 
+  // 밑그림 명암만 깐 화풍
+  const SHADED = { shade: true };
+
   // 도안 한 장. 칠하던 기록(entry)이 있으면 칠한 모습으로, 없으면 표지로 보여 준다. 다시 그리기 전의 도안과 내 도안은 표지가 없다.
   function ArtworkThumb({ art, entry, priority, isLarge = false }) {
     if (!entry && !art.isOwn && !art.isRetired) return e(CoverImage, { name: art.id, lines: isLarge ? art.src : null, priority });
@@ -308,8 +319,9 @@
     return e(PaintedThumb, {
       art,
       fills: entry.fills,
-      src: window.AppStorage.loadThumb(art.id, entry.fills),
-      onCreate: (dataUrl) => window.AppStorage.saveThumb(art.id, entry.fills, dataUrl)
+      finish: entry.shade ? SHADED : undefined,
+      src: window.AppStorage.loadThumb(art.id, entry.fills, entry.shade),
+      onCreate: (dataUrl) => window.AppStorage.saveThumb(art.id, entry.fills, dataUrl, entry.shade)
     });
   }
 

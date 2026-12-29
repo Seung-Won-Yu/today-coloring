@@ -4,10 +4,10 @@
   // 다섯 음만 쓰면 어떤 순서로 울려도 어울린다.
   const NOTES = [0, 2, 4, 7, 9, 12, 14, 16];
   const BASE_FREQUENCY = 392;
-  // 지우개와 블렌딩은 고른 잡음 하나를 나눠 쓴다.
+  // 지우개와 블렌딩은 고른 잡음 하나를 나눠 쓴다. 휴대폰 스피커는 500Hz 아래를 거의 내지 못하므로 그보다 높게 잡는다.
   const VOICES = {
-    erase: { frequency: 900, q: 0.6, level: 0.055 },
-    blend: { frequency: 640, q: 0.7, level: 0.03 }
+    erase: { frequency: 1500, q: 0.6, level: 0.11 },
+    blend: { frequency: 1050, q: 0.7, level: 0.1 }
   };
   // 문질러 쌓이는 재료(rub.js)의 소리. 재료마다 결을 따로 빚어 되풀이하고, 손이 빠르면 결도 빨리 지나간다.
   //   grain  결 만들기   rate 천천히, 빠르게 문지를 때의 빠르기

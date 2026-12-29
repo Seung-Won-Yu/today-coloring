@@ -2,7 +2,7 @@
 (function() {
   const { AppStorage, findArtwork } = window;
   const SAVE_DELAY = 220;
-  const EMPTY_PAINT = { fills: [], undoDepth: 0 };
+  const EMPTY_PAINT = { fills: [], undoDepth: 0, shade: false };
   const STORAGE_FULL_MESSAGE = "저장 공간이 부족해요. 오래된 작품을 삭제해 주세요";
 
   function usePainting(flash) {
@@ -39,11 +39,11 @@
       artApiRef,
       getArtId: () => openedIdRef.current,
       hasArt: () => Boolean(findArtwork(openedIdRef.current)),
-      // 저장된 기록이 있으면 이어서, 없으면 빈 도안으로 연다.
-      open(id, next = progress[id]) {
+      // 저장된 기록이 있으면 이어서, 없으면 빈 도안으로 연다. shade 는 빈 도안에 밑그림 명암을 깔지
+      open(id, { next = progress[id], shade = false } = {}) {
         openedIdRef.current = id;
         setArtId(id);
-        setPaint(next ? { fills: next.fills, undoDepth: next.undoDepth } : EMPTY_PAINT);
+        setPaint(next ? { fills: next.fills, undoDepth: next.undoDepth, shade: Boolean(next.shade) } : { ...EMPTY_PAINT, shade });
       },
       change(next) {
         setPaint(next);
@@ -54,15 +54,15 @@
       // 색칠 화면을 떠나기 직전: 마지막 한 칸까지 저장하고 목록에 쓸 작은 그림을 만들어 둔다.
       leave() {
         flush();
-        const { artId: id, paint: { fills } } = shownRef.current;
+        const { artId: id, paint: { fills, shade } } = shownRef.current;
         if (artApiRef.current && fills.length > 0) {
-          AppStorage.saveThumb(id, fills, artApiRef.current.createThumb());
+          AppStorage.saveThumb(id, fills, artApiRef.current.createThumb(), shade);
           AppStorage.keepSafe();
         }
       },
       // 갤러리 그림으로 바꿔 칠하기 시작한다.
-      replaceRecord(id, fills) {
-        apply(AppStorage.saveProgressEntry(id, { fills, undoDepth: 0, percent: undefined }));
+      replaceRecord(id, record) {
+        apply(AppStorage.saveProgressEntry(id, { ...record, percent: undefined }));
       },
       reload: () => setProgress(AppStorage.loadProgress()),
       clear() {
