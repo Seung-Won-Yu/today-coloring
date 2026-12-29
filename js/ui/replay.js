@@ -49,7 +49,7 @@
   }
 
   // 칸을 다 칠한 기록을 칠할 차례대로 묶어 돌려준다.
-  async function planBloom(art, medium) {
+  async function planExample(art, medium) {
     await window.Late.arrived;
     const [page, guide] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), window.ColorGuide.load(art).catch(() => null)]);
     const colors = window.Toolbox.listSets(art)[0].colors.map((item) => item.c);
@@ -63,7 +63,7 @@
     React.useEffect(() => {
       let cancelled = false;
       const paint = async () => {
-        const groups = await planBloom(art, medium);
+        const groups = await planExample(art, medium);
         if (cancelled) return;
         const canvas = await window.SaveImage.renderArtwork(art, groups.flat());
         if (!cancelled) setSrc(window.SaveImage.toPreviewDataUrl(canvas, width, 0.86));
@@ -77,35 +77,5 @@
     return e("span", { className: "example-print", style: window.ArtworkView.toneOf(art.id) }, src && e("img", { src, alt: "", draggable: "false" }));
   }
 
-  // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.
-  // 정해 둔 색이 있으면 그 색으로, 없으면 도안에 어울리는 조합으로 칠한다.
-  function BloomPrint({ art, medium }) {
-    const [fills, setFills] = React.useState([]);
-    React.useEffect(() => {
-      let timer = 0;
-      let cancelled = false;
-      planBloom(art, medium).then((groups) => {
-        if (cancelled) return;
-        if (prefersCalm()) {
-          setFills(groups.flat());
-          return;
-        }
-        let index = 0;
-        const step = () => {
-          index += 1;
-          setFills(groups.slice(0, index).flat());
-          if (index < groups.length) timer = window.setTimeout(step, 130);
-        };
-        timer = window.setTimeout(step, 700);
-      }).catch(() => {});
-      return () => {
-        cancelled = true;
-        window.clearTimeout(timer);
-      };
-    }, [art]);
-    // 도안이 오기 전에는 다 칠한 그림의 색으로 자리를 채워 둔다.
-    return e("div", { className: "bloom", style: window.ArtworkView.toneOf(art.id) }, e(CanvasArt, { art, fills, willPaint: true }));
-  }
-
-  window.Replay = { ReplayPrint, BloomPrint, ExamplePrint, getReplayTime, getReplayCount, prefersCalm };
+  window.Replay = { ReplayPrint, ExamplePrint, getReplayTime, getReplayCount, prefersCalm };
 })();

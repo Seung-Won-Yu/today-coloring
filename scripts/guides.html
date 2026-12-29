@@ -36,6 +36,7 @@
   import { chooseColors, packGuide } from "./lineart/guide.mjs";
   import { engrave } from "./lineart/engrave.mjs";
   import { SCENES } from "./lineart/scenes/index.mjs";
+  import { WIDE, WIDE_SIZE, widen } from "./lineart/scenes/wide.mjs";
   import { createStage } from "./lineart/stage.mjs";
 
   const { width: W, height: H } = LINE_ART_SIZE;
@@ -76,11 +77,12 @@
   }
 
   // 목록에 거는 표지. 정해 둔 색으로 끝까지 칠한 모습이다.
-  async function makeCover(art) {
+  const makeCover = async (art) => shrink(await paintWhole(art));
+  async function paintWhole(art) {
     const [page, packed] = await Promise.all([ArtworkAssets.loadPaintPage({ ...art, src: "../" + art.src }), fetch(`../assets/guides/${art.id}.json`).then((response) => response.json())]);
     const session = PaintEngine.createPaintSession(page);
     session.applyFills(ColorGuide.paintAll(page, ColorGuide.readGuide(page, packed), lookOf(art.id)).flat());
-    return shrink(createCanvas(W, H, (context) => context.putImageData(new ImageData(session.pixels, W, H), 0, 0)));
+    return createCanvas(W, H, (context) => context.putImageData(new ImageData(session.pixels, W, H), 0, 0));
   }
 
   // ── 스테인드글라스 ──
@@ -155,13 +157,13 @@
     const src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     const page = await ArtworkAssets.loadPaintPage({ id: item.id, src, isLineArt: true, version: "1" });
     const small = createCanvas(plan.width, plan.height, (context) => context.putImageData(new ImageData(plan.rgba, plan.width, plan.height), 0, 0));
-    const { colors, numberOf } = ColorGuide.guideFromPlan(page, createCanvas(W, H, (context) => {
+    const { colors, numberOf } = ColorGuide.guideFromPlan(page, createCanvas(page.width, page.height, (context) => {
       context.imageSmoothingEnabled = false;
-      context.drawImage(small, 0, 0, W, H);
-    }).getContext("2d").getImageData(0, 0, W, H));
+      context.drawImage(small, 0, 0, page.width, page.height);
+    }).getContext("2d").getImageData(0, 0, page.width, page.height));
     const picks = page.cells.map(({ label }) => ({ color: colors[numberOf[label] - 1].c, name: colors[numberOf[label] - 1].name }));
     const points = page.cells.map((cell) => PaintPage.findInside(page, cell));
-    return { svg, page, picks, points, guide: packGuide(picks, points) };
+    return { svg, page, picks, points, colors, numberOf, guide: packGuide(picks, points) };
   }
 
   // ── 무대에서 그린 장면 ──
@@ -170,6 +172,31 @@
     const stage = createStage(item.view);
     item.draw(stage);
     return readPlanned(item, engrave(stage.shoot(), item.engrave));
+  }
+
+  // 첫 화면에 거는 넓은 그림. 다 칠한 그림(webp)과 선(svg)이 짝이다. 색칠 기록을 남기지 않으므로 다시 만들어도 된다.
+  // 세로로 긴 화면에서는 원래 도안을 크게 건다(-tall.webp). 선은 도안의 것을 그대로 쓴다.
+  const WIDE_QUALITY = 0.62;
+  const toWebp = (canvas, quality) => new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+  async function makeWide(id) {
+    const own = window.LINE_ART_SIZE;
+    window.LINE_ART_SIZE = WIDE_SIZE;
+    try {
+      const { svg, page, colors, numberOf } = await makeScene(widen(SCENES.find((item) => item.id === id), WIDE_SIZE));
+      const session = PaintEngine.createPaintSession(page);
+      session.applyFills(ColorGuide.paintAll(page, { colors, numberOf }, WIDE[id]).flat());
+      return { svg, painted: createCanvas(page.width, page.height, (context) => context.putImageData(new ImageData(session.pixels, page.width, page.height), 0, 0)) };
+    } finally {
+      window.LINE_ART_SIZE = own;
+    }
+  }
+  async function makeWideFiles(write, ids = Object.keys(WIDE)) {
+    for (const id of ids) {
+      const { svg, painted } = await makeWide(id);
+      await write("images/front/" + id + ".svg", new Blob([svg + "\n"], { type: "image/svg+xml" }));
+      await write("images/front/" + id + ".webp", await toWebp(painted, WIDE_QUALITY));
+      await write("images/front/" + id + "-tall.webp", await toWebp(await paintWhole(findArtwork(id)), WIDE_QUALITY));
+    }
   }
 
   // 만든 파일을 하나씩 write(경로, 내용) 로 넘긴다. 경로는 assets 폴더 안에서의 자리다.
@@ -195,7 +222,7 @@
   async function makeCovers(write, arts = WALL_ARTWORKS) {
     for (const art of arts) {
       const cover = await makeCover(art);
-      await write("images/covers/" + art.id + ".webp", await new Promise((resolve) => cover.toBlob(resolve, "image/webp", COVER_QUALITY)));
+      await write("images/covers/" + art.id + ".webp", await toWebp(cover, COVER_QUALITY));
     }
   }
 
@@ -222,8 +249,9 @@
     await makeSceneFiles(write);
     await makeFiles(write);
     await makeCovers(write);
+    await makeWideFiles(write);
     state.textContent = "모두 저장했어요. canvas-art.js 의 COVERS_VERSION 과 color-guide.js 의 GUIDES_VERSION 을 올려 주세요.";
   });
 
-  window.GuideTool = { ITEMS, SCENES, makeGuide, makeGlass, makeScene, makeCover, shrink, createCanvas, makeFiles, makeGlassFiles, makeSceneFiles, makeCovers };
+  window.GuideTool = { ITEMS, SCENES, makeGuide, makeGlass, makeScene, makeCover, shrink, createCanvas, makeFiles, makeGlassFiles, makeSceneFiles, makeCovers, makeWide, makeWideFiles };
 </script>

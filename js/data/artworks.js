@@ -12,7 +12,7 @@ var ARTWORK_IDS = [
 // 선 도안은 SVG 한 장이고, 이 크기로 그린 자리를 기준으로 색칠 기록을 남긴다. 바꾸면 저장된 그림이 어긋난다.
 var LINE_ART_SIZE = { width: 896, height: 1200 };
 
-var CATEGORY_ORDER = ['도시와 건축', '방과 가게', '환상 이야기', '동물과 자연', '빛과 그림자', '스테인드글라스', '꽃과 식물', '풍경 여행', '만다라', '무늬', '전통과 공예', '일상 소품'];
+var CATEGORY_ORDER = ['풍경 여행', '음식과 소품', '동물과 자연', '환상 이야기', '도시와 건축', '방과 가게', '빛과 그림자', '꽃과 식물', '스테인드글라스', '만다라', '무늬', '전통과 공예'];
 
 // difficulty 는 칸 수로 정한다. easy 60칸까지, normal 200칸까지, 나머지는 hard. 선 도안은 시험이 확인한다 (tests/shell.test.mjs).
 // set 은 먼저 권하는 색 조합 (palette.js)
@@ -29,9 +29,9 @@ var ARTWORK_META = {
   '09': { title: '해 뜨는 산길', category: '풍경 여행', difficulty: 'normal', set: 'sunset' },
   '10': { title: '고즈넉한 한옥', category: '전통과 공예', difficulty: 'normal', set: 'dancheong' },
   '11': { title: '장화 신은 아기 돼지', category: '동물과 자연', difficulty: 'easy', set: 'rain' },
-  '12': { title: '창가의 축음기', category: '일상 소품', difficulty: 'normal', set: 'autumn' },
+  '12': { title: '창가의 축음기', category: '음식과 소품', difficulty: 'normal', set: 'autumn' },
   '13': { title: '유칼립투스 코알라', category: '동물과 자연', difficulty: 'easy', set: 'forest', requiresVersionedSave: true },
-  '14': { title: '찻상의 다기', category: '일상 소품', difficulty: 'easy', set: 'rain' },
+  '14': { title: '찻상의 다기', category: '음식과 소품', difficulty: 'easy', set: 'rain' },
   '15': { title: '달빛 장식', category: '전통과 공예', difficulty: 'easy', set: 'night' },
   '16': { title: '왕관 장식', category: '전통과 공예', difficulty: 'easy', set: 'dancheong' },
   '17': { title: '나무 탈 장식', category: '전통과 공예', difficulty: 'easy', set: 'dancheong' },
@@ -48,10 +48,10 @@ var ARTWORK_META = {
   '28': { title: '마당의 항아리', category: '전통과 공예', difficulty: 'easy', set: 'autumn' },
   '29': { title: '버섯 아래 아기 여우', category: '동물과 자연', difficulty: 'easy', set: 'autumn' },
   '30': { title: '리본 꽃다발', category: '꽃과 식물', difficulty: 'normal', set: 'candy' },
-  '31': { title: '생일 케이크', category: '일상 소품', difficulty: 'easy', set: 'candy' },
+  '31': { title: '생일 케이크', category: '음식과 소품', difficulty: 'easy', set: 'candy' },
   '32': { title: '정원의 토끼 친구들', category: '동물과 자연', difficulty: 'normal', set: 'blossom' },
   '33': { title: '바닷속 친구들', category: '동물과 자연', difficulty: 'easy', set: 'tropic' },
-  '34': { title: '소풍 곰 인형', category: '일상 소품', difficulty: 'normal', set: 'autumn' },
+  '34': { title: '소풍 곰 인형', category: '음식과 소품', difficulty: 'normal', set: 'autumn' },
   '35': { title: '노을 열기구', category: '풍경 여행', difficulty: 'normal', set: 'sunset' },
   '36': { title: '해변의 돛단배', category: '풍경 여행', difficulty: 'easy', set: 'sea' },
   '37': { title: '사막의 선인장', category: '꽃과 식물', difficulty: 'normal', set: 'tropic' },

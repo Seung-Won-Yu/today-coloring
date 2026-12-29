@@ -84,7 +84,7 @@
 
   const isBetween = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
 
-  // 붓질(s)과 그러데이션(to)에만 있는 값이 말이 되는지. 칸을 채운 옛 기록에는 없는 값들이다 (paint.js).
+  // 붓질(s)과 그라데이션(to)에만 있는 값이 말이 되는지. 칸을 채운 옛 기록에는 없는 값들이다 (paint.js).
   function isDrawable(fill) {
     if (fill.r !== undefined && !window.Symmetry.isSpin(fill.r)) return false;
     if (fill.s !== undefined) return window.Stroke.isStroke(fill.s) && Number.isFinite(fill.w) && fill.w > 0 && fill.w <= 400;
@@ -426,7 +426,7 @@
       medium: pick(MEDIUM_OPTIONS, source.medium, "pencil"),
       sizes: Object.keys(DEFAULT_SIZES).reduce((map, name) => ({ ...map, [name]: isBetween(sizes[name], ...SIZE_RANGE) ? sizes[name] : DEFAULT_SIZES[name] }), {}),
       opacity: isBetween(source.opacity, 10, 100) ? source.opacity : 100,
-      // 두 번째 색. 그러데이션의 끝 색이고, 앞 색과 맞바꿔 쓴다.
+      // 두 번째 색. 그라데이션의 끝 색이고, 앞 색과 맞바꿔 쓴다.
       second: normalizeColor(source.second) || "#FFF6EC",
       recent: (Array.isArray(source.recent) ? source.recent : []).map(normalizeColor).filter(Boolean).slice(0, RECENT_COLORS),
       symmetric: source.symmetric === true,

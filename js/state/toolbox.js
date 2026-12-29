@@ -3,7 +3,7 @@
   const TOOLS = [
     { id: "fill", name: "채우기", icon: "bucket", key: "g" },
     { id: "brush", name: "붓", icon: "brush", key: "b" },
-    { id: "gradient", name: "그러데이션", icon: "gradient", key: "d" },
+    { id: "gradient", name: "그라데이션", icon: "gradient", key: "d" },
     { id: "blend", name: "블렌딩", icon: "blend", key: "s" },
     { id: "erase", name: "지우개", icon: "eraser", key: "e" },
     { id: "pick", name: "스포이트", icon: "dropper", key: "i" }

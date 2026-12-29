@@ -11,6 +11,7 @@ import { GLASS } from "./glass.mjs";
 import { ITEMS } from "./items.mjs";
 import { createPage } from "./kit.mjs";
 import { SCENES } from "./scenes/index.mjs";
+import { WIDE } from "./scenes/wide.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -30,7 +31,12 @@ const BOOKS = [
   { id: "garden", title: "펜화 정원", order: [4, 2, 3, 6, 5, 1] },
   { id: "endless", title: "끝없는 무늬", order: [7, 5, 6, 4, 8, 1, 2, 3] },
   { id: "vista", title: "겹겹 풍경", order: [1, 2, 4, 3, 6, 5] },
-  { id: "folk", title: "민화 한 폭", order: [1, 2, 3] }
+  { id: "folk", title: "민화 한 폭", order: [1, 2, 3] },
+  { id: "food", title: "맛있는 식탁", order: [6, 1, 7, 4, 5, 2, 3, 8] },
+  { id: "pets", title: "곁의 동물", order: [2, 1, 3, 5, 4, 6] },
+  { id: "lands", title: "떠나고 싶은 풍경", order: [2, 5, 9, 1, 8, 6, 3, 7, 4, 10] },
+  { id: "beyond", title: "바다와 우주", order: [2, 5, 1, 4, 6, 3] },
+  { id: "towns", title: "거리와 작업실", order: [1, 2, 4, 3] }
 ];
 
 export function render({ draw }) {
@@ -46,7 +52,7 @@ export function renderList() {
   const retired = ITEMS.filter((item) => item.file).map((item) => ({ ...item, id: item.file, version: "1", file: "old/" + item.file }));
   const hang = ({ id, order }) => order.map((number) => `${id}-${String(number).padStart(2, "0")}`);
   const books = BOOKS.map(({ order, ...book }) => "  " + JSON.stringify({ ...book, arts: hang({ id: book.id, order }) }));
-  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${list([...SCENES, ...GLASS, ...ITEMS])}\n];\n// 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.\nwindow.RETIRED_LINE_ARTWORKS = [\n${list(retired)}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\n`;
+  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${list([...SCENES, ...GLASS, ...ITEMS])}\n];\n// 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.\nwindow.RETIRED_LINE_ARTWORKS = [\n${list(retired)}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\n// 첫 화면에 넓게 거는 장면 (scenes/wide.mjs)\nwindow.FRONT_IDS = ${JSON.stringify(Object.keys(WIDE))};\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

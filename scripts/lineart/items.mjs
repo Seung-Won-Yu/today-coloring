@@ -22,7 +22,7 @@ const SERIES = [
   ["plant", "꽃과 식물", plants],
   ["animal", "동물과 자연", animals],
   ["scene", "풍경 여행", scenes],
-  ["object", "일상 소품", objects],
+  ["object", "음식과 소품", objects],
   ["patch", "전통과 공예", patches],
   ["heritage", "전통과 공예", heritage],
   ["endless", "무늬", endless],

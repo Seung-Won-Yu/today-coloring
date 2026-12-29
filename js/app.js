@@ -8,9 +8,8 @@
   const { enterAppDisplay } = window.AppDisplay;
 
   const FIRST_TAB = window.CATEGORIES[0];
-  // 처음 온 사람에게 저절로 칠해 보여 주는 오늘의 그림. 공들여 묶은 모음에서 날마다 하나를 고른다.
-  // 오늘의 그림은 장면 도안에서만 고른다.
-  const TODAY_ARTWORKS = window.Wall.SCENES;
+  // 첫 장면에 크게 거는 오늘의 그림. 옆으로 넓게 찍어 둔 장면이 날마다 차례로 걸린다.
+  const TODAY_ARTWORKS = window.FRONT_IDS.map(findArtwork);
   const ROOT_SCREEN = "home";
   const NAV_ITEMS = [{ id: "home", name: "그림", icon: "grid" }, { id: "make", name: "끝없는 도안", icon: "endless" }, { id: "gallery", name: "내 작품", icon: "frame" }];
 
@@ -46,23 +45,17 @@
     return [settings, update];
   }
 
-  // 목록은 보던 자리로 돌아온다. 돌려받은 함수를 부르면 맨 위로 올라간다.
+  // 목록은 보던 자리로 돌아온다.
   function useHomeScroll(appRef, screen) {
     const topRef = React.useRef(0);
-    const findScroller = () => appRef.current.querySelector(".home");
     React.useLayoutEffect(() => {
       if (screen !== "home") return undefined;
-      const scroller = findScroller();
+      const scroller = appRef.current.querySelector(".home");
       scroller.scrollTop = topRef.current;
       const remember = () => { topRef.current = scroller.scrollTop; };
       scroller.addEventListener("scroll", remember, { passive: true });
       return () => scroller.removeEventListener("scroll", remember);
     }, [screen]);
-    return () => {
-      topRef.current = 0;
-      const scroller = findScroller();
-      if (scroller) scroller.scrollTop = 0;
-    };
   }
 
   function App() {
@@ -85,7 +78,7 @@
     const [screen, setScreen] = React.useState(ROOT_SCREEN);
     // 열려 있는 창 하나: { kind: "settings" | "own" } 또는 확인을 묻는 창(confirmations 의 이름)
     const [dialog, setDialog] = React.useState(null);
-    const scrollHomeToTop = useHomeScroll(appRef, screen);
+    useHomeScroll(appRef, screen);
     useWall(appRef, [screen, painting.artId, gallery.viewed]);
 
     const { art, paint, progress } = painting;
@@ -96,7 +89,8 @@
     const { videoState, saveImage, saveVideo } = window.Exporting.useExport(flash, [screen, window.Finish.keyOf(shownFinish), shownFinish && shownFinish.light].join());
     const resumeArts = ProgressRules.listResumeIds(progress, gallery.items).map(findArtwork);
     const usedIds = [...Object.keys(progress), ...gallery.items.map((item) => item.artId)];
-    const todayArt = React.useMemo(() => ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date(), usedIds), [progress, gallery.items]);
+    // 앱을 켜 둔 동안에는 바꾸지 않는다. 자정이 지나도 보던 그림이 그 자리에 있다.
+    const todayArt = React.useMemo(() => ProgressRules.pickTodayArtwork(TODAY_ARTWORKS, new Date()), []);
     const go = (next) => whenLoaded(flash, () => navRef.current.go(next));
     const ask = (kind, detail) => setDialog({ kind, ...detail });
     const closeDialog = () => setDialog(null);
@@ -188,10 +182,6 @@
       const fresh = pool.filter((item) => !usedIds.includes(item.id));
       const list = fresh.length > 0 ? fresh : pool;
       pickArt(list[Math.floor(Math.random() * list.length)].id);
-    };
-    const changeTab = (next) => {
-      setTab(next);
-      scrollHomeToTop();
     };
     const finish = () => {
       if (window.PaintEngine.countPaint(paint.fills) === 0) flash("한 칸 이상 색칠한 뒤 완성할 수 있어요");
@@ -318,7 +308,7 @@
         progress,
         tab,
         level,
-        onTab: changeTab,
+        onTab: setTab,
         onLevel: setLevel,
         onPick: pickArt,
         onPickAny: pickAnyArt,

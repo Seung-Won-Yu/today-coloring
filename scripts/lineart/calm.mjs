@@ -269,8 +269,8 @@ function whale(page) {
 export const calm = [
   { title: "창가의 화병", category: "꽃과 식물", set: "forest", level: "easy", draw: vase },
   { title: "어항 속 금붕어", category: "동물과 자연", set: "sea", level: "easy", draw: fishbowl },
-  { title: "접시에 담은 배", category: "일상 소품", set: "autumn", level: "easy", draw: pears },
-  { title: "차 한 잔", category: "일상 소품", set: "rain", level: "easy", draw: teapot },
+  { title: "접시에 담은 배", category: "음식과 소품", set: "autumn", level: "easy", draw: pears },
+  { title: "차 한 잔", category: "음식과 소품", set: "rain", level: "easy", draw: teapot },
   { title: "낮잠 자는 고양이", category: "동물과 자연", set: "sunset", level: "easy", draw: cat },
   { title: "노을 속 돛단배", category: "풍경 여행", set: "sunset", level: "easy", draw: sailboat },
   { title: "튤립 세 송이", category: "꽃과 식물", set: "blossom", level: "easy", draw: tulips },

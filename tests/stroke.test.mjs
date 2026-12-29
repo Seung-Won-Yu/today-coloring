@@ -1,4 +1,4 @@
-// 붓질, 그러데이션, 대칭
+// 붓질, 그라데이션, 대칭
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -226,7 +226,7 @@ test('지우개로 칸을 톡 누르면 그 칸이 비고, 되돌리면 돌아�
   assert.deepEqual(colorAt(session, 30, 30), [0x3E, 0x6F, 0xB0]);
 });
 
-test('그러데이션은 두 색을 잇고, 칸 밖으로 나가지 않는다', () => {
+test('그라데이션은 두 색을 잇고, 칸 밖으로 나가지 않는다', () => {
   const page = createPage();
   const session = PaintEngine.createPaintSession(page);
   const fill = { x: 40, y: 40, color: RED, to: BLUE, g: [6, 40, 74, 40], v: 4 };

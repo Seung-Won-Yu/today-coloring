@@ -1,0 +1,71 @@
+/* ── 첫 장면 ── 화면 폭을 가득 채운 오늘의 그림 (js/screens/front.js) */
+.home { --head:max(var(--bar), 48px + env(safe-area-inset-top)); }
+.front {
+  position:relative;
+  height:min(66 * var(--vh), 150vw);
+  min-height:380px;
+  margin-top:calc(-1 * var(--head));
+  overflow:hidden;
+  background:#1C1C1E;
+  isolation:isolate;
+  touch-action:pan-y;
+  /* 붓끝 크기의 동그라미 */
+  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Ccircle cx='22' cy='22' r='19' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='4'/%3E%3Ccircle cx='22' cy='22' r='19' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") 22 22, crosshair;
+}
+.front.front--bare { height:auto; min-height:0; background:none; cursor:auto; }
+.front--bare .front__words { position:static; padding:calc(var(--head) + 28px) var(--gutter) 26px; }
+.front--bare > :not(.front__words), .front--bare p { display:none; }
+/* 아직 칠하지 않은 자리. 어두운 종이에 흰 선으로 그린 밑그림이다. */
+.front__lines { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:invert(1); mix-blend-mode:screen; opacity:0; transition:opacity .5s; }
+.front__lines.is-in { opacity:.5; }
+.front__paint { position:absolute; inset:0; width:100%; height:100%; }
+/* 제목이 어떤 색 위에서도 읽히도록 어둡게 받치고, 아래쪽은 벽으로 이어진다. */
+.front__shade {
+  position:absolute;
+  inset:0;
+  background:linear-gradient(to top, var(--wall), rgba(35, 35, 37, .78) 22%, rgba(35, 35, 37, .3) 42%, rgba(35, 35, 37, 0) 62%);
+  pointer-events:none;
+}
+.front__words { position:absolute; left:var(--gutter); right:var(--gutter); bottom:22px; pointer-events:none; }
+.front__words h2 { font-size:30px; font-weight:750; line-height:1.2; letter-spacing:-.02em; text-wrap:balance; }
+.front__words p { margin-top:6px; color:rgba(255, 255, 255, .8); }
+.front__go { margin-top:18px; pointer-events:auto; }
+
+.home > .appbar { position:relative; z-index:4; transition:background-color .2s; }
+/* 막대에 붙은 그늘. 그림을 내려도 막대를 따라와 글자를 받친다. */
+.home--over > .appbar::before {
+  content:"";
+  position:absolute;
+  inset:0 0 -72px;
+  z-index:-1;
+  background:linear-gradient(to bottom, rgba(24, 24, 26, .72), rgba(24, 24, 26, 0));
+  pointer-events:none;
+}
+
+/* 칠하던 그림. 옆으로 넘긴다. */
+.shelf { padding:6px 0 18px; }
+.shelf h2 { padding:0 var(--gutter) 10px; font-size:var(--t-lead); font-weight:700; }
+.shelf__row { display:flex; gap:8px; padding:0 var(--gutter); overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
+.shelf__row::-webkit-scrollbar { display:none; }
+.shelf .tile { flex:0 0 auto; width:112px; }
+.shelf .tile__name { display:none; }
+
+@media (min-width:900px), (min-width:700px) and (max-height:500px) {
+  .front { height:calc(100 * var(--vh) - 132px); max-height:62vw; }
+  .home > .appbar { position:sticky; }
+  .home--over > .appbar { background-color:transparent; }
+}
+@media (min-width:900px) {
+  .front__shade {
+    background:
+      linear-gradient(to top, var(--wall), rgba(35, 35, 37, 0) 26%),
+      radial-gradient(70% 90% at 0 100%, rgba(28, 28, 30, .86), rgba(28, 28, 30, 0));
+  }
+  .front__words { bottom:44px; }
+  .front__words h2 { font-size:46px; }
+  .front__words p { margin-top:10px; font-size:var(--t-lead); }
+  .front__go { margin-top:24px; }
+  .shelf { padding:4px 0 24px; }
+  .shelf__row { gap:10px; }
+  .shelf .tile { width:132px; }
+}

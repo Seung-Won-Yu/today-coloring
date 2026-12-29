@@ -1,4 +1,4 @@
-// 손. 고른 도구(tool)에 따라 손의 움직임을 채우기, 붓질, 그러데이션, 지우개, 블렌딩, 색 집기로 바꾼다.
+// 손. 고른 도구(tool)에 따라 손의 움직임을 채우기, 붓질, 그라데이션, 지우개, 블렌딩, 색 집기로 바꾼다.
 // 확대와 옮기기는 pan-zoom.js 가 맡고, 여기로는 그림에 닿은 움직임만 온다.
 (function() {
   // 이만큼(화면 px) 움직이기 전에는 톡 누른 것으로 본다.
@@ -19,7 +19,7 @@
   // 칠할 칸이 없는 자리에서 시작한 움직임
   const IDLE = { end() {} };
 
-  // canvas 그림, session 색 엔진. onTrace 는 그림 위에 겹칠 안내(그러데이션의 방향과 집은 색), onPut 은 다시 그린 범위를 받는다.
+  // canvas 그림, session 색 엔진. onTrace 는 그림 위에 겹칠 안내(그라데이션의 방향과 집은 색), onPut 은 다시 그린 범위를 받는다.
   function createHand({ canvas, session, onFill, onRub, onPick, onTrace, onPut = () => {}, isCalm }) {
     const context = canvas.getContext("2d");
     const filler = window.Brush.createFiller({ canvas, session, onFill, onRub, onPut, isCalm });
@@ -143,7 +143,7 @@
       };
     };
 
-    // ── 그러데이션: 누른 자리에서 뗀 자리까지 두 색을 잇는다 ──
+    // ── 그라데이션: 누른 자리에서 뗀 자리까지 두 색을 잇는다 ──
     const startGradient = (event, paint) => {
       const from = toPoint(event);
       const start = findStart(from);

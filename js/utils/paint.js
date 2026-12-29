@@ -1,9 +1,9 @@
 // 색칠 엔진. 읽어 둔 도안(paint-page.js)에 색을 칠한다. 화면(DOM)을 전혀 모르는 순수 계산이라 node 시험에서 그대로 돌아간다.
-// 바탕은 "칸 번호 → 색과 재료" 하나로 들고 있고, 그 위에 붓질과 그러데이션(ink.js)을 얹는다. 바뀐 칸 둘레만 다시 합성한다.
+// 바탕은 "칸 번호 → 색과 재료" 하나로 들고 있고, 그 위에 붓질과 그라데이션(ink.js)을 얹는다. 바뀐 칸 둘레만 다시 합성한다.
 //
 // 칠한 기록(fills)은 칠한 순서대로 쌓인다. 기록 하나의 모양은 다음과 같다.
 //   칸 채우기    { x, y, color, m, v }
-//   그러데이션    { x, y, color, m, v, to, g, k }   to 는 끝 색, g 는 [시작 가로, 세로, 끝 가로, 세로], k 1 은 둥글게
+//   그라데이션    { x, y, color, m, v, to, g, k }   to 는 끝 색, g 는 [시작 가로, 세로, 끝 가로, 세로], k 1 은 둥글게
 //   붓질        { x, y, color, m, v, s, w, o, f } s 는 점들(stroke.js), w 는 굵기, o 는 진하기(%), f 1 은 선을 넘어 칠하기
 //   함께 쓰는 것  r [돌리는 수, 뒤집는지]  짝이 되는 자리에도 똑같이 칠한다 (symmetry.js)
 //   m  재료 (materials.js). 없으면 고르게 칠하는 마카다. erase 는 지우개, blend 는 블렌딩.
@@ -23,7 +23,7 @@
   const REDRAW_PADDING = 4;
   // 붓이 종이를 이만큼(0~255) 덮었으면 옆의 선이 다 물든다.
   const SOAKED = 140;
-  // 색(24칸) 위로 칠했는지, 재료(3칸), 명암, 그러데이션인지를 한 숫자에 담는다.
+  // 색(24칸) 위로 칠했는지, 재료(3칸), 명암, 그라데이션인지를 한 숫자에 담는다.
   const PAINTED = 1 << 24;
   const MEDIUM_SHIFT = 25;
   const MEDIUM_MASK = 7;
@@ -68,7 +68,7 @@
 
   const isErasing = (fill) => fill.m === "erase";
   // 이 그림을 이어 칠할 때 쓸 v. 예전에 칠하던 그림의 느낌이 중간에 바뀌지 않게, 채운 칸들이 쓰던 방식을 따른다.
-  // 붓질, 그러데이션, 지우개는 예전 그림에서도 늘 새 방식으로 적히므로 보지 않는다.
+  // 붓질, 그라데이션, 지우개는 예전 그림에서도 늘 새 방식으로 적히므로 보지 않는다.
   function pickLook(fills) {
     const plain = fills.filter((fill) => !fill.s && !fill.to && !isErasing(fill));
     return plain.length === 0 ? LATEST : Math.max(FLAT, ...plain.map((fill) => fill.v || 0));
@@ -513,7 +513,7 @@
       (isScattered ? areas : [bounds]).forEach((area) => compose(area, isChanged));
     }
 
-    // 아직 기록으로 남기지 않은 것을 보여 주기만 한다. 끌어서 그러데이션의 방향을 정하는 동안 쓴다. null 을 주면 원래대로 돌아간다.
+    // 아직 기록으로 남기지 않은 것을 보여 주기만 한다. 끌어서 그라데이션의 방향을 정하는 동안 쓴다. null 을 주면 원래대로 돌아간다.
     const tryFill = (fill) => show(fill ? [...applied, fill] : applied);
 
     // 붓질 하나를 손에 맞춰 긋는다. 점을 더할 때마다 다시 그린 범위들을 돌려준다.

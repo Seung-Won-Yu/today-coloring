@@ -190,7 +190,7 @@ test('도구와 색은 고른 대로 다시 열리고, 말이 안 되는 값은 
   assert.deepEqual([wrong.tool, wrong.medium, wrong.opacity, wrong.second, wrong.recent], ['fill', 'pencil', 100, '#FFF6EC', ['#AABBCC']]);
 });
 
-test('붓질과 그러데이션이 저장했다 열어도 그대로 남고, 망가진 기록만 빠진다', () => {
+test('붓질과 그라데이션이 저장했다 열어도 그대로 남고, 망가진 기록만 빠진다', () => {
   const storage = createStorage();
   const stroke = { x: 5, y: 6, color: '#E0584F', v: 4, m: 'crayon', s: '0A0AzUUz', w: 24, o: 60, r: [6, 1] };
   const gradient = { x: 7, y: 8, color: '#E0584F', to: '#3E6FB0', g: [1, 2, 30, 40], k: 1, v: 4 };

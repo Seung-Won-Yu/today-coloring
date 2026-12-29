@@ -1,97 +1,92 @@
-// 그림 고르기. 화면을 도안으로 가득 채운 벽 하나에, 위쪽 줄로 분류와 난이도를 거른다.
+// 그림 고르기. 화면 가득 칠해지는 오늘의 그림(front.js) 아래로, 칠하던 그림과 도안을 가득 건 벽이 이어진다.
 (function() {
   const e = React.createElement;
-  const { Icon, bringToCenter } = window.UIComponents;
-  const { ArtworkThumb, PaintedPrint } = window.ArtworkView;
-  const { BloomPrint } = window.Replay;
+  const { BigButton, Icon, bringToCenter } = window.UIComponents;
+  const { ArtworkThumb } = window.ArtworkView;
+  const { FrontPicture } = window.Front;
   const ALL = window.CATEGORIES[0];
   const OWN = window.OwnArt.CATEGORY;
-  const TILE_SIZES = "(min-width: 900px) 220px, 48vw";
+  const TILE_SIZES = "(min-width: 900px) 270px, 48vw";
   const LEVELS = [{ id: "easy", name: "쉬움" }, { id: "normal", name: "보통" }, { id: "hard", name: "촘촘함" }];
   const LEVEL_NAMES = Object.fromEntries(LEVELS.map(({ id, name }) => [id, name]));
-  // 맨 앞에 거는 칠하던 그림 수
-  const RESUME_COUNT = 4;
   // 크게 거는 그림의 간격. 좁은 화면(두 줄)과 넓은 화면 모두 빈칸 없이 맞물린다.
   const BIG_EVERY = 11;
-  const BIG_AT = 8;
-  const DAY = 86400000;
+  const BIG_AT = 6;
   const FRONT_ARTS = window.ART_BOOKS.flatMap((book) => book.arts);
   const rank = (art) => FRONT_ARTS.includes(art.id) ? FRONT_ARTS.indexOf(art.id) : FRONT_ARTS.length;
   const byRank = (arts) => [...arts].sort((a, b) => rank(a) - rank(b));
 
-  // 여러 묶음을 하나씩 번갈아 늘어놓는다. 장수가 적은 묶음도 끝까지 고르게 섞이도록 간격을 벌린다.
-  function weave(groups) {
-    const longest = Math.max(...groups.map((arts) => arts.length));
-    return Array.from({ length: longest }, (_, row) => groups.flatMap((arts) => {
-      const [from, to] = [row, row + 1].map((step) => Math.floor(step * arts.length / longest));
-      return arts.slice(from, to);
-    })).flat();
-  }
-
-  // 열한 장마다 되풀이하는 자리. 장면을 크게 한 장, 작게 세 장 걸고, 유리 도안 두 장과 나머지를 사이에 둔다.
-  const SCENES = weave(["city", "specimen", "tale", "window", "poster", "rooms", "arcana", "wild", "quiet"].map((id) => window.ART_BOOKS.find((book) => book.id === id).arts)).map(window.findArtwork);
-  const SCENE_SPOTS = [1, 3, 5, BIG_AT];
-  const GLASS = "스테인드글라스";
-  const GLASS_SPOTS = [2, 6];
-
+  // ── 벽에 거는 차례 ── 오늘의 그림과 닮은 색에서 시작해, 내려갈수록 색이 차례로 바뀌어 한 바퀴를 돈다.
   // 구도가 같은 짝(유리 조각판과 원래 도안)은 이만큼 떨어뜨려 건다.
   const TWINS_APART = 24;
   const isTwin = (a, b) => a.twin === b.id || b.twin === a.id;
+  // 색의 차례에서 이만큼 안쪽의 그림끼리는 자리를 바꾼다. 비슷한 그림이 나란히 놓이지 않고, 큰 자리에는 장면이 온다.
+  const LOOK_AHEAD = 9;
+  const isScene = (art) => /^(city|rooms|tale|wild|quiet|food|pets|lands|beyond|towns|poster|specimen|arcana|window)-/.test(art.id);
 
-  // 분류를 번갈아 걸어 비슷한 그림이 나란히 놓이지 않게 한다. 날마다 앞에 오는 그림이 달라진다.
-  function mixArtworks(date, front) {
-    const day = Math.floor(date.getTime() / DAY);
-    const turn = (list, step) => {
-      const start = day * step % list.length;
-      return [...list.slice(start), ...list.slice(0, start)];
+  function mixArtworks(startArt) {
+    const hueOf = (art) => ((window.COVER_HUES[art.id] || 0) - (window.COVER_HUES[startArt.id] || 0) + 360) % 360;
+    const rest = window.WALL_ARTWORKS.filter((art) => art !== startArt).sort((a, b) => hueOf(a) - hueOf(b));
+    const wall = [];
+    const isBig = (index) => index % BIG_EVERY === BIG_AT;
+    const isNearTwin = (art, index) => wall.slice(Math.max(0, index - TWINS_APART), index + TWINS_APART).some((other) => isTwin(art, other));
+    const cost = (art, step) => {
+      const recent = wall.slice(-3).filter((other) => other.category === art.category).length;
+      return step + recent * 5 + (isBig(wall.length) && !isScene(art) ? 40 : 0) + (isNearTwin(art, wall.length) ? 1000 : 0);
     };
-    const isFree = (art) => !front.includes(art);
-    const scenes = turn(SCENES, 5).filter(isFree);
-    const rest = byRank(window.WALL_ARTWORKS.filter((art) => !scenes.includes(art) && isFree(art)));
-    const glass = turn(rest.filter((art) => art.category === GLASS), 5);
-    const others = weave(window.CATEGORIES.slice(1).filter((category) => category !== GLASS).map((category) => turn(rest.filter((art) => art.category === category), 3)));
-    const wall = [...front];
-    const isApart = (art) => !wall.slice(-TWINS_APART).some((other) => isTwin(art, other));
-    const take = (lists) => {
-      const list = lists.find((arts) => arts.some(isApart)) || lists.find((arts) => arts.length > 0);
-      return list.splice(Math.max(0, list.findIndex(isApart)), 1)[0];
-    };
-    while (scenes.length + glass.length + others.length > 0) {
-      const at = wall.length % BIG_EVERY;
-      const lists = SCENE_SPOTS.includes(at) ? [scenes, others, glass] : GLASS_SPOTS.includes(at) ? [glass, others, scenes] : [others, scenes, glass];
-      wall.push(take(lists));
+    while (rest.length > 0) {
+      let [best, least] = [0, Infinity];
+      // 가까운 데에 걸 만한 그림이 없으면 더 멀리 본다.
+      for (let step = 0; step < rest.length && (step < LOOK_AHEAD || least >= 40); step++) {
+        const price = cost(rest[step], step);
+        if (price < least) [best, least] = [step, price];
+      }
+      const [art] = rest.splice(best, 1);
+      // 끝자락에 짝만 남으면, 앞쪽에서 가장 가까운 자리의 그림과 바꿔 건다.
+      const spot = least < 1000 ? -1 : wall.map((other, index) => !isBig(index) && !isNearTwin(art, index) && !isNearTwin(other, wall.length)).lastIndexOf(true);
+      if (spot < 0) wall.push(art);
+      else wall.push(...wall.splice(spot, 1, art));
     }
-    return wall;
+    // 오늘의 그림은 이미 맨 위에 크게 걸려 있으므로 벽에서는 맨 끝에 둔다.
+    return [...wall, startArt];
   }
 
   // 앱을 켜 둔 동안에는 바꿔 걸지 않는다. 칠하고 돌아왔을 때 고른 그림이 그 자리에 있어야 한다.
   let wallArts = null;
-  function hangWall(todayArt, resumeArts) {
-    if (!wallArts) {
-      const front = resumeArts.length > 0 ? resumeArts.slice(0, RESUME_COUNT) : [todayArt];
-      wallArts = mixArtworks(new Date(), front).map((art) => art.id);
-    }
-    // 그사이 지운 내 도안은 빠진다.
-    return wallArts.map(window.findArtwork).filter(Boolean);
+  function hangWall(todayArt) {
+    if (!wallArts) wallArts = mixArtworks(todayArt);
+    return wallArts;
   }
 
   // 벽에 걸린 그림 한 장. 칠하던 그림이면 아래에 얼마나 칠했는지가 보인다.
-  function Tile({ art, entry, state: given, size = "", priority, badge, onPick, children }) {
+  function Tile({ art, entry, state: given, size = "", onPick, children }) {
     const percent = entry && Number.isFinite(entry.percent) ? entry.percent : null;
     const state = given || (entry ? percent === null ? "칠하는 중" : percent === 100 ? "다 칠했어요" : `${percent}% 칠했어요` : LEVEL_NAMES[art.difficulty]);
     return e("button", { type: "button", className: "tile" + (size && ` tile--${size}`), onClick: () => onPick(art.id), "aria-label": `${art.title}, ${state}` },
-      e("span", { className: "tile__print", "data-picture": art.id }, children || e(ArtworkThumb, { art, entry, sizes: TILE_SIZES, priority, isLarge: size === "big" })),
+      e("span", { className: "tile__print", "data-picture": art.id }, children || e(ArtworkThumb, { art, entry, sizes: TILE_SIZES, isLarge: size === "big" })),
       e("span", { className: "tile__name", "aria-hidden": "true" }, art.title, e("small", null, state)),
-      badge && e("span", { className: "tile__badge" }, badge),
       percent !== null && e("span", { className: "tile__progress", "aria-hidden": "true" }, e("span", { style: { width: percent + "%" } }))
     );
   }
 
-  // 맨 앞의 큰 그림. 칠하던 그림이 있으면 그 모습이, 없으면 저절로 칠해지는 오늘의 그림이 걸린다.
-  function FrontTile({ art, entry, onPick }) {
-    return e(Tile, { art, entry, size: "big", badge: entry ? "이어 칠하기" : "오늘의 그림", onPick }, entry
-      ? e(PaintedPrint, { art, fills: entry.fills, preview: window.AppStorage.loadThumb(art.id, entry.fills) })
-      : e(BloomPrint, { key: art.id, art, medium: art.category === GLASS ? "glass" : "water" }));
+  // 화면 맨 위의 오늘의 그림
+  function TodayFront({ art, entry, onPick }) {
+    return e(FrontPicture, { art },
+      e("div", { className: "front__words" },
+        e("h2", null, art.title),
+        e("p", null, "오늘의 그림이에요. 문지르면 칠해져요"),
+        e(BigButton, { className: "front__go", icon: "brush", onClick: () => onPick(art.id) }, entry ? "이어 칠하기" : "칠하기")
+      )
+    );
+  }
+
+  // 칠하던 그림. 방금 칠하던 것부터 옆으로 늘어놓는다.
+  const RESUME_COUNT = 12;
+  function ResumeShelf({ arts, progress, onPick }) {
+    return e("section", { className: "shelf", "aria-label": "칠하던 그림" },
+      e("h2", null, "칠하던 그림"),
+      e("div", { className: "shelf__row" }, arts.slice(0, RESUME_COUNT).map((art) => e(Tile, { key: art.id, art, entry: progress[art.id], onPick })))
+    );
   }
 
   // 끝없는 도안으로 가는 자리. 다른 그림들 사이에 함께 걸린다.
@@ -102,30 +97,56 @@
     );
   }
 
+  // 첫 장면이 보이는 동안 위쪽 막대를 그림 위에 비치게 한다.
+  function useOverFront(homeRef) {
+    const [isOver, setIsOver] = React.useState(true);
+    React.useEffect(() => {
+      // 그림의 제목이 막대에 닿으면 바탕을 깐다. 글자끼리 겹쳐 지나가지 않는다.
+      const words = homeRef.current.querySelector(".front__words");
+      const bar = homeRef.current.querySelector(".appbar").offsetHeight;
+      const observer = new IntersectionObserver(([entry]) => setIsOver(entry.boundingClientRect.top >= entry.rootBounds.top), { root: homeRef.current, rootMargin: `-${bar}px 0px 0px 0px`, threshold: 1 });
+      observer.observe(words);
+      return () => observer.disconnect();
+    }, []);
+    return isOver;
+  }
+
   function HomeScreen({ todayArt, resumeArts, ownArts, progress, tab, level, onTab, onLevel, onPick, onPickAny, onEndless, onManage, onSettings }) {
+    const homeRef = React.useRef(null);
     const filtersRef = React.useRef(null);
-    React.useEffect(() => bringToCenter(filtersRef.current, filtersRef.current.querySelector(".filter--on")), [tab]);
+    const isOver = useOverFront(homeRef);
     const tabs = [ALL, ...(ownArts.length > 0 ? [OWN] : []), ...window.CATEGORIES.slice(1)];
     const shown = tabs.includes(tab) ? tab : ALL;
-    const wall = hangWall(todayArt, resumeArts);
+    // 분류를 바꾸면 벽의 처음으로 데려간다. 화면이 처음 열릴 때는 보던 자리를 지킨다 (app.js).
+    const seenRef = React.useRef(shown + level);
+    React.useEffect(() => {
+      const row = filtersRef.current;
+      bringToCenter(row, row.querySelector(".filter--on"));
+      if (seenRef.current === shown + level) return;
+      seenRef.current = shown + level;
+      const home = homeRef.current;
+      const bar = parseFloat(getComputedStyle(row).top) || 0;
+      const top = home.querySelector(".wall").offsetTop - row.offsetHeight - bar;
+      home.scrollTo({ top, behavior: home.scrollTop < top ? "smooth" : "auto" });
+    }, [shown, level]);
+    const wall = hangWall(todayArt);
     const inTab = shown === ALL ? wall
       : shown === OWN ? ownArts
       : byRank(window.WALL_ARTWORKS.filter((art) => art.category === shown));
     const list = level === "all" ? inTab : inTab.filter((art) => art.difficulty === level);
-    const isFront = shown === ALL && level === "all";
+    const isWhole = shown === ALL && level === "all";
     const filter = (name, isOn, onClick) => e("button", { key: name, type: "button", className: "filter" + (isOn ? " filter--on" : ""), "aria-pressed": isOn, onClick }, name);
 
     const tiles = list.map((art, index) => {
-      if (isFront && index === 0) return e(FrontTile, { key: art.id, art, entry: progress[art.id], onPick });
-      const size = shown !== OWN && index % BIG_EVERY === (isFront ? BIG_AT : 0) ? "big" : "";
-      const tile = e(Tile, { key: art.id, art, entry: progress[art.id], size, priority: index < 3, onPick });
+      const size = shown !== OWN && index % BIG_EVERY === (isWhole ? BIG_AT : 0) ? "big" : "";
+      const tile = e(Tile, { key: art.id, art, entry: progress[art.id], size, onPick });
       return shown !== OWN ? tile : e("div", { key: art.id, className: "tilebox" }, tile,
         e("button", { type: "button", className: "tilebox__more icon-btn", onClick: () => onManage(art), "aria-label": `${art.title} 이름 바꾸기와 삭제` }, e(Icon, { name: "more", size: 22 })));
     });
-    if (isFront) tiles.splice(3, 0, e(EndlessTile, { key: "endless", onClick: onEndless }));
+    if (isWhole) tiles.splice(3, 0, e(EndlessTile, { key: "endless", onClick: onEndless }));
     if (shown === OWN) tiles.unshift(e(EndlessTile, { key: "endless", onClick: onEndless }));
 
-    return e("div", { className: "screen home" },
+    return e("div", { ref: homeRef, className: "screen home" + (isOver ? " home--over" : "") },
       e("header", { className: "appbar" },
         e("h1", { className: "wordmark" }, "오늘의 색칠"),
         e("div", { className: "appbar__tools" },
@@ -133,6 +154,8 @@
           e("button", { type: "button", className: "icon-btn", onClick: onSettings, "aria-label": "설정" }, e(Icon, { name: "settings", size: 23 }))
         )
       ),
+      e(TodayFront, { art: todayArt, entry: progress[todayArt.id], onPick }),
+      resumeArts.length > 0 && e(ResumeShelf, { arts: resumeArts, progress, onPick }),
       e("div", { ref: filtersRef, className: "filters", role: "group", "aria-label": "분류와 난이도" },
         tabs.map((name) => filter(name, name === shown, () => onTab(name))),
         e("span", { className: "filters__gap", "aria-hidden": "true" }),
@@ -143,5 +166,5 @@
   }
 
   window.HomeScreen = HomeScreen;
-  window.Wall = { Tile, TILE_SIZES, BIG_EVERY, SCENES, mixArtworks };
+  window.Wall = { Tile, TILE_SIZES, BIG_EVERY, mixArtworks };
 })();

@@ -55,7 +55,7 @@
     return e("img", { className: "preview-image", src, alt: "", decoding: "async", draggable: "false" });
   }
 
-  // 손이 하는 일을 그림 위에 잠깐 보여 준다: 그러데이션의 방향, 집으려는 색.
+  // 손이 하는 일을 그림 위에 잠깐 보여 준다: 그라데이션의 방향, 집으려는 색.
   function TraceLayer({ width, height, kind, from, to, color, second }) {
     const place = ({ x, y }) => ({ left: x / width * 100 + "%", top: y / height * 100 + "%" });
     if (kind === "pick") return e("span", { className: "trace-pick" + (color ? "" : " trace-pick--empty"), style: { ...place(from), "--pick": color || "transparent" }, "aria-hidden": "true" });
@@ -284,11 +284,21 @@
   const COVER_MARGIN = "900px";
   // 한 번 건 표지는 다시 걸 때 기다리지 않는다. 목록으로 돌아올 때 그림이 바로 보인다.
   const hungCovers = new Set();
+  // 아무것도 보이지 않는 그림 한 점
+  const NOTHING = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   function CoverImage({ name, lines, priority = false }) {
     const [ref, isNear] = useInViewport(COVER_MARGIN);
     const isHung = priority || isNear || hungCovers.has(name);
     if (isHung) hungCovers.add(name);
-    const image = (src, className, more) => e("img", { className, src: isHung ? src : undefined, alt: "", decoding: "async", draggable: "false", ...more });
+    // 인터넷이 없어 받지 못한 그림은 비워 두어 그 그림의 색만 보이게 하고, 다시 이어지면 받는다.
+    const [isLost, setIsLost] = React.useState(false);
+    React.useEffect(() => {
+      if (!isLost) return;
+      const retry = () => setIsLost(false);
+      window.addEventListener("online", retry);
+      return () => window.removeEventListener("online", retry);
+    }, [isLost]);
+    const image = (src, className, more) => e("img", { className, src: !isHung ? undefined : isLost ? NOTHING : src, onError: () => setIsLost(true), alt: "", decoding: "async", draggable: "false", ...more });
     return e(React.Fragment, null,
       image(`assets/images/covers/${name}.webp?v=${COVERS_VERSION}`, "artwork-image", { ref, style: toneOf(name) }),
       lines && image(lines, "artwork-image artwork-image--lines")

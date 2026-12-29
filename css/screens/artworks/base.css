@@ -80,7 +80,7 @@
   .filters { top:var(--bar); padding-block:4px 14px; }
 }
 @media (min-width:900px) {
-  .wall { --gap:10px; grid-template-columns:repeat(auto-fill, minmax(204px, 1fr)); padding-bottom:32px; }
+  .wall { --gap:12px; grid-template-columns:repeat(auto-fill, minmax(236px, 1fr)); padding-bottom:32px; }
   .tile { border-radius:6px; }
 }
 /* 눕힌 휴대폰에서는 그림이 보이는 높이를 남기려고 분류 줄을 함께 올려 보낸다. */

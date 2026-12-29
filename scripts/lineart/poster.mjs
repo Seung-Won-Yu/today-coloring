@@ -364,7 +364,7 @@ export const posters = [
       [[-46, 1], [44, 0], [112, 1]].forEach(([u, isHat]) => { page.ink(toPath(circle(cx + u, cy - 16, 11))); page.ink(toPath([[cx + u - 20, cy + 16], [cx + u - 14, cy - 4], [cx + u + 14, cy - 4], [cx + u + 20, cy + 16]])); page.ink(toPath(isHat ? [[cx + u - 19, cy - 20], [cx + u - 11, cy - 24], [cx + u - 9, cy - 38], [cx + u + 9, cy - 38], [cx + u + 11, cy - 24], [cx + u + 19, cy - 20]] : circle(cx + u, cy - 20, 13))); });
     }, { width: 7, weight: 6 });
   } },
-  { title: "무대 위의 재즈", category: "일상 소품", set: "candy", level: "hard", draw(page) {
+  { title: "무대 위의 재즈", category: "음식과 소품", set: "candy", level: "hard", draw(page) {
     const [ox, oy] = [448, 600];
     // 둥근 무대: 빛살처럼 짠 마루와 조명 세 개
     const spots = [[-60, -80, 262, 760, 236], [980, -60, 600, 330, 226], [990, 1230, 700, 800, 200]].map(([ax, ay, x, y, q]) => { const far = Math.hypot(x - ax, y - ay); const a = Math.atan2(y - ay, x - ax); const half = Math.asin(q / far); const reach = Math.cos(half) * far; const [p, e] = [polar(ax, ay, reach, a - half), polar(ax, ay, reach, a + half)]; const from = a - half - Math.PI / 2; return [[ax, ay], ...range(40, (_, t) => polar(x, y, q, from + t * (Math.PI + 2 * half))), e].map((point, i) => i === 1 ? p : point); });

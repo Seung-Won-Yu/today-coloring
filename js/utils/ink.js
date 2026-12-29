@@ -1,4 +1,4 @@
-// 채운 칸 위에 얹는 겹: 붓질과 그러데이션. 칸 밖으로는 나가지 않는다. 화면(DOM)을 모르는 순수 계산이다.
+// 채운 칸 위에 얹는 겹: 붓질과 그라데이션. 칸 밖으로는 나가지 않는다. 화면(DOM)을 모르는 순수 계산이다.
 // paint.js 가 만든 그림(pixels)에 바로 얹고, 얹은 자리는 touched 에 적어 채우기가 덮지 않게 한다.
 (function() {
   const { WHITE_LINE_ALPHA, UNDER_LINE_OFFSETS } = window.PaintPage;
@@ -78,7 +78,7 @@
     const owners = openOwners(page);
     const total = width * height;
     const colors = new Uint32Array(pixels.buffer, pixels.byteOffset, total);
-    // 붓질이나 그러데이션이 닿은 자리, 그 자리가 종이를 가린 정도
+    // 붓질이나 그라데이션이 닿은 자리, 그 자리가 종이를 가린 정도
     const touched = new Uint8Array(total);
     const cover = new Uint8Array(total);
     // 쌓인 물감의 두께. 문질러 쌓는 재료만 적는다.
