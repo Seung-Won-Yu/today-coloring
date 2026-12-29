@@ -292,3 +292,26 @@ for (const [name, v, tips, fillings] of MIXED) test(`긋고 채우고 지우고 
     assert.deepEqual(session.pixels, again(page, fills).pixels, `${step}번째`);
   }
 });
+
+test('첫 붓질을 미리 연습해도 그림에 흔적이 남지 않고, 긋는 중에는 끼어들지 않는다', () => {
+  const page = createPage();
+  const warm = (session, m) => { let count = 0; while (session.warmUp(m)) assert.ok(++count < 30); };
+  TOOLS.filter(Rub.canRub).forEach((m) => {
+    const look = { m, v: PaintEngine.LATEST, color: BLUE };
+    const plain = PaintEngine.createPaintSession(page);
+    const first = draw(plain, look, zigzag(14, 14, 50));
+    plain.applyFills([first]);
+    const session = PaintEngine.createPaintSession(page);
+    session.applyFills([first]);
+    warm(session, m);
+    assert.deepEqual(session.pixels, plain.pixels, m);
+    const next = { ...look, color: '#F2C14E' };
+    draw(plain, next, zigzag(20, 20, 40));
+    // 긋는 도중에 준비가 돌아도 결과가 같아야 한다.
+    const busy = PaintEngine.createPaintSession(page);
+    busy.applyFills([first]);
+    const { openStroke } = busy;
+    draw({ ...busy, openStroke: (fill) => { const stroke = openStroke(fill); return { ...stroke, add: (point) => { stroke.add(point); busy.warmUp(m); } }; } }, next, zigzag(20, 20, 40));
+    assert.deepEqual(busy.pixels, plain.pixels, `${m} 긋는 중`);
+  });
+});

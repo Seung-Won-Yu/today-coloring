@@ -20,11 +20,12 @@
   // 문질러 쌓이는 재료(rub.js)의 소리. 재료마다 결을 따로 빚어 되풀이하고, 손이 빠르면 결도 빨리 지나간다.
   //   grain  결 만들기   rate 천천히, 빠르게 문지를 때의 빠르기
   //   tone   처음과 다 쌓였을 때의 높이 (Hz)   level 처음과 다 쌓였을 때의 크기
-  //   tick   진동 { gap 이만큼 움직일 때마다(px), length 떨리는 시간(ms) } 저마다 처음과 다 쌓였을 때
+  //   back   돌아오는 길의 높이와 크기. 가는 길을 1 로 본다. 오갈 때 "슥-삭" 하고 소리가 갈린다.
+  //   tick   진동 { gap 이만큼 움직일 때마다(px), length 떨리는 시간(ms), turn 손을 되돌릴 때(ms) } 저마다 처음과 다 쌓였을 때
   const TEXTURES = {
-    pencil: { grain: scrape, filter: "bandpass", q: 0.45, rate: [0.72, 1.5], tone: [4200, 2300], level: [0.52, 0.36], tick: { gap: [8, 20], length: [5, 3] } },
-    water: { grain: ripple, filter: "bandpass", q: 0.6, rate: [0.75, 1.35], tone: [1250, 760], level: [0.28, 0.4] },
-    oil: { grain: smear, filter: "lowpass", q: 1.4, rate: [0.7, 1.4], tone: [1700, 850], level: [0.34, 0.5], tick: { gap: [34, 20], length: [9, 16] } }
+    pencil: { grain: scrape, filter: "bandpass", q: 0.45, rate: [0.72, 1.5], tone: [4200, 2300], level: [0.52, 0.36], back: [0.74, 0.86], tick: { gap: [8, 20], length: [5, 3], turn: 9 } },
+    water: { grain: ripple, filter: "bandpass", q: 0.6, rate: [0.75, 1.35], tone: [1350, 860], level: [0.42, 0.6], back: [0.84, 0.92] },
+    oil: { grain: smear, filter: "lowpass", q: 1.4, rate: [0.7, 1.4], tone: [2100, 1150], level: [0.5, 0.74], back: [0.78, 1.1], tick: { gap: [34, 20], length: [9, 16], turn: 20 } }
   };
   // 이만큼(px/ms) 빠르면 가장 빠른 것으로 본다.
   const FAST = 1.6;
@@ -35,6 +36,7 @@
   let rubbedAt = 0;
   let sinceTick = 0;
   let tickedAt = 0;
+  let lastWay = 0;
 
   // ── 결. 끝과 처음이 이어지는 소리 조각을 samples 에 채운다. ──
   // 종이의 볼록한 자리마다 심이 걸려 바스락거린다.
@@ -158,7 +160,14 @@
 
   const between = ([from, to], share) => from + (to - from) * share;
   // 움직인 만큼 톡톡 떨린다. 종이 골이 메워지면 매끄러워지고, 물감이 두꺼워지면 묵직해진다. 진동이 없는 기기에서는 소리만 난다.
-  function tick({ gap, length }, distance, fullness, now) {
+  // 손을 되돌리는 순간에는 붓이 종이에 걸리듯 한 번 더 또렷하다.
+  function tick({ gap, length, turn }, distance, fullness, now, isTurned) {
+    if (isTurned && now - tickedAt >= 28) {
+      sinceTick = 0;
+      tickedAt = now;
+      buzz(turn);
+      return;
+    }
     sinceTick += distance;
     if (sinceTick < between(gap, fullness) || now - tickedAt < 28) return;
     sinceTick = 0;
@@ -166,8 +175,8 @@
     buzz(Math.round(between(length, fullness)));
   }
 
-  // distance 는 화면에서 움직인 거리(px), fullness 는 그 자리에 쌓인 정도(0~1)
-  function rub(medium, distance, fullness = 0.35) {
+  // distance 는 화면에서 움직인 거리(px), fullness 는 그 자리에 쌓인 정도(0~1), way 는 오가는 길 (0 가는 길, 1 돌아오는 길)
+  function rub(medium, distance, fullness = 0.35, way = 0) {
     if (!TEXTURES[medium]) {
       scrub(medium, distance);
       return;
@@ -175,14 +184,16 @@
     const time = performance.now();
     const speed = Math.min(1, distance / Math.max(4, Math.min(48, time - rubbedAt)) / FAST);
     rubbedAt = time;
-    const { rate, tone, level, tick: ticks } = TEXTURES[medium];
-    if (ticks) tick(ticks, distance, fullness, time);
+    const { rate, tone, level, back, tick: ticks } = TEXTURES[medium];
+    if (ticks) tick(ticks, distance, fullness, time, way !== lastWay);
+    lastWay = way;
+    const [low, soft] = way ? back : [1, 1];
     if (!open()) return;
     const voice = playTexture(medium);
     const now = audio.currentTime;
     voice.source.playbackRate.setTargetAtTime(between(rate, speed), now, 0.03);
-    voice.filter.frequency.setTargetAtTime(between(tone, fullness) * (0.85 + speed * 0.3), now, 0.04);
-    voice.gain.gain.setTargetAtTime(between(level, fullness) * Math.pow(speed, 0.6), now, 0.018);
+    voice.filter.frequency.setTargetAtTime(between(tone, fullness) * (0.85 + speed * 0.3) * low, now, 0.03);
+    voice.gain.gain.setTargetAtTime(between(level, fullness) * Math.pow(speed, 0.6) * soft, now, 0.018);
     window.clearTimeout(quietTimer);
     quietTimer = window.setTimeout(hush, 70);
   }

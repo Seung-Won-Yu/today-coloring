@@ -96,6 +96,18 @@
     return Uint8Array.from(wide, (value, pos) => Math.round((value * 0.58 + middle[pos] * 0.3 + fine[pos] * 0.12) * 255));
   }
 
+  // 물이 고이는 자리. 물결 자국의 테두리가 드러나므로, 얼룩을 서로 밀어 네모난 티를 없애고 고운 알갱이는 넣지 않는다.
+  function createPool(seed) {
+    const [wide, middle, small, sway, swing] = [5, 11, 27, 9, 11].map((cells, index) => createClouds(WATER_SIZE, cells, seed + index));
+    const last = WATER_SIZE - 1;
+    return spreadEvenly(Float32Array.from(wide, (_, pos) => {
+      const x = pos & last;
+      const y = pos >> 9;
+      const at = (y + (swing[pos] - 0.5) * 60 & last) * WATER_SIZE + (x + (sway[pos] - 0.5) * 60 & last);
+      return wide[at] * 0.62 + middle[at] * 0.3 + small[at] * 0.08;
+    }));
+  }
+
   // 값의 순서만 남겨 0~255 가 고르게 나오게 한다. 그래야 "이만큼 세게 누르면 이만큼 덮인다"가 맞아떨어진다.
   function spreadEvenly(values) {
     const BINS = 4096;
@@ -179,6 +191,8 @@
     getFoilTile: once(() => createFoil(59)),
     getGlitterTile: once(() => createGlitter(71)),
     getPencilTiles: once(() => PENCIL_DIRECTIONS.map((direction, index) => createPencil(direction, 101 + index * 17))),
-    getWaterTile: once(() => createWater(7))
+    getWaterTile: once(() => createWater(7)),
+    // 붓으로 문지른 수채의 웅덩이
+    getPoolTile: once(() => createPool(211))
   };
 })(typeof window === "undefined" ? self : window);

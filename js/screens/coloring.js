@@ -270,7 +270,7 @@
               fills,
               apiRef,
               onDraw: handleDraw,
-              brush: { tip: isMending ? tool : tool === "brush" ? box.medium : null, onReady: () => { if (sound) Feel.prepare(box.medium); }, onFill: addFill, onPick: selectColor, onRub: (distance, name = box.medium, fullness) => { if (sound) Feel.rub(name, distance, fullness); }, isCalm: !settings.paintFeedback }
+              brush: { tip: isMending ? tool : tool === "brush" ? box.medium : null, onReady: () => { if (sound) Feel.prepare(box.medium); }, onFill: addFill, onPick: selectColor, onRub: (distance, name = box.medium, ...felt) => { if (sound) Feel.rub(name, distance, ...felt); }, isCalm: !settings.paintFeedback }
             }),
             // 덮어 두는 동안은 칠해지지 않는다. 누르면 칠하던 종이로 돌아온다.
             showsPhoto && e("img", { className: "canvas-cover", src: art.photoSrc, alt: "원래 사진", draggable: "false", onClick: () => setCovered(null) }),

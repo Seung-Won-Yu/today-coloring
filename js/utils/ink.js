@@ -182,7 +182,7 @@
       const mix = name === "blend" ? createMixer(fill.w / 2, isOpen) : null;
       const comb = tip.hasBristles ? window.Painterly.createComb(fill) : null;
       const rub = isRubbed ? Rub.openRub(name, {
-        fill, color: [r, g, b], opacity: ink.opacity, pixels, width, body, before,
+        fill, color: [r, g, b], opacity: ink.opacity, pixels, width, body, before, notes: mixed,
         paper: (pos) => 1 - lineAlpha[pos] / 255,
         wetOf: (pos) => wet[pos],
         sameCell: (pos, at) => at >= 0 && at < total && owners[at] === owners[pos]
@@ -211,7 +211,7 @@
         for (const print of prints) {
           const { x: cx, y: cy } = print.turn(point.x, point.y);
           const [minX, minY, maxX, maxY] = boxOf(cx, cy, radius);
-          Rub.turn(print, cx, cy, radius);
+          Rub.turn(print, cx, cy, radius, tip.spins);
           if (minX > maxX || minY > maxY) continue;
           for (let y = minY; y <= maxY; y++) {
             const dy = y + 0.5 - cy;
@@ -222,9 +222,10 @@
               if (dx * dx + dy * dy >= radius * radius) continue;
               const given = rub.give(print, dx, dy, radius) * force;
               if (given <= 0) continue;
-              if (wet[pos] === 0) keepBefore(pos, owner);
+              const isFirst = wet[pos] === 0;
+              if (isFirst) keepBefore(pos, owner);
               wet[pos] = Math.min(Rub.MOST, wet[pos] + given);
-              if (rub.press) rub.press(pos, given);
+              if (rub.press) rub.press(pos, given, isFirst);
             }
           }
           const middle = Math.floor(cy) * width + Math.floor(cx);
@@ -303,14 +304,24 @@
           path.end();
           const areas = flush();
           const patch = keepsPatch ? prints.filter(({ area }) => area).map(({ area }) => {
-            const cut = (now, old) => {
-              const size = area.maxX - area.minX + 1;
-              const copy = new now.constructor(size * (area.maxY - area.minY + 1));
-              let to = 0;
-              rowsOf(area, (from, end) => { for (let pos = from; pos < end; pos++, to++) copy[to] = wet[pos] > 0 ? old[pos] : now[pos]; });
-              return copy;
-            };
-            return { area, colors: cut(colors, before.colors), touched: cut(touched, before.touched), cover: cut(cover, before.cover), body: cut(body, before.body) };
+            const size = area.maxX - area.minX + 1;
+            const total = size * (area.maxY - area.minY + 1);
+            const cut = { area, colors: new Uint32Array(total), touched: new Uint8Array(total), cover: new Uint8Array(total), body: new Uint8Array(total) };
+            let to = 0;
+            // 줄째로 옮긴 뒤, 이 붓질이 닿은 자리만 긋기 전의 값으로 바꾼다.
+            rowsOf(area, (from, end) => {
+              cut.colors.set(colors.subarray(from, end), to);
+              cut.touched.set(touched.subarray(from, end), to);
+              cut.cover.set(cover.subarray(from, end), to);
+              cut.body.set(body.subarray(from, end), to);
+              for (let pos = from; pos < end; pos++, to++) if (wet[pos] > 0) {
+                cut.colors[to] = before.colors[pos];
+                cut.touched[to] = before.touched[pos];
+                cut.cover[to] = before.cover[pos];
+                cut.body[to] = before.body[pos];
+              }
+            });
+            return cut;
           }) : null;
           dry();
           return { areas, patch };

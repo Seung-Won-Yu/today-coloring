@@ -14,6 +14,8 @@
   // 펜을 이보다 눕히면(라디안) 넓고 옅게 칠한다.
   const TILTED = 0.75;
   const { LATEST, pickStrokeLook } = window.PaintEngine;
+  // 이만큼(화면 px) 거꾸로 가면 손을 되돌린 것으로 본다. 손떨림은 치지 않는다.
+  const TURN_BACK = 3;
   // 칠할 칸이 없는 자리에서 시작한 움직임
   const IDLE = { end() {} };
 
@@ -65,6 +67,20 @@
       };
     };
 
+    // 오가는 손이 지금 어느 쪽으로 가는지. 가는 길은 0, 돌아오는 길은 1 이다. 두 길의 소리가 다르다.
+    const createSwing = () => {
+      let [way, x, y, dx, dy] = [0, 0, 0, 0, 0];
+      return (moveX, moveY) => {
+        x += moveX;
+        y += moveY;
+        const far = Math.hypot(x, y);
+        if (far < TURN_BACK) return way;
+        if (x * dx + y * dy < 0) way = 1 - way;
+        [dx, dy, x, y] = [x / far, y / far, 0, 0];
+        return way;
+      };
+    };
+
     // ── 붓질: 붓, 지우개, 블렌딩 ──
     const startStroke = (event, paint) => {
       const point = toPoint(event);
@@ -83,6 +99,8 @@
       const recorder = window.Stroke.createRecorder(Math.max(1.5, fill.w * 0.09), stroke.add);
       const follow = FOLLOW[event.pointerType] || FOLLOW.mouse;
       const force = createForce(event.pointerType);
+      const swing = createSwing();
+      let way = 0;
       let hand = point;
       let raw = point;
       let time = event.timeStamp;
@@ -92,6 +110,7 @@
       const step = (next) => {
         const to = toPoint(next);
         const distance = Math.hypot(to.x - raw.x, to.y - raw.y) / point.reach;
+        way = swing((to.x - raw.x) / point.reach, (to.y - raw.y) / point.reach);
         path += distance;
         hand = { x: hand.x + (to.x - hand.x) * follow, y: hand.y + (to.y - hand.y) * follow };
         recorder.add(hand.x, hand.y, force(next, distance, next.timeStamp - time, path));
@@ -104,7 +123,7 @@
           // 한 화면 사이에 지나간 자리까지 모두 받아 곡선이 각지지 않게 한다.
           const events = moved.getCoalescedEvents ? moved.getCoalescedEvents() : [];
           const distance = (events.length > 0 ? events : [moved]).reduce((sum, each) => sum + step(each), 0);
-          if (distance > 0) onRub(distance, name, stroke.fullness());
+          if (distance > 0) onRub(distance, name, stroke.fullness(), way);
           later(() => put(stroke.flush()));
         },
         end() {

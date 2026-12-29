@@ -43,6 +43,8 @@
   const ENOUGH_COVER = 0.5;
   // 붓질을 바로 되돌릴 수 있게 들고 있는 긋기 전 모습의 크기 (픽셀)
   const PATCH_LIMIT = 9000000;
+  // 첫 붓질이 멈칫하지 않게 미리 그어 보는 점의 수
+  const REHEARSAL = 24;
   const NONE = [];
   // 명암을 뺀 색과 재료
   const LOOK_MASK = SHADED - 1;
@@ -246,8 +248,32 @@
         readyTips.add(tip);
         openInk();
         window.Rub.prepare(tip);
+        rehearse(tip);
       }
       return isWaiting();
+    }
+
+    // 처음 도는 계산은 느려서 첫 붓질이 멈칫한다. 가장 넓은 칸에 한 번 그었다가 거두어 미리 익혀 둔다. 캔버스에는 옮기지 않는다.
+    // 긋는 중에는 그 붓질과 자리를 나눠 쓰므로 하지 않는다.
+    let isDrawing = false;
+    function rehearse(tip) {
+      if (isDrawing || !window.Rub.canRub(tip)) return;
+      const widest = regions.reduce((best, region, label) => region && region.size > (best ? regions[best].size : 0) ? label : best, 0);
+      if (!widest) return;
+      // 고리처럼 가운데가 빈 칸도 있으므로, 가운데 줄에서 그 칸의 자리를 찾는다.
+      const { minX, minY, maxX, maxY } = regions[widest];
+      const cy = minY + maxY >> 1;
+      const spots = Array.from({ length: maxX - minX + 1 }, (_, at) => minX + at).filter((x) => labels[cy * width + x] === widest);
+      if (spots.length === 0) return;
+      const cx = spots[spots.length >> 1];
+      const fill = { x: cx, y: cy, color: "#808080", v: LATEST, w: 40, m: tip };
+      if (applied.length === 0) chooseLines([fill]);
+      const stroke = openInk().openStroke(fill);
+      for (let step = 0; step < REHEARSAL; step++) {
+        stroke.add({ x: cx + (step % 2 ? 40 : -40), y: cy + step * 2 - REHEARSAL, p: 0.6 });
+        publish(stroke.flush());
+      }
+      publish(stroke.cancel());
     }
 
     // isChanged[칸 번호] 가 1 인 칸과, 그 색이 닿을 수 있는 둘레만 다시 그린다. 붓질이 얹힌 자리는 그대로 둔다.
@@ -493,17 +519,22 @@
     function openStroke(fill) {
       if (applied.length === 0) chooseLines([fill]);
       const stroke = openInk().openStroke(fill);
+      isDrawing = true;
       return {
         add(point) {
           stroke.add(point);
         },
         flush: () => publish(stroke.flush()),
-        cancel: () => publish(stroke.cancel()),
+        cancel() {
+          isDrawing = false;
+          return publish(stroke.cancel());
+        },
         fullness: stroke.fullness,
         // text 는 다듬은 점들. 기록으로 남길 것을 돌려준다. 이미 그려져 있으므로 applyFills 가 다시 그리지 않는다.
         end(text) {
           const done = { ...fill, s: text };
           const { areas, patch } = stroke.end(true);
+          isDrawing = false;
           const cells = (fill.f ? [...stroke.labels()] : labelsOf(done)).filter(isCell);
           reaches.set(done, cells);
           layers = new Map(layers);
