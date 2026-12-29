@@ -1,7 +1,6 @@
-// 색 고르기: 앞뒤 두 색, 색 만들기, 밝기 단계, 팔레트, 번호 색.
+// 색 고르기: 앞뒤 두 색, 색 만들기, 밝기 단계, 팔레트
 (function() {
   const e = React.createElement;
-  const { Icon, bringToCenter } = window.UIComponents;
   const HUES = 360;
 
   const toHex = (channels) => "#" + channels.map((value) => Math.round(value).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -26,15 +25,15 @@
     return r * 0.299 + g * 0.587 + b * 0.114 > 165;
   }
 
-  function Swatch({ color, name, isOn, share, onSelect, children }) {
+  function Swatch({ color, name, isOn, onSelect }) {
     return e("button", {
       type: "button",
       className: "swatch" + (isLight(color) ? " swatch--light" : "") + (isOn ? " swatch--on" : ""),
-      style: { "--c": color, "--share": share },
+      style: { "--c": color },
       "aria-label": name || color,
       "aria-pressed": isOn,
       onClick: () => onSelect(color)
-    }, children);
+    });
   }
 
   // 지금 색과 두 번째 색. 뒤의 색을 누르면 서로 바뀐다.
@@ -103,22 +102,5 @@
     )));
   }
 
-  // 번호가 붙은 색. left[번호] 는 남은 칸 수, totals[번호] 는 모두 몇 칸인지다. isPlaced 는 처음 칠할 번호를 정했는지.
-  function NumberList({ colors, number, isPlaced, left, totals, onSelect }) {
-    const listRef = React.useRef(null);
-    const wasPlacedRef = React.useRef(false);
-    // 고른 번호가 보이지 않는 자리에 있으면 데려온다. 그림을 막 열었을 때는 곧바로 옮긴다.
-    React.useEffect(() => {
-      bringToCenter(listRef.current, listRef.current.children[number - 1], wasPlacedRef.current);
-      wasPlacedRef.current = isPlaced;
-    }, [number, isPlaced]);
-    return e("div", { ref: listRef, className: "numbers", role: "group", "aria-label": "번호 고르기" }, colors.map((item, index) => {
-      const own = index + 1;
-      const isDone = left[own] === 0;
-      return e(Swatch, { key: own, color: item.c, name: `${own}번 ${item.name}, ${isDone ? "다 칠함" : `${left[own]}칸 남음`}`, isOn: own === number, share: 1 - left[own] / Math.max(1, totals[own]), onSelect: () => onSelect(own) },
-        isDone ? e(Icon, { name: "check", size: 20, stroke: 3 }) : e("b", null, own));
-    }));
-  }
-
-  window.ColorPicker = { ColorPair, ColorField, ToneRow, PaletteList, NumberList };
+  window.ColorPicker = { ColorPair, ColorField, ToneRow, PaletteList };
 })();

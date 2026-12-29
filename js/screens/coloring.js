@@ -1,4 +1,4 @@
-// 색칠 화면. 표준 모드와 알람·케어 모드가 함께 쓴다.
+// 색칠 화면
 //   넓은 화면  왼쪽 도구 줄, 가운데 그림, 오른쪽 색과 재료
 //   좁은 화면  위에 그림, 아래 도구판(재료, 색, 도구)
 (function() {
@@ -6,11 +6,10 @@
   const { Icon, BigButton, useWindowSize } = window.UIComponents;
   const { CanvasArt } = window.ArtworkView;
   const { ConfirmDialog, ShortcutDialog, SheetDialog } = window.Dialogs;
-  const { ColorPair, ColorField, ToneRow, PaletteList, NumberList } = window.ColorPicker;
+  const { ColorPair, ColorField, ToneRow, PaletteList } = window.ColorPicker;
   const { ToolBar, ToolOptions, MediumList, BrushRing } = window.ToolPanel;
   const { TOOLS, listSets, useToolbox } = window.Toolbox;
   const { usePanZoom } = window.PanZoom;
-  const { useNumbers } = window.Numbers;
   const { Feel } = window;
 
   const FOCUS_CELL_SIZE = 72;
@@ -18,16 +17,14 @@
   const TOUR_LIMIT = 12;
   const REMAINING_COLOR = "#F2A33A";
   const ZOOM_STEP = 1.5;
-  // 도구판에 거는 "다 칠하면" 견본의 가로 픽셀
-  const GOAL_WIDTH = 448;
 
   // 남은 칸 찾기. 많이 남았으면 전체를 반짝이고, 적게 남았으면 한 칸씩 찾아가 확대한다.
-  function useRemainingTour({ apiRef, boxRef, allows, focus, measure }) {
+  function useRemainingTour({ apiRef, boxRef, focus, measure }) {
     const lastRef = React.useRef(-1);
     return () => {
-      const cells = apiRef.current.getRemainingCells(allows);
+      const cells = apiRef.current.getRemainingCells();
       if (cells.length === 0) return;
-      apiRef.current.flashRemaining(REMAINING_COLOR, allows);
+      apiRef.current.flashRemaining(REMAINING_COLOR);
       if (cells.length > TOUR_LIMIT) {
         focus();
         return;
@@ -109,23 +106,14 @@
     );
   }
 
-  // 번호 따라 칠할지, 자유롭게 칠할지
-  function ModeSwitch({ guided, onGuided }) {
-    const option = (value, label, name) => e("button", { type: "button", className: "mode" + (guided === value ? " mode--on" : ""), "aria-pressed": guided === value, "aria-label": name, onClick: () => onGuided(value) }, label);
-    return e("div", { className: "modes", role: "group", "aria-label": "칠하는 방법" }, option(true, "번호", "번호 따라 칠하기"), option(false, "자유", "자유롭게 칠하기"));
-  }
-
   // paint     { fills, undoDepth }. 칠한 순서대로 쌓이고, 되돌리기는 마지막 하나를 뺀다.
   // settings  도구와 색, 소리 (storage.js 의 createSettings)
-  // hasNumbers  번호 따라 칠하기를 고를 수 있는 화면인지
-  // shaded    재료에 명암을 넣는다.
-  function ColoringScreen({ art, paint, onPaintChange, onExit, onFinish, exitLabel = "목록", artApiRef, settings, onSettings, hasNumbers = false, shaded = false }) {
+  // apiRef    그림판이 화면에 내어 주는 일들 (canvas-art.js). 앱이 작은 그림을 만들 때도 쓴다.
+  function ColoringScreen({ art, paint, onPaintChange, onExit, onFinish, apiRef, settings, onSettings }) {
     const size = useWindowSize();
     const isWide = size.width > size.height;
     const areaRef = React.useRef(null);
     const boxRef = React.useRef(null);
-    const ownApiRef = React.useRef(null);
-    const apiRef = artApiRef || ownApiRef;
     const paintRef = React.useRef(paint);
     const [aspect, setAspect] = React.useState(896 / 1200);
     const [paperWidth, setPaperWidth] = React.useState(window.LINE_ART_SIZE.width);
@@ -137,7 +125,7 @@
     const [justDone, setJustDone] = React.useState(false);
     // 열려 있는 것 하나: "size" | "color" | "reset" | "keys"
     const [opened, setOpened] = React.useState(null);
-    // 종이 위에 덮어 보는 것: null | "photo" 원래 사진 | "goal" 다 칠한 모습
+    // 종이 위에 덮어 보는 것: null | "photo" 원래 사진 | "example" 다 칠한 예시
     const [covered, setCovered] = React.useState(null);
     const { fills, undoDepth } = paint;
     const { sound } = settings;
@@ -145,71 +133,38 @@
     const sets = React.useMemo(() => listSets(art), [art]);
     paintRef.current = paint;
 
-    const [remaining, setRemaining] = React.useState([]);
-    const numbers = useNumbers({ art, isWanted: hasNumbers, guided: settings.guided !== false, remaining });
-    const { guide, isGuided, isWaiting, number, left, totals } = numbers;
     const showsPhoto = covered === "photo";
-    const showsGoal = covered === "goal" && isGuided;
+    const showsExample = covered === "example";
     const toggleCover = (name) => setCovered(covered === name ? null : name);
-    const allows = numbers.allowsOnly(number);
-    const color = isGuided ? guide.colors[number - 1].c : box.color;
-    // 번호를 따라갈 때 그러데이션은 그 색의 밝은 쪽으로 이어진다.
-    const second = React.useMemo(() => isGuided ? window.Ink.createTones(color)[1] : box.second, [isGuided, color, box.second]);
-    const tool = isGuided && box.tool === "pick" ? "fill" : box.tool;
-    const canMirror = React.useMemo(() => Boolean(symmetry) && (!isGuided || apiRef.current.isSymmetricBy(symmetry, guide.numberOf)), [symmetry, isGuided]);
-    const spin = canMirror && settings.symmetric ? symmetry : undefined;
-    const look = React.useMemo(() => shaded ? window.PaintEngine.pickLook(fills) : window.PaintEngine.FLAT, [shaded, fills]);
-    // 지우개와 블렌딩은 이미 칠한 자리를 다루므로 번호를 가리지 않는다.
+    const { color, second, tool } = box;
+    const spin = symmetry && settings.symmetric ? symmetry : undefined;
+    const look = React.useMemo(() => window.PaintEngine.pickLook(fills), [fills]);
+    // 지우개와 블렌딩은 이미 칠한 자리를 다룬다.
     const isMending = tool === "erase" || tool === "blend";
 
     const change = (next) => {
       paintRef.current = next;
       onPaintChange(next);
     };
-    const ringFor = (used) => {
-      const colors = isGuided ? guide.colors : sets[0].colors;
-      return isGuided ? number : Math.max(0, colors.findIndex((item) => item.c === used));
-    };
+    // 색마다 다른 음. 도안에 어울리는 여덟 색이 한 음계를 이룬다.
+    const ringFor = (used) => Math.max(0, sets[0].colors.findIndex((item) => item.c === used));
     // 한 번에 여러 칸을 이어 칠하면 화면이 다시 그려지기 전에 다음 칸이 들어온다.
     const addFill = (fill) => {
       const current = paintRef.current;
-      numbers.noteFill();
       if (undone.length > 0) setUndone([]);
       change({ fills: [...current.fills, fill], undoDepth: current.undoDepth + 1 });
-      if (!isGuided && !isMending) box.rememberColor(color);
+      if (!isMending) box.rememberColor(color);
       if (sound && !fill.s && fill.m !== "erase") Feel.fill(ringFor(color));
-    };
-    const selectNumber = (next) => {
-      numbers.pick(next);
-      if (isMending) box.pickTool("fill");
-      if (sound) Feel.note(next);
     };
     const selectColor = (next) => {
       box.pickColor(next);
       if (sound) Feel.note(ringFor(next));
     };
-    // 다른 번호의 칸을 살짝 누르면 그 번호를 집는다. 지금 번호를 이미 다 칠했으면 누른 칸을 바로 제 색으로 채운다.
-    const pickNumberAt = (point) => {
-      const next = numbers.numberAt(apiRef.current.labelAt(Math.floor(point.x), Math.floor(point.y)));
-      if (!next || next === number) return;
-      selectNumber(next);
-      if (tool !== "fill" || left[number] > 0) return;
-      apiRef.current.getBrush().tap(point, { color: guide.colors[next - 1].c, medium: box.medium, look, spin, allows: numbers.allowsOnly(next) });
-    };
-    const pickColorAt = (picked) => {
-      if (!isGuided) {
-        selectColor(picked);
-        return;
-      }
-      const own = guide.colors.findIndex((item) => item.c === picked);
-      if (own >= 0) selectNumber(own + 1);
-    };
-
     const { isZoomed, focus, measure, zoomBy } = usePanZoom({
       areaRef,
       boxRef,
-      getBrush: () => !showsPhoto && !showsGoal && apiRef.current && apiRef.current.getBrush(),
-      paint: { tool, color, second, medium: box.medium, size: box.size, opacity: settings.opacity, isFree: settings.free && !isGuided, isRound: settings.round, spin, look, allows: isMending ? undefined : allows },
+      getBrush: () => !covered && apiRef.current && apiRef.current.getBrush(),
+      paint: { tool, color, second, medium: box.medium, size: box.size, opacity: settings.opacity, isFree: settings.free, isRound: settings.round, spin, look },
       paperWidth,
       drags: isMoving || isSpaceHeld ? "pan" : "paint",
       onSettle: (view) => { if (apiRef.current) apiRef.current.sharpenLines(view); },
@@ -227,7 +182,6 @@
       setAspect(session.width / session.height);
       setPaperWidth(session.width);
       setProgress(next);
-      setRemaining(session.getRemainingCells());
       if (!last) setSymmetry(session.getSymmetry());
       if (last && last.left > 0 && next.left === 0) {
         setJustDone(true);
@@ -241,13 +195,11 @@
       drawnRef.current = next;
     };
 
-    const findRemaining = useRemainingTour({ apiRef, boxRef, allows, focus, measure });
+    const findRemaining = useRemainingTour({ apiRef, boxRef, focus, measure });
 
     const undo = () => {
       if (undoDepth === 0) return;
-      const last = fills[fills.length - 1];
-      numbers.pick(numbers.numberAt(apiRef.current.labelAt(last.x, last.y)) || number);
-      setUndone([...undone, last]);
+      setUndone([...undone, fills[fills.length - 1]]);
       change({ fills: fills.slice(0, -1), undoDepth: undoDepth - 1 });
     };
     const redo = () => {
@@ -257,16 +209,14 @@
       change({ fills: [...fills, next], undoDepth: undoDepth + 1 });
     };
     const reset = () => {
-      numbers.pick(1);
       setUndone([]);
       change({ fills: [], undoDepth: 0 });
       setOpened(null);
     };
-    const stepNumber = (direction) => selectNumber((number - 1 + direction + guide.colors.length) % guide.colors.length + 1);
 
-    const bar = { ...box, tool, symmetric: Boolean(spin) };
+    const bar = { ...box, symmetric: Boolean(spin) };
     useShortcuts({
-      ...Object.fromEntries(TOOLS.filter(({ id }) => !(isGuided && id === "pick")).map(({ id, key }) => [key, () => box.pickTool(id)])),
+      ...Object.fromEntries(TOOLS.map(({ id, key }) => [key, () => box.pickTool(id)])),
       "cmd+z": undo,
       "cmd+shift+z": redo,
       "cmd+y": redo,
@@ -274,29 +224,25 @@
       "=": () => zoomBy(ZOOM_STEP),
       "-": () => zoomBy(1 / ZOOM_STEP),
       ...(box.hasSize ? { "[": () => box.changeSize(-1), "]": () => box.changeSize(1) } : {}),
-      ...(canMirror ? { m: () => onSettings({ symmetric: !settings.symmetric }) } : {}),
-      ...(isGuided ? { ArrowLeft: () => stepNumber(-1), ArrowRight: () => stepNumber(1) } : { x: box.swapColors })
+      ...(symmetry ? { m: () => onSettings({ symmetric: !settings.symmetric }) } : {}),
+      x: box.swapColors
     }, setIsSpaceHeld);
 
-    // 완성 모습은 번호가 있을 때만 보여 준다. 알람·케어 화면은 그 부품(replay.js)을 받지 않으므로 쓸 때 꺼낸다.
-    // 끝없는 도안은 사진 대신 정해 둔 색을 들고 있다. "다 칠하면" 견본이 그 일을 한다.
     const hasPhoto = Boolean(art.photoSrc);
+    const hasExample = window.ColorGuide.canGuide(art);
     const isDone = Boolean(progress) && progress.left === 0;
-    const leftCount = isGuided ? left[number] : progress ? progress.left : 0;
-    const usesMedium = !isMending;
-    const toolbar = e(ToolBar, { box: bar, hidden: isGuided ? ["pick"] : [], symmetry: canMirror });
-    const media = usesMedium && e(MediumList, { medium: box.medium, tool: box.tool, color, onSelect: box.pickMedium });
-    const numberList = isGuided && e(NumberList, { colors: guide.colors, number, isPlaced: numbers.isPlaced, left, totals, onSelect: selectNumber });
-    const colorMaker = !isGuided && e(React.Fragment, null,
+    const toolbar = e(ToolBar, { box: bar, symmetry });
+    const media = !isMending && e(MediumList, { medium: box.medium, tool, color, onSelect: box.pickMedium });
+    const colorMaker = e(React.Fragment, null,
       e(ColorField, { color, onChange: box.pickColor }),
       e(ToneRow, { color, onSelect: selectColor })
     );
+    const palettes = e(PaletteList, { sets, recent: settings.recent, color, onSelect: selectColor });
 
     return e("div", { className: "screen color " + (isWide ? "color--wide" : "color--tall") },
       e("header", { className: "studio-bar" },
-        e("button", { type: "button", className: "icon-btn", onClick: onExit, "aria-label": exitLabel }, e(Icon, { name: "back", size: 26 })),
+        e("button", { type: "button", className: "icon-btn", onClick: onExit, "aria-label": "목록" }, e(Icon, { name: "back", size: 26 })),
         e("h1", { className: "studio-bar__title" }, art.title, progress && e("small", null, progress.percent + "%")),
-        guide && e(ModeSwitch, { guided: isGuided, onGuided: (guided) => { setCovered(null); onSettings({ guided }); } }),
         e("div", { className: "studio-bar__tools" },
           hasPhoto && isWide && e("button", { type: "button", className: "photo-btn", onClick: () => toggleCover("photo"), "aria-label": "원래 사진 보기", "aria-pressed": showsPhoto }, e("img", { src: art.photoSrc, alt: "" })),
           e("button", { type: "button", className: "icon-btn", onClick: undo, disabled: undoDepth === 0, "aria-label": "되돌리기", title: "되돌리기 (⌘Z)" }, e(Icon, { name: "undo", size: 23 })),
@@ -324,66 +270,55 @@
               fills,
               apiRef,
               onDraw: handleDraw,
-              guide: isGuided ? { numberOf: guide.numberOf, number, left: remaining } : null,
-              brush: { onFill: addFill, onMiss: pickNumberAt, onPick: pickColorAt, onRub: (distance, name = box.medium) => { if (sound) Feel.rub(name, distance); }, isCalm: !settings.paintFeedback }
+              brush: { onFill: addFill, onPick: selectColor, onRub: (distance, name = box.medium) => { if (sound) Feel.rub(name, distance); }, isCalm: !settings.paintFeedback }
             }),
             // 덮어 두는 동안은 칠해지지 않는다. 누르면 칠하던 종이로 돌아온다.
             showsPhoto && e("img", { className: "canvas-cover", src: art.photoSrc, alt: "원래 사진", draggable: "false", onClick: () => setCovered(null) }),
-            showsGoal && e("div", { className: "canvas-cover", role: "img", "aria-label": "다 칠한 모습", onClick: () => setCovered(null) }, e(window.Replay.GoalPrint, { art, medium: box.medium, width: window.LINE_ART_SIZE.width }))
+            showsExample && e("div", { className: "canvas-cover", role: "img", "aria-label": "다 칠한 예시", onClick: () => setCovered(null) }, e(window.Replay.ExamplePrint, { art, medium: box.medium, width: window.LINE_ART_SIZE.width }))
           ),
           e(BrushRing, { areaRef, boxRef, size: box.size, paperWidth, isShown: box.hasSize && !isMoving && !isSpaceHeld })
         ),
         e("div", { className: "stage__left" },
-          progress && e("button", { type: "button", className: "chip", onClick: findRemaining, disabled: leftCount === 0, "aria-label": isDone ? "빈칸을 모두 칠했어요" : `${isGuided ? number + "번 " : ""}남은 칸 ${leftCount}개 찾기` },
+          progress && e("button", { type: "button", className: "chip", onClick: findRemaining, disabled: isDone, "aria-label": isDone ? "빈칸을 모두 칠했어요" : `남은 칸 ${progress.left}개 찾기` },
             e(Icon, { name: isDone ? "check" : "search", size: 18 }),
-            isDone ? "다 칠했어요" : leftCount === 0 ? `${number}번 다 칠했어요` : `${isGuided ? number + "번 " : ""}${leftCount}칸 남음`
+            isDone ? "다 칠했어요" : `${progress.left}칸 남음`
           )
         ),
         e("div", { className: "stage__right" },
+          hasExample && (isWide || showsExample || !isZoomed) && e("button", { type: "button", className: "chip" + (showsExample ? " chip--on" : ""), "aria-pressed": showsExample, "aria-label": "다 칠한 예시 보기", onClick: () => toggleCover("example") }, e(Icon, { name: "photo", size: 18 }), "예시"),
           isZoomed && isWide && e("button", { type: "button", className: "chip" + (isMoving ? " chip--on" : ""), "aria-pressed": isMoving, onClick: () => setIsMoving(!isMoving) }, "옮기기"),
           isWide && e("div", { className: "chip chip--zoom", role: "group", "aria-label": "확대" },
             e("button", { type: "button", onClick: () => zoomBy(1 / ZOOM_STEP), disabled: !isZoomed, "aria-label": "작게" }, e(Icon, { name: "minus", size: 18 })),
             e("button", { type: "button", onClick: () => focus(), disabled: !isZoomed, "aria-label": "전체 보기" }, e(Icon, { name: "fit", size: 18 })),
             e("button", { type: "button", onClick: () => zoomBy(ZOOM_STEP), "aria-label": "크게" }, e(Icon, { name: "plus", size: 18 }))
           ),
-          !isWide && isGuided && (showsGoal || !isZoomed) && e("button", { type: "button", className: "chip" + (showsGoal ? " chip--on" : ""), "aria-pressed": showsGoal, onClick: () => toggleCover("goal") }, e(Icon, { name: "photo", size: 18 }), "완성 모습"),
-          isZoomed && !isWide && !showsGoal && e("button", { type: "button", className: "chip", onClick: () => focus() }, e(Icon, { name: "fit", size: 18 }), "전체 보기")
+          isZoomed && !isWide && !showsExample && e("button", { type: "button", className: "chip", onClick: () => focus() }, e(Icon, { name: "fit", size: 18 }), "전체 보기")
         ),
-        !isWide && opened === "size" && e("div", { className: "tool-card", onPointerDownCapture: (event) => event.stopPropagation() }, e(ToolOptions, { box: bar, isGuided }))
+        !isWide && opened === "size" && e("div", { className: "tool-card", onPointerDownCapture: (event) => event.stopPropagation() }, e(ToolOptions, { box: bar }))
       ),
       isWide
         ? e("aside", { className: "panel", "aria-label": "색과 재료" },
             e("section", { className: "panel__colors" },
-              isWaiting ? null : isGuided
-                ? e(React.Fragment, null,
-                    e("h2", { className: "panel__number" }, e("span", { style: { "--c": color } }, number), guide.colors[number - 1].name, e("small", null, leftCount > 0 ? `${leftCount}칸 남음` : "다 칠함")),
-                    numberList,
-                    e("button", { type: "button", className: "panel__goal", "aria-pressed": showsGoal, onClick: () => toggleCover("goal") }, e("span", { className: "print" }, e(window.Replay.GoalPrint, { art, medium: box.medium, width: GOAL_WIDTH })), e("span", null, showsGoal ? "칠하던 종이로" : "다 칠하면"))
-                  )
-                : e(React.Fragment, null,
-                    e("div", { className: "panel__pair" }, e(ColorPair, { color, second: box.second, onSwap: box.swapColors }), e("code", null, color)),
-                    colorMaker,
-                    e(PaletteList, { sets, recent: settings.recent, color, onSelect: selectColor })
-                  )
+              e("div", { className: "panel__pair" }, e(ColorPair, { color, second, onSwap: box.swapColors }), e("code", null, color)),
+              colorMaker,
+              palettes
             ),
-            e("section", { className: "panel__tool" }, media, e(ToolOptions, { box: bar, isGuided }))
+            e("section", { className: "panel__tool" }, media, e(ToolOptions, { box: bar }))
           )
         : e("div", { className: "dock" },
             e("div", { className: "dock__options" },
               tool === "brush" && e("button", { type: "button", className: "size-btn", "aria-expanded": opened === "size", "aria-label": `굵기 ${box.size}, 바꾸기`, onClick: () => setOpened(opened === "size" ? null : "size") },
                 e("span", { className: "size-btn__dot", style: { "--size": box.size } }), "굵기"),
               tool === "gradient" && e("button", { type: "button", className: "size-btn", "aria-pressed": settings.round, onClick: () => onSettings({ round: !settings.round }) }, e("span", { className: "size-btn__ramp" + (settings.round ? " size-btn__ramp--round" : ""), style: { "--from": color, "--to": second } }), settings.round ? "둥글게" : "곧게"),
-              media || e(ToolOptions, { box: bar, isGuided })
+              media || e(ToolOptions, { box: bar })
             ),
             e("div", { className: "dock__colors" },
-              isWaiting ? null : isGuided ? numberList : e(React.Fragment, null,
-                e(ColorPair, { color, second: box.second, onSwap: box.swapColors, onOpen: () => setOpened("color") }),
-                e(PaletteList, { sets, recent: settings.recent, color, onSelect: selectColor })
-              )
+              e(ColorPair, { color, second, onSwap: box.swapColors, onOpen: () => setOpened("color") }),
+              palettes
             ),
             toolbar
           ),
-      opened === "color" && !isWide && !isGuided && e(SheetDialog, { title: "색 만들기", onClose: () => setOpened(null) }, colorMaker, e(PaletteList, { sets, recent: settings.recent, color, onSelect: selectColor })),
+      opened === "color" && !isWide && e(SheetDialog, { title: "색 만들기", onClose: () => setOpened(null) }, colorMaker, palettes),
       opened === "keys" && e(ShortcutDialog, { tools: TOOLS, onClose: () => setOpened(null) }),
       opened === "reset" && e(ConfirmDialog, { title: "처음부터 다시 칠할까요?", message: "이 그림에 칠한 것이 모두 지워져요.", confirmLabel: "모두 지우기", cancelLabel: "계속 칠하기", danger: true, onConfirm: reset, onCancel: () => setOpened(null) })
     );

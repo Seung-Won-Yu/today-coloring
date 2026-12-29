@@ -339,9 +339,7 @@
         onFinish: finish,
         settings,
         onSettings: updateSettings,
-        hasNumbers: true,
-        shaded: true,
-        artApiRef: painting.artApiRef
+        apiRef: painting.artApiRef
       }),
       done: () => e(window.CompletionScreen, {
         art,

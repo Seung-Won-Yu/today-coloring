@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- "번호 따라 칠하기"의 색(assets/guides)과 목록에 거는 칠하다 만 표지(assets/images/covers)를 만든다.
+<!-- 도안마다 정해 둔 색(assets/guides)과 목록에 거는 칠하다 만 표지(assets/images/covers)를 만든다.
      도안이나 tones.mjs 의 색을 고쳤을 때 로컬 서버로 열고, 단추를 눌러 이 저장소의 assets 폴더를 고르면 그 안에 저장된다. -->
 <html lang="ko">
 <meta charset="utf-8">
@@ -73,7 +73,7 @@
     });
   }
 
-  // 목록에 거는 표지. 번호 색을 따라 끝까지 칠한 모습이다.
+  // 목록에 거는 표지. 정해 둔 색으로 끝까지 칠한 모습이다.
   async function makeCover(art) {
     const [page, packed] = await Promise.all([ArtworkAssets.loadPaintPage({ ...art, src: "../" + art.src }), fetch(`../assets/guides/${art.id}.json`).then((response) => response.json())]);
     const session = PaintEngine.createPaintSession(page);

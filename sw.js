@@ -1,6 +1,6 @@
 // 오프라인에서도 열리게 하는 서비스 워커.
 // VERSION 과 SHELL_FILES 는 node scripts/stamp.mjs 가 채운다. 손으로 고치지 않는다.
-const VERSION = 'db41e075';
+const VERSION = 'f46979f0';
 const SHELL_FILES = [
   'assets/icons/apple-touch-icon.png',
   'assets/icons/favicon-64.png',
@@ -11,23 +11,18 @@ const SHELL_FILES = [
   'css/screens/coloring/base.css',
   'css/screens/completion/reward.css',
   'css/screens/endless/base.css',
-  'css/screens/single/base.css',
   'js/app.js',
   'js/data/artworks.js',
   'js/data/cover-tones.js',
   'js/data/lineart.js',
-  'js/data/modes.js',
   'js/data/palette.js',
   'js/screens/coloring.js',
   'js/screens/completion.js',
   'js/screens/endless.js',
   'js/screens/gallery.js',
   'js/screens/home.js',
-  'js/screens/single.js',
-  'js/single-app.js',
   'js/state/exporting.js',
   'js/state/gallery.js',
-  'js/state/numbers.js',
   'js/state/own-arts.js',
   'js/state/painting.js',
   'js/state/toolbox.js',
@@ -52,7 +47,6 @@ const SHELL_FILES = [
   'js/utils/endless.mjs',
   'js/utils/feel.js',
   'js/utils/finish.js',
-  'js/utils/host.js',
   'js/utils/ink.js',
   'js/utils/late.js',
   'js/utils/materials.js',
@@ -78,7 +72,7 @@ const SHELL_FILES = [
   'scripts/lineart/mandala.mjs',
   'scripts/lineart/tones.mjs'
 ];
-const PAGES = ['./', './index.html', './single.html'];
+const PAGES = ['./', './index.html'];
 const SHELL_CACHE = 'today-coloring-shell-v' + VERSION;
 // 도안은 파일 주소에 버전이 붙어 있어 앱이 바뀌어도 다시 받지 않고 계속 쓴다.
 // 이름 끝의 번호를 올리면 쓰던 기기에 쌓인 옛 그림 파일이 모두 지워진다. 칠한 기록과 작품은 여기에 없다.
@@ -118,9 +112,7 @@ self.addEventListener('fetch', function(event) {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(function() {
-      return caches.match(url.pathname.endsWith('/single.html') ? './single.html' : './index.html');
-    }));
+    event.respondWith(fetch(request).catch(function() { return caches.match('./index.html'); }));
     return;
   }
 

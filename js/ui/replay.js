@@ -56,9 +56,9 @@
     return guide ? window.ColorGuide.paintAll(page, guide, medium) : window.PaintEngine.suggestFills(page, colors, medium, art.category === "만다라");
   }
 
-  // 다 칠한 모습 한 장. 재료를 바꾸면 그 재료로 다시 칠해 보여 준다. width 는 그림의 가로 픽셀
-  const GOAL_WAIT = 240;
-  function GoalPrint({ art, medium, width }) {
+  // 다 칠한 예시 한 장. 재료를 바꾸면 그 재료로 다시 칠해 보여 준다. width 는 그림의 가로 픽셀
+  const EXAMPLE_WAIT = 240;
+  function ExamplePrint({ art, medium, width }) {
     const [src, setSrc] = React.useState(null);
     React.useEffect(() => {
       let cancelled = false;
@@ -68,13 +68,13 @@
         const canvas = await window.SaveImage.renderArtwork(art, groups.flat());
         if (!cancelled) setSrc(window.SaveImage.toPreviewDataUrl(canvas, width, 0.86));
       };
-      const timer = window.setTimeout(() => paint().catch(() => {}), src ? GOAL_WAIT : 0);
+      const timer = window.setTimeout(() => paint().catch(() => {}), src ? EXAMPLE_WAIT : 0);
       return () => {
         cancelled = true;
         window.clearTimeout(timer);
       };
     }, [art, medium, width]);
-    return e("span", { className: "goal-print", style: window.ArtworkView.toneOf(art.id) }, src && e("img", { src, alt: "", draggable: "false" }));
+    return e("span", { className: "example-print", style: window.ArtworkView.toneOf(art.id) }, src && e("img", { src, alt: "", draggable: "false" }));
   }
 
   // 스스로 피어나듯 칠해지는 견본. 손대기 전에 어떤 앱인지 보여 준다.
@@ -107,5 +107,5 @@
     return e("div", { className: "bloom", style: window.ArtworkView.toneOf(art.id) }, e(CanvasArt, { art, fills, willPaint: true }));
   }
 
-  window.Replay = { ReplayPrint, BloomPrint, GoalPrint, getReplayTime, getReplayCount, prefersCalm };
+  window.Replay = { ReplayPrint, BloomPrint, ExamplePrint, getReplayTime, getReplayCount, prefersCalm };
 })();

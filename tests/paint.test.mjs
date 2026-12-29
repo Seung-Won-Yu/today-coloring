@@ -281,28 +281,6 @@ test('v 2 로 저장된 그림에는 명암이 들어가지 않고, v 3 부터 �
   assert.deepEqual([...paint({ v: 3 }).pixels], [...paint({ v: 2 }).pixels]);
 });
 
-test('고른 번호의 칸만 칠할 수 있고, 다른 칸은 비켜 간다', () => {
-  const session = PaintEngine.createPaintSession(createPage());
-  const onlyRight = (label) => label === 2;
-  assert.equal(session.findTarget(10, 20, RED, 1, 'pencil', onlyRight), null);
-  assert.deepEqual(plain(session.findTarget(40, 30, RED, 1, 'pencil', onlyRight)), { x: 40, y: 30 });
-  assert.equal(session.emptyCellAt(10, 20, onlyRight), 0);
-  assert.equal(session.emptyCellAt(40, 30, onlyRight), 2);
-  assert.deepEqual(plain(session.getRemainingCells(onlyRight).map((cell) => cell.label)), [2]);
-  session.applyFills([fill(40, 30, RED)]);
-  assert.equal(session.getRemainingCells(onlyRight).length, 0);
-});
-
-test('번호를 적는 자리는 칸 안이고, 표시한 반지름만큼 트여 있다', () => {
-  const page = createPage();
-  const spots = PaintPage.findSpots(page);
-  [1, 2].forEach((label) => {
-    const { x, y, r } = spots[label];
-    assert.ok(r >= 8, String(r));
-    for (let dy = -r + 2; dy <= r - 2; dy++) for (let dx = -r + 2; dx <= r - 2; dx++) if (Math.hypot(dx, dy) < r - 2) assert.equal(page.labels[(y + Math.round(dy)) * page.width + x + Math.round(dx)], label);
-  });
-});
-
 test('채운 칸을 지우개로 조금 문질러도 칠한 칸으로 남고, 다시 열어도 같다', () => {
   const page = createPage();
   const session = PaintEngine.createPaintSession(page);

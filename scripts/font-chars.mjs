@@ -12,7 +12,7 @@ export function listChars() {
   const scripts = readdirSync(new URL("js", ROOT), { recursive: true }).map((file) => "js/" + file.replaceAll("\\", "/")).filter((file) => /\.m?js$/.test(file) && !file.includes("/vendor/"));
   const text = [
     ...scripts.map((file) => read(file).replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/\s.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")),
-    ...["index.html", "single.html"].map((file) => read(file).replace(/<!--[\s\S]*?-->/g, ""))
+    read("index.html").replace(/<!--[\s\S]*?-->/g, "")
   ].join("");
   return [...new Set(text)].filter(isShown).sort().join("");
 }

@@ -20,8 +20,14 @@ test("HTML 과 sw.js 의 버전이 지금 파일 내용과 맞는다 (다르면 
 
 test("HTML 이 부르는 파일이 모두 있다", () => {
   const files = listShellFiles();
-  assert.ok(files.includes("js/app.js") && files.includes("js/single-app.js"));
+  assert.ok(files.includes("js/app.js") && files.includes("js/screens/coloring.js"));
   assert.deepEqual(files.filter((file) => !exists(file)), []);
+});
+
+test("예전 주소(single.html)로 들어온 사람은 첫 화면으로 간다", () => {
+  const page = read("single.html");
+  assert.match(page, /<meta http-equiv="refresh" content="0; url=\.\/">/);
+  assert.ok(page.includes('<a href="./">') && !page.includes("<script"));
 });
 
 test("도안마다 그림·작은 그림·칸 지도·선 파일이 모두 있다", () => {

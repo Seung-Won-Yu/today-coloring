@@ -110,7 +110,7 @@ window.LINE_ART_SIZE = LINE_ART_SIZE;
 window.ARTWORKS = ARTWORK_IDS.map(function(label) {
   return createVerticalArtwork(Number(label));
 }).concat((window.LINE_ARTWORKS || []).filter(function(item) { return !item.isShelved; }).map(createLineArtwork));
-// 첫 화면의 벽에 거는 도안. 배경이 이미 칠해진 옛 그림은 알람·케어 화면(single.html)에서만 고른다.
+// 첫 화면의 벽에 거는 도안. 배경이 이미 칠해진 옛 그림은 걸지 않는다. 칠하던 사람에게는 그대로 열린다.
 window.WALL_ARTWORKS = window.ARTWORKS.filter(function(art) { return art.isLineArt; });
 // 벽에서 내린 도안. 칠하던 그림과 완성한 그림을 열 때만 쓴다.
 window.SHELVED_ARTWORKS = (window.LINE_ARTWORKS || []).filter(function(item) { return item.isShelved; }).map(createLineArtwork);

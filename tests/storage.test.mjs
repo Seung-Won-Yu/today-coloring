@@ -166,8 +166,8 @@ test('미리보기는 칠한 내용이 같을 때만 쓴다', () => {
 test('예전 버전이 저장한 설정도 오류 없이 열리고, 없어진 값은 버린다', () => {
   const app = open(createStorage({ sori_settings_v1: JSON.stringify({ fontScale: 1.24, theme: '고대비', simple: true, paintFeedback: false, medium: 'water', guided: true }) }));
   const settings = plain(app.loadSettings());
-  assert.deepEqual(['fontScale', 'theme', 'simple'].filter((key) => key in settings), []);
-  assert.deepEqual([settings.paintFeedback, settings.sound, settings.medium, settings.guided, settings.tool], [false, true, 'water', true, 'fill']);
+  assert.deepEqual(['fontScale', 'theme', 'simple', 'guided'].filter((key) => key in settings), []);
+  assert.deepEqual([settings.paintFeedback, settings.sound, settings.medium, settings.tool], [false, true, 'water', 'fill']);
   ['[]', '3', 'null', '깨진 글'].forEach((text) => assert.equal(open(createStorage({ sori_settings_v1: text })).loadSettings().medium, 'pencil'));
 });
 
@@ -186,8 +186,8 @@ test('도구와 색은 고른 대로 다시 열리고, 말이 안 되는 값은 
   assert.deepEqual([saved.sizes.metal, saved.sizes.pencil], [7, 22]);
   assert.equal(load({ medium: 'glass' }).medium, 'glass');
   assert.equal(load({ sizes: { pencil: 9 } }).sizes.glass, 28, '유리가 없던 때의 설정에는 처음 굵기가 들어간다');
-  const wrong = load({ tool: 'saw', medium: 'tempera', opacity: 0, second: 'red', recent: ['x', 3, '#abc'], guided: 'yes' });
-  assert.deepEqual([wrong.tool, wrong.medium, wrong.opacity, wrong.second, wrong.recent, wrong.guided], ['fill', 'pencil', 100, '#FFF6EC', ['#AABBCC'], null]);
+  const wrong = load({ tool: 'saw', medium: 'tempera', opacity: 0, second: 'red', recent: ['x', 3, '#abc'] });
+  assert.deepEqual([wrong.tool, wrong.medium, wrong.opacity, wrong.second, wrong.recent], ['fill', 'pencil', 100, '#FFF6EC', ['#AABBCC']]);
 });
 
 test('붓질과 그러데이션이 저장했다 열어도 그대로 남고, 망가진 기록만 빠진다', () => {

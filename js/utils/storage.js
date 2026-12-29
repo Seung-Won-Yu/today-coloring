@@ -10,7 +10,6 @@
   const GALLERY_KEY = "sori_gallery_" + STORAGE_VERSION;
   const PROGRESS_KEY = "sori_progress_" + STORAGE_VERSION;
   const SETTINGS_KEY = "sori_settings_v1";
-  const SINGLE_RECENT_KEY = "sori_single_recent_v1";
   const THUMB_PREFIX = "sori_thumb_v1_";
   const MEDIUM_OPTIONS = ["pencil", "crayon", "marker", "water", "oil", "glass", "air", "metal", "glitter"];
   const FINISH_LOOKS = ["water", "oil", "glass"];
@@ -423,8 +422,6 @@
     return {
       paintFeedback: source.paintFeedback !== false,
       sound: source.sound !== false,
-      // 번호 따라 칠할지. 아직 고르지 않았으면 null
-      guided: typeof source.guided === "boolean" ? source.guided : null,
       tool: pick(TOOL_OPTIONS, source.tool, "fill"),
       medium: pick(MEDIUM_OPTIONS, source.medium, "pencil"),
       sizes: Object.keys(DEFAULT_SIZES).reduce((map, name) => ({ ...map, [name]: isBetween(sizes[name], ...SIZE_RANGE) ? sizes[name] : DEFAULT_SIZES[name] }), {}),
@@ -447,7 +444,7 @@
   }
 
   window.AppStorage = {
-    storageKeys: { progress: PROGRESS_KEY, gallery: GALLERY_KEY, settings: SETTINGS_KEY, singleRecent: SINGLE_RECENT_KEY },
+    storageKeys: { progress: PROGRESS_KEY, gallery: GALLERY_KEY, settings: SETTINGS_KEY },
     loadProgress,
     saveProgressEntry,
     clearProgress,

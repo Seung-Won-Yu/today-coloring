@@ -31,14 +31,11 @@
   const FLAT = 2;
   // 새로 칠하는 칸에 적는 v
   const LATEST = WASHED_SINCE;
-  // 다른 번호의 칸을 눌렀을 때 고른 번호의 칸을 찾아 보는 거리 (화면 px)
-  const NEARBY = 8;
   // 붓으로 이만큼 채운 칸은 칠한 칸으로 센다.
   const ENOUGH_COVER = 0.5;
   // 붓질을 바로 되돌릴 수 있게 들고 있는 긋기 전 모습의 크기 (픽셀)
   const PATCH_LIMIT = 9000000;
   const NONE = [];
-  const anyCell = () => true;
   // 명암을 뺀 색과 재료
   const LOOK_MASK = SHADED - 1;
   const mediumOf = (packed) => packed >>> MEDIUM_SHIFT & MEDIUM_MASK;
@@ -515,13 +512,13 @@
     }
 
     // 아직 칠하지 않은 칸이면 그 번호, 아니면 0
-    // allows(칸 번호) 를 주면 그 칸들만 본다. 번호 따라 칠할 때 고른 번호의 칸이다.
-    function emptyCellAt(x, y, allows = anyCell) {
+    function emptyCellAt(x, y) {
       const label = labelAt(x, y);
-      return label && !filled[label] && regions[label].size >= MIN_CELL_PIXELS && allows(label) ? label : 0;
+      return label && !filled[label] && regions[label].size >= MIN_CELL_PIXELS ? label : 0;
     }
 
-    function findNearestCell(x, y, radius, accept) {
+    // 둘레에서 가장 가까운 칸 안의 자리
+    function findNearestCell(x, y, radius, accept = () => true) {
       let best = null;
       let bestDistance = Infinity;
       const look = (px, py) => {
@@ -546,19 +543,14 @@
       return best;
     }
 
-    // 둘레에서 가장 가까운 칸 안의 자리. 붓을 선 위에 댔을 때 쓴다.
-    const cellNear = (x, y, radius, allows = anyCell) => findNearestCell(x, y, radius, allows);
-
     // 누른 자리에서 실제로 칠할 점을 고른다. 칠할 곳이 없으면 null.
     // reach 는 화면 1px 이 그림에서 몇 픽셀인지로, 손가락 굵기만큼의 여유를 정한다.
-    function findTarget(x, y, color, reach = 1, medium, allows = anyCell) {
+    function findTarget(x, y, color, reach = 1, medium) {
       const selected = packFill({ color, m: medium });
       const isSelected = (candidate) => lookOf(colors[candidate]) === selected && (layers.get(candidate) || NONE).length === 1;
       const label = labelAt(x, y);
       const region = regions[label];
-      const isUnpainted = (candidate) => !filled[candidate] && allows(candidate);
-      // 다른 번호의 칸을 눌렀으면, 손가락 바로 옆에 있는 고른 번호의 칸만 칠한다.
-      if (region && !allows(label)) return findNearestCell(x, y, Math.round(reach * NEARBY), isUnpainted);
+      const isUnpainted = (candidate) => !filled[candidate];
       if (region && region.size > 0) {
         if (!isSelected(label)) return { x, y };
         // 이미 같은 색이면 바로 옆 작은 빈칸을 누르려던 것으로 본다.
@@ -566,7 +558,7 @@
       }
       const radius = Math.max(12, Math.round(reach * 12));
       const onLine = !label && labelAt(x, y) === 0 && x >= 0 && y >= 0 && x < width && y < height && lineAlpha[y * width + x] > 0;
-      return findNearestCell(x, y, radius, onLine ? (candidate) => !isSelected(candidate) && allows(candidate) : isUnpainted);
+      return findNearestCell(x, y, radius, onLine ? (candidate) => !isSelected(candidate) : isUnpainted);
     }
 
     function getProgress() {
@@ -578,15 +570,15 @@
     }
 
     // 위에서 아래로, 같은 줄에서는 왼쪽부터 읽는 순서로 돌려준다.
-    function getRemainingCells(allows = anyCell) {
+    function getRemainingCells() {
       const row = (cell) => Math.floor((cell.minY + cell.maxY) / 2 / height * 8);
-      return cells.filter((cell) => !filled[cell.label] && allows(cell.label)).sort((a, b) => row(a) - row(b) || a.minX - b.minX || a.minY - b.minY);
+      return cells.filter((cell) => !filled[cell.label]).sort((a, b) => row(a) - row(b) || a.minX - b.minX || a.minY - b.minY);
     }
 
-    function paintRemainingMask(rgba, hex, allows) {
+    function paintRemainingMask(rgba, hex) {
       const color = packColor(hex);
       const left = new Uint8Array(colors.length);
-      getRemainingCells(allows).forEach((cell) => { left[cell.label] = 1; });
+      getRemainingCells().forEach((cell) => { left[cell.label] = 1; });
       for (let pos = 0, idx = 0; pos < labels.length; pos++, idx += 4) {
         const on = left[labels[pos]];
         rgba[idx] = color >> 16 & 255;
@@ -596,7 +588,7 @@
       }
     }
 
-        // 그 자리에 칠해진 색. 종이의 결 때문에 픽셀마다 조금씩 달라, 둘레를 평균 낸다. 칠하지 않은 자리면 null
+    // 그 자리에 칠해진 색. 종이의 결 때문에 픽셀마다 조금씩 달라, 둘레를 평균 낸다. 칠하지 않은 자리면 null
     function colorNear(x, y) {
       const label = labelAt(x, y);
       const sum = [0, 0, 0, 0];
@@ -619,7 +611,7 @@
     // 채웠을 때 함께 칠해지는 칸들 [{ x, y, label }]
     const imagesOf = (fill) => fill.r ? openInk().imagesOf(fill).filter(({ label }, index, all) => isCell(label) && all.findIndex((other) => other.label === label) === index) : [{ x: fill.x, y: fill.y, label: labelAt(fill.x, fill.y) }];
 
-    return { page, width, height, pixels, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
+    return { page, width, height, pixels, warmUp, applyFills, tryFill, previewFill, openStroke, findTarget, cellNear: findNearestCell, labelAt, colorNear, imagesOf, getSymmetry, emptyCellAt, getProgress, getRemainingCells, paintRemainingMask };
   }
 
   window.PaintEngine = { LATEST, FLAT, createPaintSession, suggestFills, countPaint, pickLook };

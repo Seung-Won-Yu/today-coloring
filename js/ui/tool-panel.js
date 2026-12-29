@@ -9,10 +9,10 @@
     return e("button", { type: "button", className: "toolbtn" + (isOn ? " toolbtn--on" : ""), title: hint, "aria-pressed": isOn, ...rest }, e(Icon, { name: icon, size: 24, stroke: 1.8 }), e("span", null, name));
   }
 
-  // hidden 은 숨길 도구들. symmetry 는 대칭으로 칠할 수 있는 그림인지.
-  function ToolBar({ box, hidden = [], symmetry }) {
+  // symmetry 는 대칭으로 칠할 수 있는 그림인지
+  function ToolBar({ box, symmetry }) {
     return e("div", { className: "toolbar", role: "group", "aria-label": "도구" },
-      TOOLS.filter(({ id }) => !hidden.includes(id)).map(({ id, name, icon, key }) => e(ToolButton, { key: id, icon, name, hint: `${name} (${key.toUpperCase()})`, isOn: box.tool === id, onClick: () => box.pickTool(id) })),
+      TOOLS.map(({ id, name, icon, key }) => e(ToolButton, { key: id, icon, name, hint: `${name} (${key.toUpperCase()})`, isOn: box.tool === id, onClick: () => box.pickTool(id) })),
       symmetry && e(ToolButton, { icon: "symmetry", name: "대칭", hint: "짝이 되는 칸도 함께 칠하기 (M)", isOn: box.symmetric, onClick: () => box.set({ symmetric: !box.symmetric }) })
     );
   }
@@ -94,14 +94,14 @@
     return e("label", { className: "switch" }, e("span", null, label), e("input", { type: "checkbox", checked, onChange: (event) => onChange(event.target.checked) }), e("span", { className: "switch__track", "aria-hidden": "true" }));
   }
 
-  // 고른 도구에서 바꿀 수 있는 것들. 번호를 따라갈 때는 늘 선 안에만 칠한다.
-  function ToolOptions({ box, isGuided }) {
+  // 고른 도구에서 바꿀 수 있는 것들
+  function ToolOptions({ box }) {
     const [low, high] = window.AppStorage.SIZE_RANGE;
     const { tool } = box;
     return e(React.Fragment, null,
       box.hasSize && e(Slider, { label: "굵기", value: box.size, min: low, max: high, bend: 1.9, onChange: box.setSize }),
       tool === "brush" && e(Slider, { label: "진하기", value: box.opacity, min: 10, max: 100, unit: "%", onChange: (opacity) => box.set({ opacity }) }),
-      box.hasSize && !isGuided && e(Toggle, { label: "선 안에만 칠하기", checked: !box.free, onChange: (inside) => box.set({ free: !inside }) }),
+      box.hasSize && e(Toggle, { label: "선 안에만 칠하기", checked: !box.free, onChange: (inside) => box.set({ free: !inside }) }),
       tool === "gradient" && e(Toggle, { label: "둥글게 퍼지기", checked: box.round, onChange: (round) => box.set({ round }) })
     );
   }

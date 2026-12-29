@@ -380,7 +380,7 @@ export async function finish(pattern, sets) {
   const count = page.cells.length;
   return {
     line: await new Blob([svg]).arrayBuffer(),
-    // 번호 따라 칠하기의 색을 여기서 읽는다.
+    // 예시의 색을 여기서 읽는다.
     photo: await toPng(paintFlat(page, picks, INK)),
     colors: null,
     set: set.id,

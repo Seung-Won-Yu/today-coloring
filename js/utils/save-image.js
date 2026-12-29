@@ -1,6 +1,6 @@
 // 완성한 그림을 이미지로 만들고 기기에 저장한다.
 (function() {
-  // finish 는 완성작의 화풍. 완성 화면이 없는 곳(single.html)에서는 주지 않는다.
+  // finish 는 완성작의 화풍. 칠한 그대로면 없다.
   const createSession = (page, finish) => finish ? window.Finish.createSession(page, finish) : window.PaintEngine.createPaintSession(page);
 
   function toCanvas(pixels, { width, height }) {

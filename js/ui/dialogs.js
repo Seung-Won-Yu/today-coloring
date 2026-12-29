@@ -95,7 +95,7 @@
     );
   }
 
-  const MORE_KEYS = [["되돌리기, 다시 실행", "⌘Z, ⇧⌘Z"], ["굵기", "[  ]"], ["두 색 바꾸기", "X"], ["대칭", "M"], ["번호 옮기기", "←  →"], ["크게, 작게, 전체", "+  −  0"], ["그림 옮기기", "스페이스 누른 채 끌기"], ["색 집기", "Alt 누른 채 누르기"]];
+  const MORE_KEYS = [["되돌리기, 다시 실행", "⌘Z, ⇧⌘Z"], ["굵기", "[  ]"], ["두 색 바꾸기", "X"], ["대칭", "M"], ["크게, 작게, 전체", "+  −  0"], ["그림 옮기기", "스페이스 누른 채 끌기"], ["색 집기", "Alt 누른 채 누르기"]];
   function ShortcutDialog({ tools, onClose }) {
     const dialogRef = React.useRef(null);
     useDialogKeyboard(dialogRef, onClose);

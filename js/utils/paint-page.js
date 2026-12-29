@@ -4,7 +4,7 @@
 //   base      원본 그림 RGBA
 //   lineAlpha 선의 진하기 (0 = 선 아님, 클수록 진한 선)
 //   labels    픽셀마다 몇 번 칸인지 (0 = 칠할 수 없는 곳)
-// 칸마다 재어 둔 값(명암, 물 자국, 번호를 적을 자리)도 여기서 만든다. 칠하는 일은 paint.js 가 맡는다.
+// 칸마다 재어 둔 값(명암, 물 자국)도 여기서 만든다. 칠하는 일은 paint.js 가 맡는다.
 (function(root) {
   // 이보다 작은 칸은 눈동자의 반짝임 같은 점이라 남은 칸으로 세지 않는다. 직접 누르면 칠해진다.
   const MIN_CELL_PIXELS = 200;
@@ -24,7 +24,6 @@
   const SHADE_FROM = 3;
   const SHADE_FULL = 20;
   const SHADE_UNIT = 200;
-  const SPOT_PULL = 0.04;
 
   const UNDER_LINE_OFFSETS = [];
   for (let dy = -2; dy <= 2; dy++) {
@@ -482,29 +481,10 @@
     return t * t * (3 - 2 * t);
   };
 
-  // 칸 안쪽으로 얼마나 깊은 자리인지. 명암과 번호 자리가 함께 쓴다.
+  // 칸 안쪽으로 얼마나 깊은 자리인지
   function openDepth(page) {
     if (!page.depth) page.depth = measureOpenness(page.labels.map((label, pos) => label && page.lineAlpha[pos] <= 60 ? 1 : 0), page.width, page.height);
     return page.depth;
-  }
-
-  // 칸마다 가장 넓게 트인 자리 { x, y, r }. 번호를 적는 곳이다. 비슷하게 넓으면 칸의 한가운데에 가까운 쪽을 고른다.
-  function findSpots(page) {
-    const { width, height, labels, regions } = page;
-    const depth = openDepth(page);
-    const spots = [];
-    for (let pos = 0; pos < labels.length; pos++) {
-      const label = labels[pos];
-      if (!label) continue;
-      const { minX, minY, maxX, maxY } = regions[label];
-      const x = pos % width;
-      const y = (pos - x) / width;
-      // 종이 끝에서 잘린 칸은 숫자가 종이 밖으로 나가지 않는 자리를 고른다.
-      const r = Math.min(depth[pos], x, y, width - 1 - x, height - 1 - y);
-      const score = r - Math.hypot(x - (minX + maxX) / 2, y - (minY + maxY) / 2) * SPOT_PULL;
-      if (!spots[label] || score > spots[label].score) spots[label] = { x, y, r, score };
-    }
-    return spots;
   }
 
   // 자리마다 얼마나 진하게(+) 또는 옅게(-) 칠할지. SHADE_UNIT 으로 나눠 쓴다.
@@ -565,6 +545,6 @@
   root.PaintPage = {
     MIN_CELL_PIXELS, WHITE_LINE_ALPHA, WATER_EDGE, SHADE_UNIT, UNDER_LINE_OFFSETS,
     decodeLabels, decodeLineAlpha, readLineArt, readOwnArt, createPaintPage, removeLines,
-    measureOpenness, measureEdge, measureShade, openDepth, findInner, findInside, findSpots
+    measureOpenness, measureEdge, measureShade, openDepth, findInner, findInside
   };
 })(typeof window === "undefined" ? self : window);

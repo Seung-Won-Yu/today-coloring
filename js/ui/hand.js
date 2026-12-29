@@ -13,11 +13,13 @@
   const FOLLOW = { pen: 0.82, mouse: 0.6, touch: 0.6 };
   // 펜을 이보다 눕히면(라디안) 넓고 옅게 칠한다.
   const TILTED = 0.75;
+  // 칠할 칸이 없는 자리에서 시작한 움직임
+  const IDLE = { end() {} };
 
   // canvas 그림, session 색 엔진, marks 는 그림 위에 겹친 안내 그림판(그러데이션의 방향과 집은 색)
-  function createHand({ canvas, session, onFill, onRub, onMiss, onPick, onTrace, isCalm }) {
+  function createHand({ canvas, session, onFill, onRub, onPick, onTrace, isCalm }) {
     const context = canvas.getContext("2d");
-    const filler = window.Brush.createFiller({ canvas, session, onFill, onRub, onMiss, isCalm });
+    const filler = window.Brush.createFiller({ canvas, session, onFill, onRub, isCalm });
     let doing = null;
     let frame = 0;
     let holdTimer = 0;
@@ -39,11 +41,9 @@
     };
 
     // 칠할 수 있는 칸 안의 자리. 선을 눌렀으면 바로 옆 칸으로 옮긴다.
-    const findStart = (point, { allows, isFree }) => {
+    const findStart = (point) => {
       const [x, y] = [Math.floor(point.x), Math.floor(point.y)];
-      const label = session.labelAt(x, y);
-      if (label) return isFree || !allows || allows(label) ? { x, y } : null;
-      return session.cellNear(x, y, Math.max(3, Math.round(point.reach * NEAR)), allows);
+      return session.labelAt(x, y) ? { x, y } : session.cellNear(x, y, Math.max(3, Math.round(point.reach * NEAR)));
     };
 
     // 마우스와 손가락에는 힘이 없으므로 빠르기로 흉내 낸다. 빨리 그을수록 가늘어진다.
@@ -65,8 +65,8 @@
     // ── 붓질: 붓, 지우개, 블렌딩 ──
     const startStroke = (event, paint) => {
       const point = toPoint(event);
-      const start = findStart(point, paint);
-      if (!start) return { end: () => onMiss(point) };
+      const start = findStart(point);
+      if (!start) return IDLE;
       const { tool, medium, color, size, opacity, spin, isFree } = paint;
       const name = tool === "brush" ? medium : tool;
       const isTilted = event.pointerType === "pen" && Number.isFinite(event.altitudeAngle) && event.altitudeAngle < TILTED;
@@ -124,8 +124,8 @@
     // ── 그러데이션: 누른 자리에서 뗀 자리까지 두 색을 잇는다 ──
     const startGradient = (event, paint) => {
       const from = toPoint(event);
-      const start = findStart(from, paint);
-      if (!start) return { end: () => onMiss(from) };
+      const start = findStart(from);
+      if (!start) return IDLE;
       const { color, second, medium, spin, isRound } = paint;
       let to = null;
       const createFill = (g) => ({
@@ -219,7 +219,6 @@
         doing = null;
         if (done && done.cancel) done.cancel();
       },
-      tap: filler.tap,
       sync: filler.sync,
       dispose() {
         stopHold();

@@ -1,4 +1,4 @@
-// "번호 따라 칠하기"의 색. 도안의 칸마다 어울리는 색 하나를 정한다. 화면을 모르는 순수 계산이다.
+// 표지와 예시의 색. 도안의 칸마다 어울리는 색 하나를 정한다. 화면을 모르는 순수 계산이다.
 //   page   색칠 엔진이 읽은 도안 (js/utils/paint-page.js 의 createPaintPage)
 //   tinted 같은 도안을 createPage({ isTinted: true }) 로 그린 그림의 RGBA. 칸마다 page.tint 가 무엇이었는지 적혀 있다.
 import { TINT_FROM } from "./kit.mjs";

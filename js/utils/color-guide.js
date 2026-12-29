@@ -1,4 +1,4 @@
-// "번호 따라 칠하기"의 색. 칸마다 몇 번 색인지 알려 준다.
+// 도안마다 정해 둔 색. 표지와 "예시", 저절로 칠해지는 견본이 이 색으로 칠해진다.
 //   앱에 든 도안   미리 정해 둔 색 (assets/guides/도안.json, 만드는 곳은 scripts/guides.html)
 //   내 도안       만들 때 칸마다 정해 둔 색 (끝없는 도안, 사진 도안)
 //   예전 사진 도안   올린 사진에서 그 칸 자리의 색
@@ -153,7 +153,7 @@
     return sources.get(art.id);
   }
 
-  // 번호 따라 칠할 수 없는 도안이면 null
+  // 정해 둔 색이 없는 도안이면 null
   async function load(art) {
     if (!canGuide(art)) return null;
     const [page, source] = await Promise.all([window.ArtworkAssets.loadPaintPage(art), readSource(art)]);

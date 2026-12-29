@@ -25,8 +25,7 @@
     marker: { radius: 16, bristles: 0 }
   };
 
-  // onMiss  칠할 칸이 없는 자리를 살짝 눌렀을 때. 그림 안의 자리를 넘긴다.
-  function createFiller({ canvas, session, onFill, onRub = () => {}, onMiss = () => {}, isCalm = () => false }) {
+  function createFiller({ canvas, session, onFill, onRub = () => {}, isCalm = () => false }) {
     const context = canvas.getContext("2d");
     const mask = document.createElement("canvas");
     const maskContext = mask.getContext("2d");
@@ -170,7 +169,7 @@
       stroke.last = point;
       const x = Math.floor(point.x);
       const y = Math.floor(point.y);
-      const under = session.emptyCellAt(x, y, stroke.paint.allows);
+      const under = session.emptyCellAt(x, y);
       const next = stroke.filled.has(under) ? 0 : under;
       const { cell } = stroke;
       if (cell) {
@@ -201,19 +200,13 @@
         const distance = Math.sqrt((index + 0.4) / tip.bristles) * 0.86;
         return { dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance, width: 0.3 + index % 3 * 0.09 };
       });
-      const target = session.findTarget(Math.floor(point.x), Math.floor(point.y), paint.color, point.reach, paint.medium, paint.allows);
+      const target = session.findTarget(Math.floor(point.x), Math.floor(point.y), paint.color, point.reach, paint.medium);
       if (target) openCell(target);
     };
 
     return {
       start(event, paint) {
         begin(toPoint(event), paint);
-      },
-      // 그림 안의 한 자리를 눌렀다 뗀 것처럼 그 칸을 채운다.
-      tap(point, paint) {
-        begin(point, paint);
-        if (stroke.cell) completeCell(stroke.last);
-        stroke = null;
       },
       move(event) {
         if (!stroke) return;
@@ -233,7 +226,7 @@
         if (stroke && stroke.cell) {
           if (isMeant()) completeCell(stroke.last);
           else dropCell();
-        } else if (stroke && !stroke.hasCell && !stroke.isMoving) onMiss(stroke.last);
+        }
         stroke = null;
         settle();
       },
