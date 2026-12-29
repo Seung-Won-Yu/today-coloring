@@ -2,11 +2,17 @@
 //   색연필  옅은 막이 깔리고 종이의 볼록한 자리부터 묻는다. 겹쳐 그을수록 오목한 자리까지 메워지며 진해진다. 그은 방향으로 심의 줄이 남는다.
 //   수채    평평한 물막이 깔리고 가장자리에 테가 진다. 문지를수록 물이 불어 짙어지고, 물감이 밀려간 자국이 안쪽에 남는다.
 //   유화    두툼한 물감 덩이를 밀어 골을 내고, 덧칠할수록 두꺼워져 빛을 받아 번들거린다. 붓이 되돌아오는 끝은 둥글게 말리고, 마르지 않은 밑색이 조금 섞인다.
+//   크레용  밀랍이 볼록한 자리에 걸려 묻고, 겹칠수록 도톰해져 윤이 난다.
+//   마카    납작한 심이 지나간 자리마다 잉크가 한 겹씩 짙어진다.
+//   에어브러시  고운 물방울이 안개처럼 앉아 천천히 메워진다.
+//   금속    처음에는 무디고, 문지를수록 닦여 광이 난다.
+//   반짝이  문지를수록 빛나는 알갱이가 늘어난다.
+//   유리    옅은 유리가 녹아 두꺼워지며 색이 깊어진다.
 //
 // 묻은 양은 "몇 번 지나갔는지"로 잰다. 보통 힘으로 한 번 그으면 한가운데가 1 이다.
 // ink.js 가 도장 하나마다 give 로 묻는 양을 묻고, 그림에 얹을 때 lay 로 색을 정한다.
 (function() {
-  const { shadeOf, oilChannel } = window.Materials;
+  const { shadeOf, oilChannel, shine } = window.Materials;
   // 이 v 부터 문지르는 만큼 쌓인다.
   const SINCE = 6;
   const LINES = 256;
@@ -25,8 +31,16 @@
   const TIPS = {
     pencil: { size: [0.72, 1.16], step: 0.09, force: [0.45, 1.35], reach: 0 },
     water: { size: [0.86, 1.6], step: 0.07, force: [0.75, 1.2], reach: 0 },
-    oil: { size: [0.78, 1.15], step: 0.05, force: [0.6, 1.25], reach: 4, spins: 1.1 }
+    oil: { size: [0.78, 1.15], step: 0.05, force: [0.6, 1.25], reach: 4, spins: 1.1 },
+    crayon: { size: [0.8, 1.14], step: 0.09, force: [0.55, 1.3], reach: 0 },
+    marker: { size: [0.92, 1.06], step: 0.05, force: [1, 1], reach: 0 },
+    air: { size: [0.88, 1.16], step: 0.07, force: [0.4, 1.15], reach: 0 },
+    metal: { size: [0.55, 1.2], step: 0.06, force: [0.8, 1.1], reach: 0 },
+    glitter: { size: [0.78, 1.15], step: 0.09, force: [0.55, 1.2], reach: 0 },
+    glass: { size: [0.88, 1.1], step: 0.05, force: [0.85, 1.05], reach: 0 }
   };
+  // 톡 찍기만 해도 점이 또렷하도록, 붓질이 이보다 짧으면 끝난 자리를 이만큼까지 더 누른다.
+  const TAPS = 9;
 
   const clamp = (value, low, high) => value < low ? low : value > high ? high : value;
   const ease = (from, to, value) => {
@@ -242,17 +256,238 @@
     };
   }
 
-  const OPENS = { pencil: openPencil, water: openWater, oil: openOil };
-  // 문질러 쌓이는 재료인지. 아직 아닌 재료는 예전 방식(v 5)으로 적는다.
+  // 납작한 심. 가는 쪽으로는 얇고 옆으로는 고르게 넓어, 한 번 지나가면 폭 전체가 꼭 1 만큼 묻는다.
+  //   soft  옆 가장자리에서 옅어지기 시작하는 자리. 1 이면 칼로 자른 듯 또렷하다.
+  const NIB = 0.36;
+  function openNib(step, soft) {
+    const UNIT = step * 2 / NIB;
+    return ({ heading }, dx, dy, radius) => {
+      const across = heading.isKnown ? Math.abs(dy * heading.cos - dx * heading.sin) : 0;
+      const along = heading.isKnown ? Math.abs(dx * heading.cos + dy * heading.sin) / radius : Math.sqrt(dx * dx + dy * dy) / radius * NIB / 0.8;
+      if (along >= NIB) return 0;
+      const side = across / radius;
+      return UNIT * (1 - along / NIB) * (soft < 1 ? 1 - ease(soft, 1, side) : Math.min(1, radius - across));
+    };
+  }
+  const leadAt = (lead, { heading }, dx, dy) => heading.isKnown ? lead[Math.round(dy * heading.cos - dx * heading.sin) + 128 & LINES - 1] : 1;
+  const deepen = (value, deep) => value * (1 - deep) + value * value / 255 * deep;
+
+  // 크레용. 밀랍이 도톰하게 쌓여 결을 따라 윤이 난다.
+  function openCrayon({ fill, color: [r, g, b], pixels, paper, body, before, opacity }) {
+    const T = window.PaintTexture;
+    const wax = T.getCrayonTile();
+    const lead = openLeads()[Math.abs(fill.x * 17 + fill.y * 31) % LEADS];
+    const FLOW = TIPS.crayon.step / 0.78;
+    const shade = shadeOf(r, g, b);
+    return {
+      fullness: (pos, wet) => Math.min(1, (before.body[pos] / PASS + wet) / 6),
+      give: (print, dx, dy, radius) => FLOW * (1 - ease(0.74, 1, Math.sqrt(dx * dx + dy * dy) / radius)) * (0.55 + leadAt(lead, print, dx, dy) * 0.45),
+      lay(pos, x, y, below, wet) {
+        const laid = before.body[pos] / PASS;
+        const filled = Math.max(Math.min(1, laid * 0.3), before.cover[pos] / 255 * 0.6);
+        const need = toneTile(wax, T.TOOTH_SIZE, x, y) * 1.45 * (1 - filled * 0.75);
+        const amount = ease(need - 0.45, need + 0.3, wet) * 0.97 * opacity;
+        const total = Math.min(MOST, laid + wet);
+        body[pos] = Math.min(255, total * PASS);
+        // 쌓인 밀랍의 울퉁불퉁한 겉. 왼쪽 위를 보는 비탈이 밝다.
+        const thick = 1 - 1 / (1 + total * 0.3);
+        const bump = (toneTile(wax, T.TOOTH_SIZE, x - 1, y - 1) - toneTile(wax, T.TOOTH_SIZE, x + 1, y + 1)) * 0.5 * thick;
+        const deep = (1 - 1 / (1 + Math.max(0, total - 1) * 0.2)) * 0.7;
+        const light = paper(pos);
+        const keep = 1 - amount;
+        const idx = pos * 4;
+        const channel = (value, under) => {
+          const pigment = deepen(value, deep);
+          const waxed = bump > 0 ? pigment + (255 - pigment) * bump : pigment * (1 + bump * shade);
+          return under * keep + (waxed * light * 0.9 + under * waxed / 255 * 0.1) * amount;
+        };
+        pixels[idx] = channel(r, below & 255);
+        pixels[idx + 1] = channel(g, below >> 8 & 255);
+        pixels[idx + 2] = channel(b, below >> 16 & 255);
+        return Math.min(1, wet * 0.95) * opacity;
+      }
+    };
+  }
+
+  // 마카. 납작한 심이 지나간 자리마다 잉크가 한 겹씩 짙어지고, 겹친 자리의 경계가 또렷하다.
+  function openMarker({ fill, color: [r, g, b], pixels, paper, body, rubbedOf, opacity }) {
+    const lead = openLeads()[Math.abs(fill.x * 31 + fill.y * 17) % LEADS];
+    const nib = openNib(TIPS.marker.step, 1);
+    return {
+      fullness: (pos, wet) => Math.min(1, (rubbedOf(pos) / PASS + wet) / 5),
+      give: (print, dx, dy, radius) => nib(print, dx, dy, radius) * (0.9 + leadAt(lead, print, dx, dy) * 0.1),
+      lay(pos, x, y, below, wet) {
+        const total = Math.min(MOST, rubbedOf(pos) / PASS + wet);
+        body[pos] = Math.min(255, total * PASS);
+        const amount = (1 - Math.exp(-wet * 2.2)) * 0.98 * opacity;
+        const deep = 1 - 1 / (1 + Math.max(0, total - 1.1) * 0.2);
+        const light = paper(pos) * 0.66;
+        const keep = 1 - amount;
+        const idx = pos * 4;
+        const channel = (value, under) => {
+          const pigment = deepen(value, deep);
+          return under * keep + (pigment * light + under * pigment / 255 * 0.34) * amount;
+        };
+        pixels[idx] = channel(r, below & 255);
+        pixels[idx + 1] = channel(g, below >> 8 & 255);
+        pixels[idx + 2] = channel(b, below >> 16 & 255);
+        return amount;
+      }
+    };
+  }
+
+  // 에어브러시. 고운 물방울이 안개처럼 앉는다. 처음에는 알알이 보이고, 뿌릴수록 고르게 메워진다.
+  function openAir({ color: [r, g, b], pixels, paper, body, rubbedOf, opacity }) {
+    const T = window.PaintTexture;
+    const [fine, coarse] = [T.getPaperTile(), T.getSketchTile()];
+    const FLOW = TIPS.air.step / 0.5;
+    return {
+      fullness: (pos, wet) => Math.min(1, (rubbedOf(pos) / PASS + wet) / 6),
+      give(print, dx, dy, radius) {
+        const t = 1 - Math.sqrt(dx * dx + dy * dy) / radius;
+        return FLOW * t * t * (3 - 2 * t);
+      },
+      lay(pos, x, y, below, wet) {
+        const total = Math.min(MOST, rubbedOf(pos) / PASS + wet);
+        body[pos] = Math.min(255, total * PASS);
+        const mist = 1 - Math.exp(-wet * 0.72);
+        const drops = (toneTile(fine, T.TOOTH_SIZE, x, y) - 0.5) * 0.5 + (toneTile(coarse, T.TOOTH_SIZE, x, y) - 0.5) * 0.45;
+        const amount = clamp(mist + drops * mist * (1 - mist) * 1.5, 0, 1) * opacity;
+        const deep = (1 - 1 / (1 + Math.max(0, total - 3) * 0.12)) * 0.8;
+        const light = paper(pos);
+        const keep = 1 - amount;
+        const idx = pos * 4;
+        pixels[idx] = (below & 255) * keep + deepen(r, deep) * light * amount;
+        pixels[idx + 1] = (below >> 8 & 255) * keep + deepen(g, deep) * light * amount;
+        pixels[idx + 2] = (below >> 16 & 255) * keep + deepen(b, deep) * light * amount;
+        return amount;
+      }
+    };
+  }
+
+  // 금속. 처음에는 가루처럼 무디고, 문지를수록 닦여서 문지른 방향으로 광이 난다.
+  function openMetal({ fill, color: [r, g, b], pixels, paper, body, rubbedOf, notes, opacity }) {
+    const T = window.PaintTexture;
+    const [foil, tooth] = [T.getFoilTile(), T.getPaperTile()];
+    const lead = openLeads()[Math.abs(fill.x * 31 + fill.y * 17) % LEADS];
+    const nib = openNib(TIPS.metal.step, 1);
+    let line = 0;
+    return {
+      fullness: (pos, wet) => Math.min(1, (rubbedOf(pos) / PASS + wet) / 7),
+      give(print, dx, dy, radius) {
+        line = Math.min(255, leadAt(lead, print, dx, dy) * 110);
+        return nib(print, dx, dy, radius);
+      },
+      press(pos, given, isFirst) {
+        notes[pos] = isFirst ? line : notes[pos] + (line - notes[pos]) * Math.min(1, given * 1.6);
+      },
+      lay(pos, x, y, below, wet) {
+        const total = Math.min(MOST, rubbedOf(pos) / PASS + wet);
+        body[pos] = Math.min(255, total * PASS);
+        const hollow = toneTile(tooth, T.TOOTH_SIZE, x, y);
+        const amount = ease(hollow * 0.7 - 0.25, hollow * 0.7 + 0.35, wet) * opacity;
+        const polish = 1 - 1 / (1 + Math.max(0, total - 0.8) * 0.6);
+        const crease = toneTile(foil, T.FOIL_SIZE, x, y) - 0.5;
+        const brushed = notes[pos] / 255 - 0.45;
+        const value = clamp(0.47 + crease * (0.56 + polish * 0.95) + brushed * (0.12 + polish * 0.5) + (hollow - 0.5) * 0.24 * (1 - polish) + polish * 0.15, 0, 1);
+        const light = paper(pos) * amount;
+        const keep = 1 - amount;
+        const idx = pos * 4;
+        pixels[idx] = (below & 255) * keep + shine(r, 0, value, true) * light;
+        pixels[idx + 1] = (below >> 8 & 255) * keep + shine(g, 1, value, true) * light;
+        pixels[idx + 2] = (below >> 16 & 255) * keep + shine(b, 2, value, true) * light;
+        return amount;
+      }
+    };
+  }
+
+  // 반짝이. 고운 가루가 먼저 앉고, 문지를수록 빛나는 알갱이가 늘어난다. 알갱이마다 빛깔이 조금씩 다르다.
+  const SPARKLES = [[255, 251, 236], [255, 226, 196], [214, 232, 255]];
+  const SPARKLE = 200;
+  function openGlitter({ color: [r, g, b], pixels, paper, body, rubbedOf, opacity }) {
+    const T = window.PaintTexture;
+    const [glitter, tooth] = [T.getGlitterTile(), T.getPaperTile()];
+    const grainAt = (x, y) => glitter[(y & T.TOOTH_SIZE - 1) * T.TOOTH_SIZE + (x & T.TOOTH_SIZE - 1)];
+    const FLOW = TIPS.glitter.step / 0.68;
+    return {
+      fullness: (pos, wet) => Math.min(1, (rubbedOf(pos) / PASS + wet) / 6),
+      give: (print, dx, dy, radius) => FLOW * (1 - ease(0.5, 1, Math.sqrt(dx * dx + dy * dy) / radius)),
+      lay(pos, x, y, below, wet) {
+        const total = Math.min(MOST, rubbedOf(pos) / PASS + wet);
+        body[pos] = Math.min(255, total * PASS);
+        // 겹마다 다른 자리에 알갱이가 앉는다.
+        let grain = grainAt(x, y);
+        for (let layer = 1; layer < 4 && grain < SPARKLE && total > layer * 1.35; layer++) {
+          const next = grainAt(x + layer * 97, y + layer * 57);
+          if (next >= SPARKLE && total > layer * 1.35 + (next - SPARKLE) / 55) grain = next;
+        }
+        const tint = grain >= SPARKLE ? SPARKLES[grain % 3] : null;
+        // 알갱이는 가루보다 먼저 붙는다.
+        const need = tint ? 0.22 : toneTile(tooth, T.TOOTH_SIZE, y, x) * 1.3;
+        const amount = ease(need - 0.22, need + 0.26, wet) * opacity;
+        const light = paper(pos) * amount;
+        const keep = 1 - amount;
+        const idx = pos * 4;
+        const channel = (value, index, under) => {
+          const lit = tint ? value + (tint[index] - value) * (0.42 + (grain - SPARKLE) / 55 * 0.55) : shine(value, index, grain / 255, false);
+          return under * keep + lit * light;
+        };
+        pixels[idx] = channel(r, 0, below & 255);
+        pixels[idx + 1] = channel(g, 1, below >> 8 & 255);
+        pixels[idx + 2] = channel(b, 2, below >> 16 & 255);
+        return Math.min(1, wet * 0.8) * opacity;
+      }
+    };
+  }
+
+  // 유리. 옅은 유리가 녹아 앉고, 문지를수록 두꺼워져 색이 깊어진다. 녹은 가장자리는 둥글어 빛이 한 줄 맺힌다.
+  function openGlass({ color: [r, g, b], pixels, paper, body, rubbedOf, glassAt, opacity }) {
+    const nib = openNib(TIPS.glass.step, 0.66);
+    return {
+      fullness: (pos, wet) => Math.min(1, (rubbedOf(pos) / PASS + wet) / 5),
+      give: nib,
+      lay(pos, x, y, below, wet) {
+        const melted = ease(0.1, 0.24, wet);
+        if (melted <= 0) return 0;
+        const total = Math.min(MOST, rubbedOf(pos) / PASS + wet);
+        body[pos] = Math.min(255, total * PASS);
+        const clear = paper(pos);
+        const amount = melted * opacity;
+        const pale = 0.34 / (1 + Math.max(0, total - 0.6) * 1.1) * clear;
+        const deep = (1 - 1 / (1 + Math.max(0, total - 1.6) * 0.24)) * clear;
+        const rim = Math.max(0, 1 - Math.abs(wet - 0.26) / 0.16) * 0.3 * clear;
+        const gleam = Math.max(0, 1 - Math.abs(wet - 0.62) / 0.2) * 0.42 * clear;
+        const keep = 1 - amount;
+        const idx = pos * 4;
+        const [cr, cg, cb] = glassAt(pos, x, y, r, g, b);
+        const channel = (value, under) => {
+          const glass = deepen(value + (255 - value) * pale, deep) * (1 - rim);
+          return under * keep + (glass + (255 - glass) * gleam) * amount;
+        };
+        pixels[idx] = channel(cr, below & 255);
+        pixels[idx + 1] = channel(cg, below >> 8 & 255);
+        pixels[idx + 2] = channel(cb, below >> 16 & 255);
+        return amount;
+      }
+    };
+  }
+
+  const OPENS = { pencil: openPencil, water: openWater, oil: openOil, crayon: openCrayon, marker: openMarker, air: openAir, metal: openMetal, glitter: openGlitter, glass: openGlass };
+  // 문질러 쌓이는 재료인지. 지우개와 블렌딩은 쌓이지 않는다.
   const canRub = (name) => Boolean(OPENS[name]);
 
   // 처음 문지르는 순간 멈칫하지 않도록 결을 미리 만들어 둔다.
   const TILES = {
     pencil: () => [window.PaintTexture.getSketchTile(), openLeads()],
     water: () => [window.PaintTexture.getPaperTile(), window.PaintTexture.getPoolTile(), window.Painterly.openFilm()],
-    oil: openOilBrushes
+    oil: openOilBrushes,
+    crayon: () => [window.PaintTexture.getCrayonTile(), openLeads()],
+    marker: openLeads,
+    air: () => [window.PaintTexture.getPaperTile(), window.PaintTexture.getSketchTile()],
+    metal: () => [window.PaintTexture.getFoilTile(), window.PaintTexture.getPaperTile(), openLeads()],
+    glitter: () => [window.PaintTexture.getGlitterTile(), window.PaintTexture.getPaperTile()]
   };
   const prepare = (name) => { if (TILES[name]) TILES[name](); };
 
-  window.Rub = { SINCE, TIPS, MOST, canRub, prepare, turn, openRub: (name, tools) => OPENS[name](tools) };
+  window.Rub = { SINCE, TIPS, MOST, TAPS, canRub, prepare, turn, openRub: (name, tools) => OPENS[name](tools) };
 })();

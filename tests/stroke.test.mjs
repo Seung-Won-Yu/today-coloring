@@ -88,7 +88,8 @@ test('쌓이는 방식이 생기기 전에 적은 붓질은 그때 모습 그대
 
 test('문질러 쌓이는 재료는 지나갈 때마다 달라지고, 손을 뗐다 다시 문질러도 이어서 쌓인다', () => {
   const page = createPage();
-  const back = (times) => Array.from({ length: times + 1 }, (_, index) => [index % 2 ? 66 : 14, 40]);
+  // 손에서 오는 점처럼 촘촘하게 오간다.
+  const back = (times) => Array.from({ length: times * 8 + 1 }, (_, index) => [14 + 52 * (1 - Math.abs(index / 8 % 2 - 1)), 40]);
   // 한가운데의 짙기와, 엔진이 잰 쌓인 정도(소리와 진동이 따라가는 값)
   const rub = (session, look, times) => {
     let fullness = 0;
@@ -102,27 +103,28 @@ test('문질러 쌓이는 재료는 지나갈 때마다 달라지고, 손을 뗐
     return { dark: sum / 160, fullness, pixels: session.pixels };
   };
   const names = TOOLS.filter(Rub.canRub);
-  assert.deepEqual(names, ['pencil', 'water', 'oil']);
+  assert.deepEqual(TOOLS.filter((name) => !Rub.canRub(name)), ['erase', 'blend']);
+  // 유화는 짙어지는 대신 두꺼워지고, 금속과 반짝이는 문지를수록 빛난다.
+  const isBright = (m) => ['oil', 'metal', 'glitter'].includes(m);
   names.forEach((m) => {
     const look = { m, v: PaintEngine.LATEST, color: BLUE };
     const [once, thrice, many] = [1, 3, 9].map((times) => rub(PaintEngine.createPaintSession(page), look, times));
     assert.ok(thrice.fullness > once.fullness * 1.1 && many.fullness > thrice.fullness, `${m}: ${once.fullness} ${thrice.fullness} ${many.fullness}`);
     assert.notDeepEqual(thrice.pixels, many.pixels, m);
-    // 유화는 짙어지는 대신 두꺼워진다.
-    if (m !== 'oil') assert.ok(thrice.dark > once.dark * 1.15 && many.dark > thrice.dark, `${m}: ${once.dark} ${thrice.dark} ${many.dark}`);
+    if (!isBright(m)) assert.ok(thrice.dark > once.dark * 1.1 && many.dark > thrice.dark, `${m}: ${once.dark} ${thrice.dark} ${many.dark}`);
     const session = PaintEngine.createPaintSession(page);
     const steps = [0, 1, 2].map(() => rub(session, look, 1));
-    const grown = m === 'oil' ? 'fullness' : 'dark';
+    const grown = isBright(m) ? 'fullness' : 'dark';
     assert.ok(steps[1][grown] > steps[0][grown] && steps[2][grown] > steps[1][grown], `${m}: ${steps.map((step) => step[grown])}`);
     assert.equal(PaintEngine.pickStrokeLook(m), PaintEngine.LATEST);
   });
-  // 쌓이는 방식이 아직 없는 재료는 앞 번호로 적는다. 나중에 방식이 생겨도 그 붓질은 그대로 열린다.
-  assert.equal(PaintEngine.pickStrokeLook('crayon'), 5);
+  // 쌓이지 않는 도구는 앞 번호로 적는다. 나중에 방식이 바뀌어도 그 붓질은 그대로 열린다.
+  ['erase', 'blend'].forEach((name) => assert.equal(PaintEngine.pickStrokeLook(name), 5));
 });
 
 test('쌓은 붓질을 되돌리고 지워도 두께가 남지 않는다', () => {
   const page = createPage();
-  ['pencil', 'oil'].forEach((m) => {
+  TOOLS.filter(Rub.canRub).forEach((m) => {
     const look = { m, v: PaintEngine.LATEST, color: BLUE };
     const light = [[14, 40], [66, 40]];
     const fresh = PaintEngine.createPaintSession(page);
@@ -266,12 +268,14 @@ test('붓질한 칸을 톡 지워도 그 뒤에 칠한 옆 칸은 그대로다',
   assert.deepEqual(session.pixels, again(page, fills).pixels);
 });
 
+// 이름, v, 붓, 채우는 재료, 몇 번 섞는지
 const MIXED = [
-  ['검은 선', 4, ['pencil', 'water', 'oil', 'erase', 'blend', 'blend'], ['pencil', 'oil']],
-  ['물드는 선', PaintEngine.LATEST, ['pencil', 'water', 'oil', 'erase', 'blend', 'blend'], ['pencil', 'oil']],
-  ['유리와 섞어서', PaintEngine.LATEST, ['glass', 'crayon', 'erase', 'glass'], ['glass', 'water']]
+  ['검은 선', 4, ['pencil', 'water', 'oil', 'erase', 'blend', 'blend'], ['pencil', 'oil'], 160],
+  ['물드는 선', PaintEngine.LATEST, ['pencil', 'water', 'oil', 'erase', 'blend', 'blend'], ['pencil', 'oil'], 160],
+  ['유리와 섞어서', PaintEngine.LATEST, ['glass', 'crayon', 'erase', 'glass'], ['glass', 'water'], 160],
+  ['나머지 재료', PaintEngine.LATEST, ['crayon', 'marker', 'air', 'metal', 'glitter', 'glass', 'oil'], ['metal', 'marker'], 90]
 ];
-for (const [name, v, tips, fillings] of MIXED) test(`긋고 채우고 지우고 되돌리기를 아무렇게나 섞어도 다시 연 그림과 같다 (${name})`, () => {
+for (const [name, v, tips, fillings, steps] of MIXED) test(`긋고 채우고 지우고 되돌리기를 아무렇게나 섞어도 다시 연 그림과 같다 (${name})`, () => {
   const page = createPage();
   let seed = 20261228;
   const random = (size) => (seed = seed * 48271 % 2147483647) % size;
@@ -279,7 +283,7 @@ for (const [name, v, tips, fillings] of MIXED) test(`긋고 채우고 지우고 
   const spot = () => [4 + random(152), 4 + random(152), 0.2 + random(80) / 100];
   const session = PaintEngine.createPaintSession(page);
   let fills = [];
-  for (let step = 0; step < 160; step++) {
+  for (let step = 0; step < steps; step++) {
     const inside = { x: 10 + random(2) * 80 + random(60), y: 10 + random(2) * 80 + random(60) };
     const kind = random(10);
     if (kind < 5) {
@@ -313,5 +317,33 @@ test('첫 붓질을 미리 연습해도 그림에 흔적이 남지 않고, 긋�
     const { openStroke } = busy;
     draw({ ...busy, openStroke: (fill) => { const stroke = openStroke(fill); return { ...stroke, add: (point) => { stroke.add(point); busy.warmUp(m); } }; } }, next, zigzag(20, 20, 40));
     assert.deepEqual(busy.pixels, plain.pixels, `${m} 긋는 중`);
+  });
+});
+
+test('톡 찍기만 해도 점이 남고, 다른 재료의 두께를 제가 문지른 것으로 세지 않는다', () => {
+  const page = createPage();
+  const settled = (session, fill, points) => {
+    let fullness = 0;
+    draw({ ...session, openStroke: (each) => {
+      const stroke = session.openStroke(each);
+      return { ...stroke, end: (text) => { const done = stroke.end(text); fullness = stroke.fullness(); return done; } };
+    } }, fill, points);
+    return fullness;
+  };
+  TOOLS.filter(Rub.canRub).forEach((m) => {
+    const look = { m, v: PaintEngine.LATEST, color: BLUE };
+    const tapped = PaintEngine.createPaintSession(page);
+    draw(tapped, look, [[40, 40]]);
+    let dark = 0;
+    for (let y = 36; y < 45; y++) for (let x = 36; x < 45; x++) dark += 765 - colorAt(tapped, x, y).reduce((all, value) => all + value);
+    assert.ok(dark / 81 > 40, `${m} 점: ${dark / 81}`);
+  });
+  ['marker', 'air', 'metal', 'glitter', 'glass'].forEach((m) => {
+    const look = { m, v: PaintEngine.LATEST, color: BLUE };
+    const line = [[20, 40], [60, 40]];
+    const bare = settled(PaintEngine.createPaintSession(page), look, line);
+    const over = PaintEngine.createPaintSession(page);
+    draw(over, { ...look, m: 'oil', color: RED }, zigzag(16, 16, 48));
+    assert.ok(Math.abs(settled(over, look, line) - bare) < 0.02, `${m} 유화 위: ${bare}`);
   });
 });

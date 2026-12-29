@@ -8,7 +8,7 @@
 //   함께 쓰는 것  r [돌리는 수, 뒤집는지]  짝이 되는 자리에도 똑같이 칠한다 (symmetry.js)
 //   m  재료 (materials.js). 없으면 고르게 칠하는 마카다. erase 는 지우개, blend 는 블렌딩.
 //   v  칠하는 방식. 3 부터 결이 있는 재료에 명암이 들어가고, 4 부터 수채가 물처럼 번진다. 5 로 칠하기 시작한 그림은 윤곽선이 옆 색으로 물든다.
-//      6 부터 붓질이 문지르는 만큼 쌓인다 (rub.js). 아직 쌓이지 않는 재료의 붓질은 5 로 적는다.
+//      6 부터 붓질이 문지르는 만큼 쌓인다 (rub.js). 쌓이지 않는 지우개와 블렌딩의 붓질은 5 로 적는다.
 //      그보다 앞의 번호로 저장된 그림은 예전 모습 그대로 칠한다.
 (function() {
   const { MIN_CELL_PIXELS, WHITE_LINE_ALPHA, UNDER_LINE_OFFSETS, findInner, findInside } = window.PaintPage;
@@ -37,7 +37,7 @@
   const FLAT = 2;
   // 새로 칠할 때 적는 v
   const LATEST = window.Rub.SINCE;
-  // 붓질을 새로 적을 때의 v. 쌓이는 방식이 아직 없는 재료는 나중에 방식이 바뀌어도 그대로 열리도록 앞 번호로 적는다.
+  // 붓질을 새로 적을 때의 v. 쌓이지 않는 지우개와 블렌딩은 나중에 방식이 바뀌어도 그대로 열리도록 앞 번호로 적는다.
   const pickStrokeLook = (name) => window.Rub.canRub(name) ? LATEST : STAINED_SINCE;
   // 붓으로 이만큼 채운 칸은 칠한 칸으로 센다.
   const ENOUGH_COVER = 0.5;
@@ -63,7 +63,7 @@
   }
 
   // 유리 붓이 지나가 납선이 된 자리 (ink.js 의 touched)
-  const { LEADED } = window.Ink;
+  const { LEADED, MARK_MASK } = window.Ink;
 
   const isErasing = (fill) => fill.m === "erase";
   // 이 그림을 이어 칠할 때 쓸 v. 예전에 칠하던 그림의 느낌이 중간에 바뀌지 않게, 채운 칸들이 쓰던 방식을 따른다.
@@ -321,7 +321,7 @@
       const label = labels[pos];
       const laid = ink && label !== fresh ? ink.touched[pos] : 0;
       const packed = colors[label];
-      if (laid === LEADED || !laid && (!packed || codeOf(packed) === CODES.glass)) return 0;
+      if ((laid & MARK_MASK) === LEADED || !laid && (!packed || codeOf(packed) === CODES.glass)) return 0;
       tone[0] = laid ? paint[pos * 4] : packed >> 16 & 255;
       tone[1] = laid ? paint[pos * 4 + 1] : packed >> 8 & 255;
       tone[2] = laid ? paint[pos * 4 + 2] : packed & 255;

@@ -271,8 +271,8 @@
 
     // 처음 문지르는 순간 멈칫하지 않도록 미리 준비해 두는 것들
     const preparations = [T.getPencilTiles, T.getWaterTile, T.getPaperTile, openTiles, () => window.PaintPage.openDepth(page), openShade];
-    return { tint, lay, preparations, setStained: (next) => { isStained = next; } };
+    return { tint, lay, glassAt, preparations, setStained: (next) => { isStained = next; } };
   }
 
-  window.Materials = { CODES, WASH, TIPS, shadeOf, oilChannel, createMaterials };
+  window.Materials = { CODES, WASH, TIPS, shadeOf, oilChannel, shine, createMaterials };
 })();

@@ -9,8 +9,10 @@
   const BLEND_REACH = 0.55;
   const MAX_BLEND = 14;
   const MIN_RADIUS = 0.8;
-  // touched 에 적는 값. 유리 붓이 지나간 자리의 선은 납선이라 물들지 않는다.
+  // touched 에 적는 값. 유리 붓이 지나간 자리의 선은 납선이라 물들지 않는다. 그 위의 칸에는 맨 위에 얹힌 재료의 번호를 적는다.
   const [LAID, LEADED] = [1, 2];
+  const MARK_MASK = 3;
+  const TOP_SHIFT = 2;
   // 종이를 이만큼(0~255) 가렸으면 칠한 자리로 센다.
   const COVERED = 90;
 
@@ -172,7 +174,7 @@
       const code = CODES[name];
       const [r, g, b] = channels(fill.color);
       const ink = { code, r, g, b, opacity: (fill.o || 100) / 100 };
-      const mark = code === CODES.glass ? LEADED : LAID;
+      const mark = (code === CODES.glass ? LEADED : LAID) | code << TOP_SHIFT;
       const isMark = code === CODES.erase || code === CODES.blend;
       const isFree = Boolean(fill.f);
       const prints = imagesOf(fill).filter(({ label }) => isFree || label && allows(label)).map(({ turn, label }) => ({ turn, label, fresh: null, area: null }));
@@ -182,7 +184,9 @@
       const mix = name === "blend" ? createMixer(fill.w / 2, isOpen) : null;
       const comb = tip.hasBristles ? window.Painterly.createComb(fill) : null;
       const rub = isRubbed ? Rub.openRub(name, {
-        fill, color: [r, g, b], opacity: ink.opacity, pixels, width, body, before, notes: mixed,
+        fill, color: [r, g, b], opacity: ink.opacity, pixels, width, body, before, notes: mixed, glassAt: materials.glassAt,
+        // 같은 재료로 먼저 문질러 둔 만큼. 다른 재료 위에서는 처음부터 다시 쌓인다.
+        rubbedOf: (pos) => before.touched[pos] >> TOP_SHIFT === code ? before.body[pos] : 0,
         paper: (pos) => 1 - lineAlpha[pos] / 255,
         wetOf: (pos) => wet[pos],
         sameCell: (pos, at) => at >= 0 && at < total && owners[at] === owners[pos]
@@ -204,8 +208,12 @@
 
       // 지금 문지르는 자리에 얼마나 쌓였는지 (0~1)
       let fullness = 0;
+      let taps = 0;
+      let lastTap = null;
       // 문질러 쌓는 도장. 지나갈 때마다 묻은 양을 더한다.
       const soak = (point) => {
+        taps++;
+        lastTap = point;
         const radius = radiusAt(point.p);
         const force = between(tip.force, point.p);
         for (const print of prints) {
@@ -302,6 +310,7 @@
         // 다 그었다. 되돌릴 때 쓸 긋기 전의 모습을 돌려준다.
         end(keepsPatch) {
           path.end();
+          while (lastTap && taps < Rub.TAPS) soak(lastTap);
           const areas = flush();
           const patch = keepsPatch ? prints.filter(({ area }) => area).map(({ area }) => {
             const size = area.maxX - area.minX + 1;
@@ -404,5 +413,5 @@
     return { owners, touched, cover, imagesOf, openStroke, pastePatch, layGradient, clearCell, measureCover, around };
   }
 
-  window.Ink = { LEADED, openOwners, createInk, createTones, mixColors, toLab, fromLab: (lab) => toHex(fromLab(lab)) };
+  window.Ink = { LEADED, MARK_MASK, openOwners, createInk, createTones, mixColors, toLab, fromLab: (lab) => toHex(fromLab(lab)) };
 })();
