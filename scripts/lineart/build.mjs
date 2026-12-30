@@ -2,6 +2,7 @@
 // 스테인드글라스와 장면(scenes/)의 그림은 브라우저가 필요해 scripts/guides.html 이 만든다. 여기서는 목록에만 넣는다.
 // 쓰는 법: node scripts/lineart/build.mjs [저장할 폴더]
 //   폴더를 주면 그림만 그곳에 만들어 미리 볼 수 있다.
+// 펜화 대작은 그림에서 선을 딴 것이라 scripts/lineart/pen.mjs 가 만든다. 역시 목록에만 넣는다.
 // 이미 공개한 도안의 모양을 바꾸면 저장된 그림의 자리가 어긋난다. 그때는 옛 그림을 lineart/old/ 로 옮기고
 //   그 도안에 redrawn: true 를 준다 (items.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import path from "node:path";
 import { GLASS } from "./glass.mjs";
 import { ITEMS } from "./items.mjs";
 import { createPage } from "./kit.mjs";
+import { PENS } from "./pens.mjs";
 import { SCENES } from "./scenes/index.mjs";
 import { WIDE } from "./scenes/wide.mjs";
 
@@ -17,6 +19,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 // 앞쪽에 거는 도안과 그 순서. "오늘의 그림"도 여기서 고른다.
 const BOOKS = [
+  { id: "pen", title: "펜화 대작", order: [2, 1, 6, 4, 5, 3] },
   { id: "city", title: "도시와 건축", order: [5, 8, 3, 2, 9, 6, 10, 7, 4, 1] },
   { id: "poster", title: "포스터 한 장", order: [4, 1, 6, 3, 2, 5] },
   { id: "rooms", title: "방과 가게", order: [2, 4, 1, 5, 6, 3] },
@@ -48,11 +51,11 @@ export function render({ draw }) {
 export function renderList() {
   // 유리 조각판은 원래 도안과 구도가 같다. 벽에 나란히 걸리지 않도록 짝(twin)을 적어 둔다.
   const onWall = new Set([...SCENES, ...ITEMS].map(({ id }) => id));
-  const list = (items) => items.map(({ draw, from, piece, light, view, engrave, ...item }) => "  " + JSON.stringify(onWall.has(from) ? { ...item, twin: from } : item)).join(",\n");
+  const list = (items) => items.map(({ draw, from, piece, light, view, engrave, mend, ...item }) => "  " + JSON.stringify(onWall.has(from) ? { ...item, twin: from } : item)).join(",\n");
   const retired = ITEMS.filter((item) => item.file).map((item) => ({ ...item, id: item.file, version: "1", file: "old/" + item.file }));
   const hang = ({ id, order }) => order.map((number) => `${id}-${String(number).padStart(2, "0")}`);
   const books = BOOKS.map(({ order, ...book }) => "  " + JSON.stringify({ ...book, arts: hang({ id: book.id, order }) }));
-  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${list([...SCENES, ...GLASS, ...ITEMS])}\n];\n// 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.\nwindow.RETIRED_LINE_ARTWORKS = [\n${list(retired)}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\n// 첫 화면에 넓게 거는 장면 (scenes/wide.mjs)\nwindow.FRONT_IDS = ${JSON.stringify(Object.keys(WIDE))};\n`;
+  return `// scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.\nwindow.LINE_ARTWORKS = [\n${list([...PENS, ...SCENES, ...GLASS, ...ITEMS])}\n];\n// 다시 그리기 전의 도안. 목록에는 없고, 칠하던 기록이 있을 때만 열린다.\nwindow.RETIRED_LINE_ARTWORKS = [\n${list(retired)}\n];\nwindow.ART_BOOKS = [\n${books.join(",\n")}\n];\n// 첫 화면에 넓게 거는 장면 (scenes/wide.mjs)\nwindow.FRONT_IDS = ${JSON.stringify(Object.keys(WIDE))};\n`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

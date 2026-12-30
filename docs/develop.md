@@ -93,7 +93,15 @@ sw.js         오프라인 저장
 
 ## 도안 더하기
 
-검은 선으로 닫힌 흰 자리가 칠할 칸이 됩니다. 도안은 네 종류입니다.
+검은 선으로 닫힌 흰 자리가 칠할 칸이 됩니다. 도안은 다섯 종류입니다.
+
+**펜화 대작** (6장): 이미지 생성 AI(ChatGPT)로 그린 흑백 선화에서 선을 딴 것입니다. 3:4로 세운 흰 바탕, 회색 음영 없는 검은 선, 닫힌 칸으로 그려 달라고 한 그림이 잘 옮겨집니다. 원래 그림(png)은 저장소에 넣지 않습니다. `scripts/lineart/pens.mjs`에 제목과 분류를 한 줄 더하고 아래를 돌리면 끊긴 선을 잇고 티끌을 지운 SVG가 만들어집니다.
+
+```bash
+node scripts/lineart/pen.mjs 그림.png pen-07
+```
+
+배경과 물체가 한 칸으로 이어진 곳은 그 줄의 `mend`에 선이 끊긴 두 점(896×1200 기준)을 적어 잇습니다. 색은 칸마다 눈으로 보고 정해 `assets/guides/`에 `[색, 이름, 칸 안의 점들]`로 적은 것이 원본입니다. 저절로 만들어지지 않습니다. 목록은 `node scripts/lineart/build.mjs`로, 표지는 `scripts/guides.html`로 만듭니다. 공개한 뒤 선을 다시 따면 칸이 달라져 저장된 그림과 어긋납니다.
 
 **장면 도안** (70장): `scripts/lineart/scenes/`에 있습니다. 상자, 바닥, 기둥 같은 입체를 놓으면 가려지는 선을 지우고 칸을 나눠 줍니다(`stage.mjs`, `engrave.mjs`). 어두운 틈은 검게 메우고, 너무 작은 칸은 이웃과 합칩니다. 장면 함수를 더하고 정적 서버에서 `scripts/guides.html`을 열면 SVG, 정해 둔 색, 표지가 만들어집니다.
 
@@ -125,7 +133,7 @@ node scripts/lineart/build.mjs
 
 공개한 도안을 벽에서 내릴 때는 지우지 않고 `items.mjs`나 `glass.mjs`의 `SHELVED`에 번호를 적습니다. 칠하던 사람은 "내 작품"에서 계속 칠합니다.
 
-그림 벽은 오늘의 그림과 닮은 색에서 시작해 내려갈수록 색이 차례로 바뀌며, 같은 분류가 몰리지 않게 섞습니다(`js/screens/home.js`의 `mixArtworks`). 분류 하나를 골랐을 때의 차례는 `scripts/lineart/build.mjs`의 `BOOKS`에서 정합니다. 표지를 칠하는 재료는 `scripts/lineart/covers.mjs`에 있습니다. 난이도는 칸 수로 나눕니다(60칸까지 쉬움, 200칸까지 보통, 그보다 많으면 촘촘함). 표지를 새로 만들면 `js/ui/canvas-art.js`의 `COVERS_VERSION`을, 정해 둔 색을 새로 만들면 `js/utils/color-guide.js`의 `GUIDES_VERSION`을 올립니다. 표지를 새로 만든 뒤에는 아래 둘로 그림이 오기 전에 비칠 색과 도안마다의 여덟 색을 다시 뽑습니다. Python의 `pillow`가 필요합니다.
+그림 벽은 오늘의 그림과 닮은 색에서 시작해 내려갈수록 색이 차례로 바뀌며, 같은 분류가 몰리지 않게 섞습니다. 앞쪽 큰 자리 여섯 곳에는 펜화 대작을 겁니다(`js/screens/home.js`의 `mixArtworks`). 분류 하나를 골랐을 때의 차례는 `scripts/lineart/build.mjs`의 `BOOKS`에서 정합니다. 표지를 칠하는 재료는 `scripts/lineart/covers.mjs`에 있습니다. 난이도는 칸 수로 나눕니다(60칸까지 쉬움, 200칸까지 보통, 그보다 많으면 촘촘함). 표지를 새로 만들면 `js/ui/canvas-art.js`의 `COVERS_VERSION`을, 정해 둔 색을 새로 만들면 `js/utils/color-guide.js`의 `GUIDES_VERSION`을 올립니다. 표지를 새로 만든 뒤에는 아래 둘로 그림이 오기 전에 비칠 색과 도안마다의 여덟 색을 다시 뽑습니다. Python의 `pillow`가 필요합니다.
 
 ```bash
 python3 scripts/cover_tones.py

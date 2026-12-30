@@ -6,6 +6,7 @@ import { render, renderList } from "../scripts/lineart/build.mjs";
 import { listChars, listFirstChars } from "../scripts/font-chars.mjs";
 import { GLASS } from "../scripts/lineart/glass.mjs";
 import { ITEMS } from "../scripts/lineart/items.mjs";
+import { PENS } from "../scripts/lineart/pens.mjs";
 import { SCENES } from "../scripts/lineart/scenes/index.mjs";
 import { WIDE } from "../scripts/lineart/scenes/wide.mjs";
 import { slimPath } from "../scripts/lineart/slim.mjs";
@@ -141,8 +142,8 @@ test("글자가 어느 바탕에서도 또렷하다 (명도 대비 4.5 이상)",
   assert.deepEqual(pairs.filter((pair) => contrast(...pair) < 4.5), []);
 });
 
-// 코드로 그린 도안과, 그 윤곽을 유리 조각으로 가른 도안, 무대에서 찍은 장면
-const LINE_ITEMS = [...ITEMS, ...GLASS, ...SCENES];
+// 코드로 그린 도안과, 그 윤곽을 유리 조각으로 가른 도안, 무대에서 찍은 장면, 그림에서 선을 딴 펜화
+const LINE_ITEMS = [...ITEMS, ...GLASS, ...SCENES, ...PENS];
 const readGuides = () => Object.fromEntries(LINE_ITEMS.map(({ id }) => [id, JSON.parse(read(`assets/guides/${id}.json`))]));
 
 test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다 (다르면 scripts/guides.html)", () => {
@@ -150,7 +151,7 @@ test("선 도안마다 정해 둔 색이 있고, 그 점은 종이 안에 있다
   const { width, height } = plain(loadScripts(["js/data/artworks.js"]).LINE_ART_SIZE);
   assert.deepEqual(readdirSync(new URL("../assets/guides", import.meta.url)).sort(), LINE_ITEMS.map((item) => item.id + ".json").sort());
   Object.entries(guides).forEach(([id, colors]) => {
-    assert.ok(colors.length >= 4 && colors.length <= 36, id);
+    assert.ok(colors.length >= 4 && colors.length <= 48, id);
     assert.equal(new Set(colors.map(([color]) => color)).size, colors.length, id);
     colors.forEach(([color, name, points]) => {
       assert.ok(/^#[0-9A-F]{6}$/i.test(color) && name && points.length > 0 && points.length % 4 === 0, id);
@@ -215,6 +216,7 @@ test("첫 화면에 모든 도안이 한 번씩 걸리고, 구도가 같은 짝�
     assert.equal(wall.at(-1), front, "맨 위에 크게 걸린 그림은 벽의 맨 끝에 둔다");
     assert.equal(wall.length, app.ARTWORKS.length);
     assert.equal(new Set(wall).size, wall.length);
+    assert.deepEqual(wall.filter((id, index) => index % app.Wall.BIG_EVERY === app.Wall.BIG_AT).slice(0, PENS.length).sort(), PENS.map(({ id }) => id), `${front} 날 펜화 대작은 앞쪽 큰 자리에`);
     twins.forEach(({ id, twin }) => assert.ok(Math.abs(wall.indexOf(id) - wall.indexOf(twin)) > 12, `${front} 날 ${id} ${twin}`));
   }
 });

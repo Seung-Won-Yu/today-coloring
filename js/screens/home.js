@@ -23,9 +23,14 @@
   const LOOK_AHEAD = 9;
   const isScene = (art) => /^(city|rooms|tale|wild|quiet|food|pets|lands|beyond|towns|poster|specimen|arcana|window)-/.test(art.id);
 
+  // 가장 공들인 펜화 대작은 앞쪽의 큰 자리에 하나씩 건다.
+  const isMaster = (art) => art.id.startsWith("pen-");
+
   function mixArtworks(startArt) {
     const hueOf = (art) => ((window.COVER_HUES[art.id] || 0) - (window.COVER_HUES[startArt.id] || 0) + 360) % 360;
-    const rest = window.ARTWORKS.filter((art) => art !== startArt).sort((a, b) => hueOf(a) - hueOf(b));
+    const sorted = window.ARTWORKS.filter((art) => art !== startArt).sort((a, b) => hueOf(a) - hueOf(b));
+    const rest = sorted.filter((art) => !isMaster(art));
+    const masters = sorted.filter(isMaster);
     const wall = [];
     const isBig = (index) => index % BIG_EVERY === BIG_AT;
     const isNearTwin = (art, index) => wall.slice(Math.max(0, index - TWINS_APART), index + TWINS_APART).some((other) => isTwin(art, other));
@@ -34,6 +39,7 @@
       return step + recent * 5 + (isBig(wall.length) && !isScene(art) ? 40 : 0) + (isNearTwin(art, wall.length) ? 1000 : 0);
     };
     while (rest.length > 0) {
+      if (masters.length > 0 && isBig(wall.length)) wall.push(masters.shift());
       let [best, least] = [0, Infinity];
       // 가까운 데에 걸 만한 그림이 없으면 더 멀리 본다.
       for (let step = 0; step < rest.length && (step < LOOK_AHEAD || least >= 40); step++) {
@@ -165,5 +171,5 @@
   }
 
   window.HomeScreen = HomeScreen;
-  window.Wall = { Tile, BIG_EVERY, mixArtworks };
+  window.Wall = { Tile, BIG_EVERY, BIG_AT, mixArtworks };
 })();

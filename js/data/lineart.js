@@ -1,5 +1,11 @@
 // scripts/lineart/build.mjs 가 만든다. 손으로 고치지 않는다.
 window.LINE_ARTWORKS = [
+  {"id":"pen-01","version":"1","difficulty":"hard","title":"모란과 공작","category":"동물과 자연","set":"dancheong"},
+  {"id":"pen-02","version":"1","difficulty":"hard","title":"여의주와 용","category":"환상 이야기","set":"dancheong"},
+  {"id":"pen-03","version":"1","difficulty":"hard","title":"꽃에 잠긴 온실","category":"꽃과 식물","set":"forest"},
+  {"id":"pen-04","version":"1","difficulty":"hard","title":"문어와 범선","category":"환상 이야기","set":"sea"},
+  {"id":"pen-05","version":"1","difficulty":"hard","title":"벚꽃 부엉이","category":"동물과 자연","set":"night"},
+  {"id":"pen-06","version":"1","difficulty":"hard","title":"지붕 위의 호랑이","category":"전통과 공예","set":"autumn"},
   {"id":"rooms-01","version":"1","difficulty":"normal","title":"밤을 새우는 책상","category":"방과 가게","set":"night","shades":true},
   {"id":"rooms-02","version":"1","difficulty":"hard","title":"골목 라멘집","category":"방과 가게","set":"night","shades":true},
   {"id":"rooms-03","version":"1","difficulty":"normal","title":"오후의 레코드","category":"방과 가게","set":"autumn","lights":true,"shades":true},
@@ -245,6 +251,7 @@ window.RETIRED_LINE_ARTWORKS = [
   {"id":"object-02","title":"향긋한 찻잔","category":"음식과 소품","difficulty":"normal","set":"blossom","version":"1","file":"old/object-02","isShelved":true}
 ];
 window.ART_BOOKS = [
+  {"id":"pen","title":"펜화 대작","arts":["pen-02","pen-01","pen-06","pen-04","pen-05","pen-03"]},
   {"id":"city","title":"도시와 건축","arts":["city-05","city-08","city-03","city-02","city-09","city-06","city-10","city-07","city-04","city-01"]},
   {"id":"poster","title":"포스터 한 장","arts":["poster-04","poster-01","poster-06","poster-03","poster-02","poster-05"]},
   {"id":"rooms","title":"방과 가게","arts":["rooms-02","rooms-04","rooms-01","rooms-05","rooms-06","rooms-03"]},
